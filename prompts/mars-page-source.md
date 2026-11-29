@@ -71,4 +71,4 @@ Grant material (BlueDot Rapid, Lightcone, Catalyst, EA) is not site content. The
 - No hero headline, no gradient, no feature cards, no logo strip, no testimonial carousel, no call-to-action, nothing animated.
 - No scaffolding labels. The final page keeps the table as structure and materials but does not announce the metaphor in copy.
 - Navigation, in order: Drafting Table, Iris, IDE, Notebook, Methods. The Mars page is linked from the site; its tab and placement are part of the design.
-- The front page already exists at `website/agentia-mechanici/index.html` (committed, v4). The Iris page exists at `website/agentia-mechanici/iris.html` (committed). Match their visual system exactly. Do NOT modify them.
+- The front page already exists at `website/the-athanor/index.html` (committed, v4). The Iris page exists at `website/the-athanor/iris.html` (committed). Match their visual system exactly. Do NOT modify them.
