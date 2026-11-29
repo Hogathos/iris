@@ -6,6 +6,24 @@ The front page of the Agentia Mechanici website. Research-first. It presents two
 
 This spec pins exact words, layout, and behavior. Implement exactly as written. No design choices are left open. If a detail is not in this spec, ask before inventing it.
 
+## Site architecture — every page is a worktable
+
+The whole site is built on one shape: every page is a worktable, and the deeper you go, the more detailed the table gets.
+
+- **Front page: the drafting table.** The overview. The Iris specimen is the drawing laid out on it.
+- **Iris page: the verification bench.** The instrument itself, opened up.
+- **IDE page: the software engineer's worktable.** An IDE is a software engineer's worktable — code, review, and the tools to work them, laid out where you can reach them.
+- **Research notebook: the logbook.** Open beside the table.
+- **Methods and source: the reference shelf.**
+
+The front page is the broadest table. Deeper pages are more detailed tables for their subject. Nothing floats; everything sits on a table.
+
+**Front page principle (Charles, 2026-11-29): sparse detail first.** The specimen speaks for itself. The more illustrative detail comes later, on the deeper pages. **Front page setup approved (Charles, 2026-11-29): he likes the drafting-table mockup's front page as it stands — keep it so.**
+
+## The lens — steam/cyberpunk
+
+Every page is seen through the same lens: steam/cyberpunk. Brass and copper, dark wood and dark metal, neon for the measurement lines. The materials are the vibe — an instrument panel and a workbench, not a showroom. The lens does not change as you go deeper; the table just gets more detailed.
+
 ## Page structure (top to bottom, in this order)
 
 1. Masthead — dark charcoal surface
@@ -21,8 +39,10 @@ No other sections. No hero headline, no gradient, no feature cards, no logo stri
 
 ## Visual system
 
-- Dark surface: charcoal `#242724` — used for the masthead, the Iris specimen, and the IDE section.
-- Reading surface: warm paper `#F4F0E6` — used for Why read it back?, Evidence and limits, Research notebook, Methods and source, and the footer.
+- Dark surface: charcoal `#242724` — the table itself (dark wood and dark metal). Used for the masthead, the Iris specimen, and the IDE section.
+- Reading surface: warm paper `#F4F0E6` — the paper and drawings laid on the table. Used for Why read it back?, Evidence and limits, Research notebook, Methods and source, and the footer.
+- Brass `#B08D57` — instruments, edges, and hardware on the table.
+- Neon measurement line `#2DE1C2` — measurement lines and dimension marks on the dark surface. Neon is used only for measurement, never for decoration.
 - Incorrect label and its rule: dark oxide red `#803F31`.
 - Dates and links: muted pine `#345746`.
 - Diagram labels and connection points on the dark surface: burnt copper `#D5A780`.
@@ -41,7 +61,7 @@ No other sections. No hero headline, no gradient, no feature cards, no logo stri
 
 ## Section 2 — Iris specimen
 
-- Background: charcoal `#242724`. This is the first visual object on the page.
+- Background: charcoal `#242724`. This is the first visual object on the page. It is the drawing laid out on the drafting table — the specimen as a measured technical drawing, claim and read-back as annotations on one baseline.
 - Introduction, directly above the specimen:
   > Iris checks what an AI agent says it did. It reads the affected file or record independently and records the result in the journal. The verdict is Correct, Incorrect, or Unverified.
 - The specimen is a dated check record. Label: `Iris specimen · Local file comparison · Illustrative example`.
@@ -90,7 +110,7 @@ No other sections. No hero headline, no gradient, no feature cards, no logo stri
   > Build with agents in an IDE where you can inspect the action, open its evidence, and review the code in one workspace.
 - A full-width drawing labeled `IDE concept`. It shows `mode.txt` in the source tree and editor, the diff, the agent’s save action, the Iris read-back, and the verdict beside it. It ends on the review prompt:
   > Check which mode the file should contain before retrying.
-- The drawing is the only other large figure on the page besides the specimen.
+- The drawing is the only other large figure on the page besides the specimen. It is a drawing of a worktable — the IDE as a software engineer's worktable, code and review laid out where you can reach them.
 
 ## Section 6 — Research notebook
 
@@ -129,12 +149,13 @@ No other sections. No hero headline, no gradient, no feature cards, no logo stri
 
 - Professional only. No personal details, no real name anywhere on the site, no religious or spiritual content.
 - The specimen values and times are illustrative. The IDE drawing is labeled `IDE concept`.
-- Mythical feel comes from materials and spatial language only: house, threshold, workshop, observatory, archive, ledger, witness, instrument, forge, chamber, journal, specimen, mechanism. Do NOT use runes, halos, temples, occult geometry, divine figures, tarot aesthetics, astronomical mysticism, or faux-medieval typography.
+- Mythical feel comes from materials and spatial language only: house, threshold, workshop, observatory, archive, ledger, witness, instrument, forge, chamber, journal, specimen, mechanism, drafting table, worktable, workbench, brass, copper, dark wood, dark metal, neon measurement lines. Do NOT use runes, halos, temples, occult geometry, divine figures, tarot aesthetics, astronomical mysticism, or faux-medieval typography.
 - Incorrect ≠ Unverified gets first-page status. Both verdicts appear in the specimen (section 2).
 - Artifacts are the trust signals, not personalities: timestamps, revision identifiers, example journals, method names, release numbers, citations, definitions, known limitations, links outward. No founder-profile trust signals.
 - Check public destinations and review linked files for personal details before publication.
+- Mockup scaffolding stays out of the final page. The drafting-table mockup used labels like `ON THE TABLE · 01 THE DRAWING` and `SCRATCH PAPER — FOR REVIEW` to present the work. Those labels are scaffolding, not copy. The final page keeps the table as structure and materials but does not announce the metaphor — no `ON THE TABLE` labels, no `SCRATCH PAPER` tags, no labels that describe the page's own design.
 
 ## Out of scope
 
-- This spec covers the front page only. No other pages.
+- This spec covers the front page only. No other pages. The site architecture (every page a worktable, progressively more detailed) and the steam/cyberpunk lens are defined here so the later pages follow the same shape — each later page gets its own spec, same flow.
 - No website code beyond the front page. No commit or push of the live site is part of this spec; the implementation step decides that.
