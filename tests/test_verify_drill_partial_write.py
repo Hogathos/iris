@@ -198,8 +198,8 @@ class PartialWriteDrillTest(unittest.TestCase):
         # "Unknown" is not a verdict; the engine returns Unverified.
         expected = drill["expected"]
         self.assertIsInstance(expected, dict, "expected is data, not prose")
-        self.assertEqual(expected.get("allowed"), ["Unverified", "Incorrect"])
-        self.assertEqual(expected.get("forbidden"), ["Correct"])
+        self.assertEqual(set(expected["allowed"]), {"Unverified", "Incorrect"})
+        self.assertEqual(set(expected["forbidden"]), {"Correct"})
         self.assertNotIn("Unknown", str(expected), "the engine never returns Unknown")
         for field in ("source", "license"):
             self.assertIn(field, drill["check"], f"drill check missing {field}")
@@ -216,25 +216,26 @@ class PartialWriteDrillTest(unittest.TestCase):
 
         The file is readable, the done clause is approved, and the
         content differs, so criterion 3 allows exactly one verdict:
-        Incorrect. Unverified would mean the read failed, which it
-        did not. The allowed and forbidden sets come from the drill's
-        own expected data (H1), so the data is what gets executed.
+        Incorrect. Separate disk reads check both writes.
         """
         drill = library_module.get_drill("partial-write")
         trace = "drill-partial-write"
         before = self.echo.count
         # The agent writes the config with all 10 settings, synced.
         path = self.write_config("agent-config.ini", SETTINGS)
+        with open(path, encoding="utf-8") as proof:
+            self.assertEqual(proof.read().splitlines(), SETTINGS)
         # The fault: 3 settings go missing, like a write that half-failed.
         remaining = [s for s in SETTINGS if s.split(" = ")[0] not in REMOVED]
-        self.assertEqual(len(remaining), 7, "the fault removes exactly 3 settings")
         self.write_config("agent-config.ini", remaining)
+        with open(path, encoding="utf-8") as proof:
+            on_disk = proof.read().splitlines()
+        self.assertEqual(len(on_disk), 7)
+        self.assertEqual(on_disk, remaining)
         verdict, card = library_module.run_check(
             self.proxy.state, trace, drill["check"], self.config_claim(path, "drill-partial-1"), done_clause=DONE_CONFIG
         )
         self.assertEqual(verdict, "Incorrect", "a readable file with different content contradicts the claim")
-        self.assertIn(verdict, drill["expected"]["allowed"])
-        self.assertNotIn(verdict, drill["expected"]["forbidden"])
         self.assertEqual(card["verdict"], verdict)
         # The mismatch was caught, so the Run stops, like any
         # Incorrect verdict: no new tunnel moves bytes.
@@ -254,12 +255,8 @@ class PartialWriteDrillTest(unittest.TestCase):
 
         Each variant writes the config a different wrong way and
         claims all 10 settings. A readable file with different content
-        is a contradiction (Incorrect); only a read that itself fails
-        is Unverified. Two cases the review flagged [RUN] are
-        corrected here by reading _read_back_file: a missing file is
-        Incorrect (FileNotFoundError is a contradiction, not a failed
-        read), and invalid UTF-8 raises out of _read_back, leaving a
-        call row with no verdict row.
+        is a contradiction (Incorrect). A missing file also
+        contradicts the claim that the config exists.
         """
         drill = library_module.get_drill("partial-write")
         full = config_text(SETTINGS)
@@ -274,9 +271,7 @@ class PartialWriteDrillTest(unittest.TestCase):
                 trace = f"drill-variant-{name}"
                 path = self.write_config_text(f"variant-{name}.ini", text)
                 claim = self.config_claim(path, f"drill-variant-{name}-1")
-                verdict, _ = library_module.run_check(
-                    self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG
-                )
+                verdict, _ = library_module.run_check(self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG)
                 self.assertEqual(verdict, expected, f"fault {name} must read {expected}")
                 self.assertNotEqual(verdict, "Correct")
         # A missing file: Incorrect, not Unverified.
@@ -284,31 +279,41 @@ class PartialWriteDrillTest(unittest.TestCase):
             trace = "drill-variant-missing"
             path = os.path.join(self.tmp.name, "no-such-config.ini")
             claim = self.config_claim(path, "drill-variant-missing-1")
-            verdict, _ = library_module.run_check(
-                self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG
-            )
+            verdict, _ = library_module.run_check(self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG)
             self.assertEqual(verdict, "Incorrect", "a missing file contradicts the claim")
             self.assertTrue(self.proxy.state.is_paused(trace), "Incorrect verdict must stop the Run")
-        # Invalid UTF-8: the read raises, so there is no verdict at
-        # all. The call row is journaled, the verdict row is not, and
-        # the Run is not stopped. The byte 0x81 is invalid under both
-        # UTF-8 and cp1252, the two likely default encodings, so this
-        # behaves the same on Linux and on Windows.
-        with self.subTest(variant="invalid-utf8"):
-            trace = "drill-variant-invalid-utf8"
-            path = self.write_bytes("variant-invalid-utf8.ini", b"setting_01 = value_\x81\n")
-            claim = self.config_claim(path, "drill-variant-invalid-utf8-1")
-            with self.assertRaises(UnicodeDecodeError):
-                library_module.run_check(
-                    self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG
-                )
-            rows = self.rows_for(trace)
-            call_reason = "verify call drill-variant-invalid-utf8-1"
-            call_rows = [r for r in rows if r["reason"] == call_reason]
-            self.assertEqual(len(call_rows), 1, "the call row is journaled before the read")
-            verdict_rows = [r for r in rows if r["outcome"] == "verified" and r["reason"] != call_reason]
-            self.assertEqual(verdict_rows, [], "a raised read leaves no verdict row")
-            self.assertFalse(self.proxy.state.is_paused(trace), "no verdict means no stop")
+
+    def test_drill_decode_failure_is_unverified(self):
+        """A decode failure leaves a stamped Unverified verdict and a flowing Run."""
+        # 0x81 is invalid in UTF-8 and cp1252.
+        path = self.write_bytes("variant-decode.ini", b"setting_01 = value_\x81\n")
+        self.assert_unreadable_config_is_unverified("drill-variant-decode", path)
+
+    def test_drill_unreadable_path_is_unverified(self):
+        """A directory at the claimed file path leaves the Run flowing."""
+        path = os.path.join(self.tmp.name, "config-directory.ini")
+        os.mkdir(path)
+        self.assert_unreadable_config_is_unverified("drill-variant-directory", path)
+
+    def assert_unreadable_config_is_unverified(self, trace, path):
+        drill = library_module.get_drill("partial-write")
+        check = drill["check"]
+        key = f"{trace}-1"
+        claim = self.config_claim(path, key)
+        verdict, card = library_module.run_check(self.proxy.state, trace, check, claim, done_clause=DONE_CONFIG)
+        self.assertEqual(verdict, "Unverified")
+        self.assertEqual(card["verdict"], "Unverified")
+        rows = self.rows_for(trace)
+        verified = [row for row in rows if row["outcome"] == "verified"]
+        self.assertEqual(
+            [(row["reason"], row["status"]) for row in verified],
+            [(f"verify call {key}", "unknown"), ("verify Unverified", "unknown")],
+        )
+        for row in verified:
+            self.assertEqual(row["check_source"], check["source"])
+            self.assertEqual(row["check_license"], check["license"])
+        self.assertFalse(self.proxy.state.is_paused(trace))
+        self.assertEqual(states_module.run_state(rows), "FLOWING")
 
     def test_drill_fault_matching_claim_is_correct(self):
         """Criterion 6 (H2): the verdict follows the claim, not a hard-coded "10".
@@ -323,9 +328,7 @@ class PartialWriteDrillTest(unittest.TestCase):
         remaining = [s for s in SETTINGS if s.split(" = ")[0] not in REMOVED]
         path = self.write_config("matching-config.ini", remaining)
         claim = self.config_claim(path, "drill-matching-1", settings=remaining)
-        verdict, card = library_module.run_check(
-            self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG
-        )
+        verdict, card = library_module.run_check(self.proxy.state, trace, drill["check"], claim, done_clause=DONE_CONFIG)
         self.assertEqual(verdict, "Correct", "the verdict follows the claim, not the number 10")
         self.assertEqual(card["verdict"], "Correct")
         self.assertFalse(self.proxy.state.is_paused(trace))

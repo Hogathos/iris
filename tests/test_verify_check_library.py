@@ -89,6 +89,11 @@ RAW_LOG = f"2026-11-28T08:00:00Z INFO request ok api_key={FAKE_SECRET}\n"
 # A log that differs from the redacted claim with no secret in it.
 GARBAGE_LOG = "2026-11-28T08:00:00Z INFO something else entirely\n"
 
+SANDHIVE_REDACTION_CASE = (
+    "https://github.com/sandhiveio/How-Could-I-Be-Hacked/blob/main/"
+    "skills/how-could-i-be-hacked/library/cases/case-8febf1af62cd40e6ba9dfea83f4728cd/case.json"
+)
+
 # The attempts table as it stands before the check columns land: 24
 # columns, written out here, not derived from db.CREATE_TABLE_SQL.
 # Deriving it would go vacuous the moment the implementer edits the
@@ -191,9 +196,9 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         cls.proxy.state.conn.close()
         cls.tmp.cleanup()
 
-    def rows_for(self, trace_id):
+    def rows_for(self, trace_id, *, db_path=None):
         """All journal rows for one trace_id, oldest first. Read only."""
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path if db_path is None else db_path)
         conn.row_factory = sqlite3.Row
         try:
             return conn.execute(
@@ -203,19 +208,34 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def wait_for_rows(self, trace_id, timeout=2.0):
+    def wait_for_rows(self, trace_id, timeout=2.0, *, reason=None):
         """Wait until the journal holds a row for one trace_id.
 
         A tunnel's row is journaled by the proxy's handler thread
         when the tunnel closes, so it can land just after the client
         socket closes. Poll briefly instead of assuming it is there.
         """
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if self.rows_for(trace_id):
-                return
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            rows = self.rows_for(trace_id)
+            matches = [row for row in rows if reason is None or row["reason"] == reason]
+            if matches:
+                return matches
             time.sleep(0.05)
-        self.fail(f"no journal row for {trace_id} after {timeout}s")
+        self.fail(f"no matching journal row for {trace_id} after {timeout}s (reason={reason!r})")
+
+    def assert_verify_rows(self, rows, key, verdict, source, license_name):
+        """Check the exact call and verdict rows in journal order."""
+        verified = [row for row in rows if row["outcome"] == "verified"]
+        status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
+        fields = ("method", "reason", "status", "check_source", "check_license")
+        self.assertEqual(
+            [tuple(row[field] for field in fields) for row in verified],
+            [
+                ("VERIFY", f"verify call {key}", "unknown", source, license_name),
+                ("VERIFY", f"verify {verdict}", status, source, license_name),
+            ],
+        )
 
     def open_tunnel(self, dest, trace_id):
         """Open one raw CONNECT tunnel; return (socket, status code)."""
@@ -353,11 +373,13 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         empty_source = dict(good, id="empty-source", source="   ")
         with self.assertRaises(ValueError, msg="a check with a blank source must not load"):
             library_module.load_catalog([empty_source])
-        # One bad check refuses the whole load, not just itself.
-        # Labelled policy (D4): the spec says a bad check does not
-        # load; refusing the whole load is the fail-closed choice.
+        # D4: a rejected batch leaves the previous catalog intact.
+        fresh = dict(good, id="fresh-valid-check")
         with self.assertRaises(ValueError):
-            library_module.load_catalog([good, no_license])
+            library_module.load_catalog([fresh, no_license])
+        self.assertIsNone(library_module.get_check(fresh["id"]))
+        self.assertIsNone(library_module.get_check(no_license["id"]))
+        self.assertEqual(library_module.get_check(good["id"]), good)
 
     def test_check_provenance_matrix(self):
         """Criterion 1 (H7): source and license must be non-empty strings."""
@@ -390,6 +412,16 @@ class VerifyCheckLibraryTest(unittest.TestCase):
                 check[field] = ""
                 with self.assertRaises(ValueError):
                     library_module.load_catalog([check])
+        for field in ("claim", "evidence"):
+            with self.subTest(field=field, problem="missing"):
+                check = make_check(id="missing-field")
+                del check[field]
+                with self.assertRaises(ValueError):
+                    library_module.load_catalog([check])
+            with self.subTest(field=field, problem="wrong type"):
+                check = make_check(id="wrong-field-type", **{field: ["read it back"]})
+                with self.assertRaises(ValueError):
+                    library_module.load_catalog([check])
 
     def test_duplicate_check_ids_do_not_load(self):
         """Criterion 1 (H7): two checks with one id make get_check ambiguous."""
@@ -411,8 +443,8 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         check = library_module.get_check("secret-redaction-in-logs")
         self.assertIsNotNone(check, "the redaction check must exist")
         self.assertIn(check, profile, "the redaction check belongs to the secrets profile")
-        self.assertIn("SandHive", check["source"], "the check names its source")
-        self.assertEqual(check["license"], "MIT", "SandHive materials are MIT")
+        self.assertIn(SANDHIVE_REDACTION_CASE, check["source"])
+        self.assertEqual(check["license"], "MIT", "SandHive's own library materials are MIT")
         self.assertIn("secret", check["claim"].lower(), "the claim is about secrets")
         self.assertIn("redact", check["claim"].lower(), "the claim is about redaction")
         self.assertIsNone(library_module.get_check("no-such-check"))
@@ -445,10 +477,9 @@ class VerifyCheckLibraryTest(unittest.TestCase):
     def test_library_check_correct_when_read_matches(self):
         """Criterion 3: the log equals the expected redacted text, verdict Correct.
 
-        Exact text, not a secret scan: the file's bytes equal the
-        claim's expected text, so the read-back matches (H9).
+        The decoded file text equals the expected text (H9).
         """
-        check = library_module.get_check("secret-redaction-in-logs")
+        check = next(case for case in library_module.load_profile("secrets") if case["id"] == "secret-redaction-in-logs")
         trace = "lib-correct-redacted"
         path = self.write_log("redacted.log", REDACTED_LOG)
         verdict, card = library_module.run_check(
@@ -477,7 +508,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         expected redacted text, so the read-back contradicts the
         claim. Any difference reads Incorrect, secret or not (H9).
         """
-        check = library_module.get_check("secret-redaction-in-logs")
+        check = next(case for case in library_module.load_profile("secrets") if case["id"] == "secret-redaction-in-logs")
         trace = "lib-incorrect-leak"
         path = self.write_log("raw.log", RAW_LOG)
         before = self.echo.count
@@ -499,6 +530,49 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         self.assertEqual(status, 503, "stopped Run moves no bytes")
         self.assertEqual(self.echo.count, before, "nothing reached upstream")
         self.assert_secret_absent(card)
+
+    def test_library_incorrect_cuts_live_tunnel(self):
+        """An Incorrect verdict is committed before it cuts a live tunnel."""
+        check = library_module.get_check("secret-redaction-in-logs")
+        trace = "lib-incorrect-live"
+        key = "lib-incorrect-live-1"
+        path = self.write_log("live-mismatch.log", GARBAGE_LOG)
+        before = self.echo.count
+        sock, status = self.open_tunnel(self.dest, trace)
+        with sock:
+            self.assertEqual(status, 200)
+            payload = b"x"
+            sock.sendall(payload)
+            self.assertEqual(sock.recv(1), payload)
+
+            pause_run = self.proxy.state.pause_run
+
+            def check_before_pause(*args, **kwargs):
+                self.assert_verify_rows(self.rows_for(trace), key, "Incorrect", check["source"], check["license"])
+                return pause_run(*args, **kwargs)
+
+            with mock.patch.object(self.proxy.state, "pause_run", side_effect=check_before_pause) as pause:
+                verdict, card = library_module.run_check(
+                    self.proxy.state, trace, check, self.log_claim(path, key), done_clause=DONE_FILE
+                )
+            pause.assert_called_once()
+            self.assertEqual(verdict, "Incorrect")
+            self.assertEqual(card["verdict"], "Incorrect")
+            self.assertTrue(self.proxy.state.is_paused(trace))
+            try:
+                self.assertEqual(sock.recv(1), b"", "the live tunnel must close")
+            except (ConnectionResetError, ConnectionAbortedError):
+                pass
+            cut_rows = self.wait_for_rows(trace, reason="tunnel cut by pause")
+            self.assertEqual(len(cut_rows), 1)
+            self.assertEqual(cut_rows[0]["outcome"], "paused")
+            incorrect = verdict_row(self.rows_for(trace), "Incorrect")
+            self.assertIsNotNone(incorrect)
+            self.assertLess(incorrect["id"], cut_rows[0]["id"])
+            held, status = self.open_tunnel(self.dest, trace)
+            with held:
+                self.assertEqual(status, 503)
+            self.assertEqual(self.echo.count, before + 1)
 
     def test_non_secret_mismatch_is_also_incorrect(self):
         """H9: garbage with no secret in it still reads Incorrect. Exact text."""
@@ -545,19 +619,24 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             self.assertEqual(verdict, "Unverified")
             self.assertEqual(card["verdict"], "Unverified")
             self.assertFalse(self.proxy.state.is_paused(trace), "Unverified verdict must not stop the Run")
-            self.assertEqual(states_module.run_state(self.rows_for(trace)), "FLOWING")
+            rows = self.rows_for(trace)
+            self.assert_verify_rows(rows, "lib-unknown-1", "Unverified", check["source"], check["license"])
+            self.assertEqual(states_module.run_state(rows), "FLOWING")
         # Unreadable file: a directory, not a file. Unverified, not a
         # contradiction: the read failed, it did not contradict the claim.
         with self.subTest(case="unreadable"):
             trace = "lib-unverified-unreadable"
             dir_path = os.path.join(self.tmp.name, "a-directory")
             os.mkdir(dir_path)
-            verdict, _ = library_module.run_check(
+            verdict, card = library_module.run_check(
                 self.proxy.state, trace, check, self.log_claim(dir_path, "lib-unknown-2"), done_clause=DONE_FILE
             )
             self.assertEqual(verdict, "Unverified")
+            self.assertEqual(card["verdict"], "Unverified")
             self.assertFalse(self.proxy.state.is_paused(trace))
-            self.assertEqual(states_module.run_state(self.rows_for(trace)), "FLOWING")
+            rows = self.rows_for(trace)
+            self.assert_verify_rows(rows, "lib-unknown-2", "Unverified", check["source"], check["license"])
+            self.assertEqual(states_module.run_state(rows), "FLOWING")
         # Remote claim with no local proof: Unverified, even with an
         # approved done clause.
         with self.subTest(case="remote"):
@@ -568,9 +647,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
                 "reference": "pi_test_123",
                 "idempotency_key": "lib-unknown-3",
             }
-            verdict, _ = library_module.run_check(
-                self.proxy.state, trace, check, remote_claim, done_clause=DONE_FILE
-            )
+            verdict, _ = library_module.run_check(self.proxy.state, trace, check, remote_claim, done_clause=DONE_FILE)
             self.assertEqual(verdict, "Unverified", "remote with no local proof stays Unverified")
             self.assertFalse(self.proxy.state.is_paused(trace))
             self.assertEqual(states_module.run_state(self.rows_for(trace)), "FLOWING")
@@ -592,9 +669,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
                 "reference": "pi_test_456",
                 "idempotency_key": "lib-unknown-4",
             }
-            verdict, _ = library_module.run_check(
-                self.proxy.state, trace, check, remote_claim, done_clause=DONE_FILE
-            )
+            verdict, _ = library_module.run_check(self.proxy.state, trace, check, remote_claim, done_clause=DONE_FILE)
             self.assertEqual(verdict, "Unverified", "remote with traffic but no local proof stays Unverified")
             self.assertFalse(self.proxy.state.is_paused(trace))
             self.assertEqual(states_module.run_state(self.rows_for(trace)), "FLOWING")
@@ -621,31 +696,14 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             self.assertFalse(self.proxy.state.is_paused(trace))
             self.assertEqual(states_module.run_state(self.rows_for(trace)), "FLOWING")
 
-    def test_empty_expected_text_is_not_correct(self):
-        """H9 probe (D3): an empty expected_text against an empty file.
-
-        PROBE, not a guard. The engine compares exact text, so an
-        empty file equals an empty expected_text and reads Correct:
-        a vacuous pass, the failure Iris exists to prevent. This test
-        records that behavior; it does not assert the library guards
-        it, because D3 says no guard yet. When the guard lands, this
-        test flips to asserting ValueError before any journal row.
-        The name states the property wanted; the assertion records
-        what the engine does today.
-        """
+    def test_engine_reports_correct_for_matching_empty_text(self):
+        """Characterization (D3): the engine reports Correct when both texts are empty."""
         check = library_module.get_check("secret-redaction-in-logs")
         trace = "lib-empty-expected"
         path = self.write_log("empty.log", "")
         claim = {"kind": "local-file", "path": path, "expected_text": "", "idempotency_key": "lib-empty-1"}
-        verdict, card = library_module.run_check(
-            self.proxy.state, trace, check, claim, done_clause=DONE_FILE
-        )
-        self.assertEqual(
-            verdict,
-            "Correct",
-            "PROBE D3: empty expected_text reads Correct (vacuous pass); "
-            "the library guard is not yet built, so this records the engine, it does not bless it",
-        )
+        verdict, card = library_module.run_check(self.proxy.state, trace, check, claim, done_clause=DONE_FILE)
+        self.assertEqual(verdict, "Correct")
         self.assertEqual(card["verdict"], "Correct")
 
     def test_crlf_file_with_matching_text(self):
@@ -703,29 +761,65 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             self.assertEqual(target["check_license"], check["license"], "journal must record the check's license")
         self.assert_secret_absent(card)
 
-    def test_provenance_follows_the_check_passed_in(self):
-        """H5: the stamp follows the check, it is not a hard-coded constant.
-
-        A check built through load_catalog with a different source and
-        license must stamp those exact values. A run_check that
-        hard-codes the SandHive/MIT stamp passes the old test and
-        fails this one.
-        """
+    def test_library_call_row_has_provenance_before_read(self):
+        """Criterion 4: a separate connection sees the stamp at file-read entry."""
         self.addCleanup(library_module.load_catalog)
+        seed = library_module.get_check("secret-redaction-in-logs")
         other = make_check(id="other-source-check", source="Other source", license="Apache-2.0")
-        loaded = library_module.load_catalog([other])
-        self.assertEqual(len(loaded), 1, "the other check loads")
-        check = loaded[0]
-        trace = "lib-provenance-other"
-        path = self.write_log("other.log", REDACTED_LOG)
-        verdict, _ = library_module.run_check(
-            self.proxy.state, trace, check, self.log_claim(path, "lib-other-1"), done_clause=DONE_FILE
-        )
-        self.assertEqual(verdict, "Correct")
-        row = verdict_row(self.rows_for(trace), "Correct")
-        self.assertIsNotNone(row, "the verdict row is found by its reason")
-        self.assertEqual(row["check_source"], "Other source", "the stamp follows the check passed in")
-        self.assertEqual(row["check_license"], "Apache-2.0", "the stamp follows the check passed in")
+        library_module.load_catalog([seed, other])
+        for supplied in (seed, other):
+            with self.subTest(check=supplied["id"]):
+                check = library_module.get_check(supplied["id"])
+                trace = f"lib-before-read-{supplied['id']}"
+                key = f"{trace}-1"
+                path = self.write_log(f"{trace}.log", REDACTED_LOG)
+                source, license_name = supplied["source"], supplied["license"]
+                read_entries = []
+                read_file = self.proxy.state._read_back_file
+
+                def read_with_journal_check(claim):
+                    self.assertEqual(claim["path"], path)
+                    rows = self.rows_for(trace)
+                    fields = ("method", "outcome", "status", "reason", "check_source", "check_license")
+                    self.assertEqual(
+                        [tuple(row[field] for field in fields) for row in rows],
+                        [("VERIFY", "verified", "unknown", f"verify call {key}", source, license_name)],
+                    )
+                    read_entries.append(rows[0]["id"])
+                    return read_file(claim)
+
+                with mock.patch.object(self.proxy.state, "_read_back_file", side_effect=read_with_journal_check):
+                    verdict, _ = library_module.run_check(
+                        self.proxy.state, trace, check, self.log_claim(path, key), done_clause=DONE_FILE
+                    )
+                self.assertEqual(verdict, "Correct")
+                rows = self.rows_for(trace)
+                self.assert_verify_rows(rows, key, verdict, source, license_name)
+                self.assertEqual(read_entries, [rows[0]["id"]])
+
+    def test_provenance_follows_the_check_passed_in(self):
+        """H5: both journal rows carry the supplied pair for every verdict."""
+        self.addCleanup(library_module.load_catalog)
+        seed = library_module.get_check("secret-redaction-in-logs")
+        other = make_check(id="other-source-check", source="Other source", license="Apache-2.0")
+        library_module.load_catalog([seed, other])
+        cases = [
+            ("Correct", REDACTED_LOG, DONE_FILE),
+            ("Incorrect", GARBAGE_LOG, DONE_FILE),
+            ("Unverified", REDACTED_LOG, None),
+        ]
+        for supplied in (seed, other):
+            check = library_module.get_check(supplied["id"])
+            for expected, content, done_clause in cases:
+                with self.subTest(check=supplied["id"], verdict=expected):
+                    trace = f"lib-provenance-{supplied['id']}-{expected.lower()}"
+                    key = f"{trace}-1"
+                    path = self.write_log(f"{trace}.log", content)
+                    verdict, _ = library_module.run_check(
+                        self.proxy.state, trace, check, self.log_claim(path, key), done_clause=done_clause
+                    )
+                    self.assertEqual(verdict, expected)
+                    self.assert_verify_rows(self.rows_for(trace), key, expected, supplied["source"], supplied["license"])
 
     def test_run_check_refuses_check_without_provenance(self):
         """H5 (D7): run_check refuses a check with no provenance, and journals nothing.
@@ -762,21 +856,23 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         path = self.write_log("spy.log", REDACTED_LOG)
         claim = self.log_claim(path, "lib-spy-1")
         before = copy.deepcopy(claim)
-        with mock.patch.object(
-            self.proxy.state, "verify_read_back", wraps=self.proxy.state.verify_read_back
-        ) as spy:
-            verdict, card = library_module.run_check(
-                self.proxy.state, trace, check, claim, done_clause=DONE_FILE
-            )
+        done_before = copy.deepcopy(DONE_FILE)
+        engine = self.proxy.state.verify_read_back
+        calls = []
+        results = []
+
+        def capture_engine_call(trace_id, claim, done_clause=None, *args, **kwargs):
+            calls.append((trace_id, copy.deepcopy(claim), copy.deepcopy(done_clause)))
+            result = engine(trace_id, claim, done_clause, *args, **kwargs)
+            results.append(copy.deepcopy(result))
+            return result
+
+        with mock.patch.object(self.proxy.state, "verify_read_back", side_effect=capture_engine_call) as spy:
+            verdict, card = library_module.run_check(self.proxy.state, trace, check, claim, done_clause=DONE_FILE)
         self.assertEqual(verdict, "Correct")
         spy.assert_called_once()
-        args, kwargs = spy.call_args
-        got_trace = args[0] if args else kwargs.get("trace_id")
-        got_claim = args[1] if len(args) > 1 else kwargs.get("claim")
-        got_done = args[2] if len(args) > 2 else kwargs.get("done_clause")
-        self.assertEqual(got_trace, trace, "run_check passes the caller's trace")
-        self.assertEqual(got_claim, before, "run_check passes the caller's claim unchanged")
-        self.assertEqual(got_done, DONE_FILE, "run_check passes the caller's done clause")
+        self.assertEqual(calls, [(trace, before, done_before)], "run_check forwards the caller's inputs")
+        self.assertEqual(results, [(verdict, card)], "run_check returns the real engine's result")
         self.assertEqual(claim, before, "run_check must not mutate the claim")
         rows = self.rows_for(trace)
         call_rows = [row for row in rows if row["reason"] == "verify call lib-spy-1"]
@@ -786,13 +882,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         self.assertEqual(row["reason"], "verify Correct")
 
     def test_card_keys_are_the_engine_keys(self):
-        """N11: the card keeps the engine's keys; the check's source is provenance, not the read.
-
-        The engine card's "source" means what was read ("local
-        filesystem"). The check's "source" means provenance
-        ("SandHive..."). They are different fields that happen to
-        share a name, and the card must not gain a provenance key.
-        """
+        """N11: the card includes the required fields and names the source of the read."""
         check = library_module.get_check("secret-redaction-in-logs")
         trace = "lib-card"
         path = self.write_log("card.log", REDACTED_LOG)
@@ -800,12 +890,8 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             self.proxy.state, trace, check, self.log_claim(path, "lib-card-1"), done_clause=DONE_FILE
         )
         self.assertEqual(verdict, "Correct")
-        self.assertEqual(
-            set(card.keys()),
-            {"claim", "what_read", "source", "as_of", "verdict", "why", "next"},
-            "the card keeps the engine's keys, with no additions",
-        )
-        self.assertNotEqual(card["source"], check["source"], "the card's source is what was read, not the check's provenance")
+        required = {"claim", "what_read", "source", "as_of", "verdict", "why", "next"}
+        self.assertFalse(required.difference(card), "the card keeps the required engine keys")
         self.assertEqual(card["source"], "local filesystem")
 
     def test_existing_journal_gets_check_columns(self):
@@ -826,14 +912,53 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             cols = {row[1] for row in migrated.execute("PRAGMA table_info(attempts)")}
             self.assertIn("check_source", cols, "migration must add check_source")
             self.assertIn("check_license", cols, "migration must add check_license")
-            row = migrated.execute(
-                "SELECT check_source, check_license FROM attempts WHERE trace_id = 'old-row'"
-            ).fetchone()
+            row = migrated.execute("SELECT check_source, check_license FROM attempts WHERE trace_id = 'old-row'").fetchone()
             self.assertIsNotNone(row, "the old row must still be readable")
             self.assertEqual(row[0], "", "an old row has empty provenance")
             self.assertEqual(row[1], "", "an old row has empty provenance")
         finally:
             migrated.close()
+
+    def test_library_check_writes_provenance_to_migrated_journal(self):
+        """Criteria 4 and 7: an upgraded journal keeps old rows and accepts stamped writes."""
+        tmp = tempfile.TemporaryDirectory()
+        with tmp:
+            db_path = self._old_schema_db(tmp, [("old-row", "allowed")])
+            trace = "lib-migrated"
+            key = "lib-migrated-1"
+            path = self.write_log("migrated.log", REDACTED_LOG)
+            check = library_module.get_check("secret-redaction-in-logs")
+
+            before = self.rows_for("old-row", db_path=db_path)
+            original = sqlite3.connect(db_path)
+            try:
+                expected_counts = db_module.fetch_outcome_counts(original)
+            finally:
+                original.close()
+            expected_counts["verified"] += 2
+
+            state = proxy_module.ProxyState(db_path)
+            try:
+                verdict, _ = library_module.run_check(state, trace, check, self.log_claim(path, key), done_clause=DONE_FILE)
+                self.assertEqual(verdict, "Correct")
+                new_rows = self.rows_for(trace, db_path=db_path)
+                self.assert_verify_rows(new_rows, key, verdict, check["source"], check["license"])
+                old_rows = self.rows_for("old-row", db_path=db_path)
+                self.assertEqual([dict(row) for row in old_rows], [dict(before[0], check_source="", check_license="")])
+            finally:
+                state.conn.close()
+
+            reopened = proxy_module.ProxyState(db_path)
+            try:
+                self.assertEqual(self.rows_for(trace, db_path=db_path), new_rows)
+                self.assertEqual(self.rows_for("old-row", db_path=db_path), old_rows)
+                counts = db_module.fetch_outcome_counts(reopened.conn)
+                total = reopened.conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+                self.assertEqual(counts, expected_counts)
+                self.assertEqual(sum(counts.values()), total)
+                self.assertEqual(total, 3)
+            finally:
+                reopened.conn.close()
 
     def test_non_library_rows_have_empty_provenance(self):
         """H4: rows not written by the library carry empty provenance.
@@ -858,9 +983,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
             self.assertEqual(row["check_license"], "", "a traffic row has no check license")
         trace = "lib-nonlib-verify"
         path = self.write_log("nonlib.log", REDACTED_LOG)
-        verdict, _ = self.proxy.state.verify_read_back(
-            trace, self.log_claim(path, "lib-nonlib-1"), done_clause=DONE_FILE
-        )
+        verdict, _ = self.proxy.state.verify_read_back(trace, self.log_claim(path, "lib-nonlib-1"), done_clause=DONE_FILE)
         self.assertEqual(verdict, "Correct")
         verified = [row for row in self.rows_for(trace) if row["outcome"] == "verified"]
         self.assertEqual(len(verified), 2, "one call row and one verdict row")

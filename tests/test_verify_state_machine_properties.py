@@ -29,8 +29,8 @@ proved by breadth-first search over the whole graph.
 Two parts. The pure part folds event sequences through the library
 model and the real machine over synthetic journal rows. The real part
 (RealJournalRowShapesTest) produces rows through the proxy's real
-API on a fresh trace and asserts _event_for reads them as the right
-event: no network, the state is built directly, no server socket.
+API on fresh traces and checks how the machine reads them. The cap and
+traffic test uses loopback sockets.
 
 Charles's framing: these tests are based on the evidence outlined and
 as verifiable as they can be. If something breaks, that is a discovery,
@@ -44,6 +44,7 @@ import random
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -221,16 +222,18 @@ class StateMachinePropertyTest(unittest.TestCase):
             for sequence in itertools.product(events, repeat=length):
                 walks += 1
                 state = "FLOWING"
-                for event in sequence:
-                    visited.add((state, event))
+                expected = "FLOWING"
+                rows = []
+                for index, event in enumerate(sequence, start=1):
+                    pair = (expected, event)
+                    visited.add(pair)
+                    expected = transitions.get(pair, expected)
                     state = library_module.step(state, event)
-                self.assertIn(state, states, f"walk {sequence} left the states")
-                via_real = fold_real(sequence)
-                self.assertEqual(
-                    state,
-                    via_real,
-                    f"library model and real machine disagree on walk {sequence}",
-                )
+                    rows.append(dict(ROW_FOR_EVENT[event]))
+                    prefix = sequence[:index]
+                    self.assertIn(state, states, f"walk prefix {prefix} left the states")
+                    self.assertEqual(state, expected, f"library step differs from the table at {prefix}")
+                    self.assertEqual(state, states_module.run_state(rows), f"journal fold differs at {prefix}")
         self.assertEqual(
             walks,
             sum(len(events) ** k for k in range(5)),
@@ -243,8 +246,8 @@ class StateMachinePropertyTest(unittest.TestCase):
 
         The exhaustive walk again, with a traffic row between every
         event and at both ends. The fold must not change. The traffic
-        row here is synthetic; a corpus drawn from a real journal's
-        SELECT DISTINCT outcome, status, reason is a [RUN] item.
+        row here is synthetic. The loopback test below checks rows
+        that the proxy wrote.
         """
         events = sorted({event for (_source, event) in states_module.TRANSITIONS})
         for length in range(0, 5):
@@ -290,11 +293,7 @@ class StateMachinePropertyTest(unittest.TestCase):
             )
 
     def test_every_state_can_return_to_flowing(self):
-        """The machine never traps a Run: every state can flow again.
-
-        Labelled invariant (D6): the spec is silent, but no state is
-        terminal, which a future hard-stop state would break.
-        """
+        """Compatibility (D6): every current state can return to FLOWING."""
         for state in library_module.STATES:
             reached = reachable_from(state, library_module.TRANSITIONS)
             self.assertIn("FLOWING", reached, f"{state} can never return to FLOWING")
@@ -305,7 +304,7 @@ class StateMachinePropertyTest(unittest.TestCase):
             self.assertEqual(library_module.step(state, "no-such-event"), state)
 
     def test_step_raises_on_invalid_state(self):
-        """N4 (D7): step on a state that does not exist raises, it does not pass through."""
+        """Compatibility (N4, D7): step raises ValueError for an invalid state."""
         with self.assertRaises(ValueError):
             library_module.step("NOT_A_STATE", "pause")
         with self.assertRaises(ValueError):
@@ -321,12 +320,9 @@ class StateMachinePropertyTest(unittest.TestCase):
 class RealJournalRowShapesTest(unittest.TestCase):
     """H10: the row shapes _event_for recognizes are the rows the proxy really journals.
 
-    The pure tests above use synthetic rows. These tests produce rows
-    through the proxy's real API on a fresh trace and assert
-    _event_for reads them as the right event. Cap rows are the
-    exception: producing one needs a spend-cap rule and spend, so
-    cap_block and cap_warn are covered by the ROW_SHAPES table, not
-    here. No network: the state is built directly, no server socket.
+    ROW_FOR_EVENT supplies synthetic rows for cap_block and cap_warn.
+    The loopback test uses a spend cap to generate both rows through
+    the proxy. The other tests call the proxy state directly.
     """
 
     DONE = {
@@ -433,6 +429,73 @@ class RealJournalRowShapesTest(unittest.TestCase):
         row = next(r for r in rows if r["reason"] == "retry allowed after verify")
         self.assertEqual(row["outcome"], "")
         self.assertEqual(states_module._event_for(row), "resume")
+
+    def test_real_cap_and_traffic_rows_fold_as_expected(self):
+        """Live cap controls move the Run. Traffic and tunnel-close rows leave it in place."""
+        from tests.test_steer_spend_caps import SteerSpendCapTest
+
+        fixture = SteerSpendCapTest()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        state = fixture.proxy.state
+        dest = fixture.destA
+        trace = "real-cap-fold"
+        self.assertTrue(state.set_cap(dest, 1.00, reason="human cap"))
+
+        def wait_for_journal_row(matches):
+            deadline = time.monotonic() + 5
+            while True:
+                rows = fixture.rows_for(trace)
+                if any(matches(row) for row in rows):
+                    return rows
+                if time.monotonic() >= deadline:
+                    self.fail("expected tunnel row did not reach the journal")
+                time.sleep(0.02)
+
+        live, status = fixture.open_tunnel(dest, trace)
+        with live:
+            self.assertEqual(status, 200)
+            self.assertEqual(fixture.echo_roundtrip(live, b"live"), b"live")
+            fixture.record_cost(trace, dest, 0.80)
+            probe, status = fixture.open_tunnel(dest, trace)
+            with probe:
+                self.assertEqual(status, 200)
+                self.assertEqual(fixture.echo_roundtrip(probe, b"warn"), b"warn")
+            warned_rows = wait_for_journal_row(lambda row: row["outcome"] == "allowed" and row["bytes_tx"] == len(b"warn"))
+            self.assertEqual(states_module.run_state(warned_rows), "WARNED")
+
+            fixture.record_cost(trace, dest, 0.20)
+            blocked, status = fixture.open_tunnel(dest, trace)
+            with blocked:
+                self.assertEqual(status, 503)
+            fixture.assert_tunnel_dead(live)
+            rows = wait_for_journal_row(lambda row: row["reason"] == "tunnel cut by pause")
+
+        control_events = []
+        expected = "FLOWING"
+        traffic_ids = set()
+        cut_ids = set()
+        for index, row in enumerate(rows, start=1):
+            event = states_module._event_for(row)
+            if row["outcome"] == "warned" and row["reason"] == "cap warn 80%":
+                control_events.append(event)
+                self.assertEqual(event, "cap_warn")
+                expected = "WARNED"
+            elif row["outcome"] == "paused" and row["reason"] == "cap block 100%":
+                control_events.append(event)
+                self.assertEqual(event, "cap_block")
+                expected = "BLOCKED"
+            else:
+                self.assertIsNone(event)
+                if row["outcome"] == "allowed" and row["bytes_tx"] > 0:
+                    traffic_ids.add(row["id"])
+                if row["reason"] == "tunnel cut by pause":
+                    self.assertEqual(row["outcome"], "paused")
+                    cut_ids.add(row["id"])
+            self.assertEqual(states_module.run_state(rows[:index]), expected)
+        self.assertEqual(control_events, ["cap_warn", "cap_block"])
+        self.assertEqual(len(traffic_ids), 1)
+        self.assertEqual(len(cut_ids), 1)
 
 
 if __name__ == "__main__":
