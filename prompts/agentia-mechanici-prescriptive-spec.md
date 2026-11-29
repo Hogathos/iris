@@ -49,6 +49,7 @@ No other sections. No hero headline, no gradient, no feature cards, no logo stri
 - Reading text: Source Serif 4.
 - Values, timestamps, captions, and diff annotations: IBM Plex Mono.
 - Fine rules separate sections. Generous margins. Far fewer bordered boxes than a typical product page.
+- A faint dot grid behind the specimen area, in a warm-paper tone — a fine, regular, non-distracting ground, like a drafting surface. It sits behind the specimen only, not across the whole page. (Charles, 2026-11-29, from Ratatui's dotted ground.)
 - Static. Do not animate the explanation into existence. No autoplaying intro, no motion on the specimen.
 
 ## Section 1 — Masthead
