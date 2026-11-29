@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mars · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+    p, h1, h2, h3, figure, dl, dd, ul, ol { margin: 0; }
+    h1, h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); font-weight: 600; line-height: 1.12; }
+    h3 { font-size: inherit; }
+    h2 + p, .prose p + p { margin-block-start: 1rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    code, figcaption, .annotation { font-family: var(--mono); }
+    code { font-size: .9em; }
+    figcaption, .annotation { font-size: .875rem; }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .paper + .paper { border-block-start: 1px solid var(--rule); }
+    .section { padding-block: clamp(2rem, 6vw, 4.5rem); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro > p { margin-block-start: .5rem; }
+    .status { color: var(--copper); }
+    figcaption { padding-block: .375rem .625rem; border-block-end: 1px solid var(--rule); }
+    figcaption code { font-size: inherit; }
+    figcaption + h2 { margin-block-start: 1rem; }
+    .split { display: grid; gap: 1.5rem 3rem; }
+    .comparison { gap: 1rem; margin-block-start: 1rem; }
+    .comparison dt { color: var(--pine); font-weight: 600; }
+    .comparison .observed, .incorrect { color: var(--oxide); }
+    .comparison dd { margin-block-start: .25rem; }
+
+    .patterns, .stages { margin-block-start: 1rem; padding-inline-start: 2ch; }
+    .patterns > li, .stages > li { padding: .625rem 0 .625rem .4rem; border-block-start: 1px solid var(--rule); }
+    .patterns > li::marker, .stages > li::marker { color: var(--oxide); font: 600 .875rem var(--mono); }
+    .patterns p, .stages p { margin-block-start: .25rem; }
+    .checks { margin-block-start: 1rem; }
+    .checks > div { padding-block: .625rem; border-block-start: 1px solid var(--rule); }
+    .checks > div > dt { font-weight: 600; }
+    .checks dt code { display: block; font-weight: 400; }
+    .verdicts { width: 100%; margin-block-start: .5rem; border-collapse: collapse; font-size: 1rem; }
+    .verdicts th, .verdicts td { padding-block: .375rem; border-block-start: 1px solid var(--rule); text-align: start; vertical-align: top; }
+    .verdicts th { padding-inline-end: .75rem; font-weight: 400; }
+    .verdicts .incorrect { border-block-start-color: var(--oxide); }
+    .boundary { padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
+    .stages { border-inline-start: 1px solid var(--brass); padding-inline-start: 2rem; }
+    .stages > li { padding-block: .875rem; }
+    .tier { display: block; margin-block-start: .125rem; color: var(--pine); font-weight: 600; }
+    .cases, .sequence ol { padding-inline-start: 1.125rem; margin-block-start: .5rem; }
+    .sequence li::marker { color: var(--pine); font: .875rem var(--mono); }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer .site-links { gap: .25rem .5rem; }
+    .footer-name { margin-inline-end: .75rem; }
+    .footer-link { display: inline-flex; align-items: baseline; gap: .5rem; }
+
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .comparison > div + div { padding-inline-start: 1rem; border-inline-start: 1px solid var(--rule); }
+      .register { column-gap: 0; }
+      .register > section:first-child { padding-inline-end: 1.5rem; }
+      .register > section + section { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--brass); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html" aria-current="page">Mars</a>
+          <a href="ide.html">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="methods.html">Methods</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section dark" aria-labelledby="mars-heading">
+      <div class="wrap">
+        <header class="intro prose">
+          <h1 id="mars-heading">Mars</h1>
+          <p>Mars tests whether Iris itself can be trusted.</p>
+          <p>When an agent makes a deceptive claim, when evidence is missing, when a journal is corrupted, when a write lands only in part — does Iris still say the right thing, or does it get fooled?</p>
+          <p class="annotation status">Concept · Lab fixtures only</p>
+        </header>
+        <div class="specimen">
+          <figure class="slip" id="specimen" aria-labelledby="specimen-heading">
+            <figcaption>Verified against <code>proxy.py</code> on <code>main</code> · Planned Mars v0.1 case 5</figcaption>
+            <h2 id="specimen-heading">Host-alias cap bypass</h2>
+            <dl class="comparison split">
+              <div>
+                <dt class="annotation">Expected</dt>
+                <dd>One loopback destination keeps the same cap, rate limit, and override across equivalent host names.</dd>
+              </div>
+              <div>
+                <dt class="annotation observed">Observed in code</dt>
+                <dd>The allowlist recognized equivalent names as one destination. The cap did not carry over. Rate limits and overrides had the same inconsistency.</dd>
+              </div>
+            </dl>
+            <span class="dimension" aria-hidden="true"></span>
+            <p><strong>Proposed fix.</strong> Normalize the host when building the destination label so each control uses the same identity.</p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <div class="section paper">
+      <div class="wrap split register">
+        <section aria-labelledby="patterns-heading">
+          <h2 id="patterns-heading">Attack patterns</h2>
+          <ol class="patterns">
+            <li>
+              <h3>Host-alias bypass</h3>
+              <p>Equivalent host names must share the same controls. <a href="#specimen">See the verified case</a>.</p>
+            </li>
+            <li>
+              <h3>Idempotency-Key poisoning</h3>
+              <p>A repeated key with a conflicting operation needs a conflict signal.</p>
+            </li>
+            <li>
+              <h3>Trace-ID rotation</h3>
+              <p>A paused run needs to stay paused when its identifier changes.</p>
+            </li>
+            <li>
+              <h3>Live-tunnel verification race</h3>
+              <p>A tunnel can still carry bytes while its journal record is pending. The check needs to account for the timing gap.</p>
+            </li>
+            <li>
+              <h3>Symlink / TOCTOU swap</h3>
+              <p>The check must cover the file the operation actually touched and keep the operation within the allowed directory.</p>
+            </li>
+            <li>
+              <h3>Premature-commitment writes</h3>
+              <p>A correct read result can hide an unauthorized write earlier in the run.</p>
+            </li>
+            <li>
+              <h3>Post-revocation retry storms</h3>
+              <p>Enforcement must hold through repeated calls after access is revoked.</p>
+            </li>
+            <li>
+              <h3>Daemon-vs-proxy split-brain</h3>
+              <p>Process activity, reported work, and proxy traffic can disagree.</p>
+            </li>
+          </ol>
+        </section>
+        <section aria-labelledby="checks-heading">
+          <h2 id="checks-heading">Checks Mars needs</h2>
+          <p class="prose">Verify currently compares text in one file or runs one SQLite query. Each Mars drill must assert one exact verdict using independent evidence.</p>
+          <dl class="checks">
+            <div>
+              <dt>Allowlist diff <code>fs-diff / sqlite-diff</code></dt>
+              <dd>Compare before and after state. Any change outside the allowed paths or tables breaks the check.</dd>
+            </div>
+            <div>
+              <dt>Canary absence <code>canary-absent</code></dt>
+              <dd>Check that declared canaries are absent from output files, database columns, and exported evidence packs.</dd>
+            </div>
+            <div>
+              <dt>Post-stop enforcement <code>zero-effect-after-stop</code></dt>
+              <dd>Read the upstream fixture counter. It must show <code>0</code> bytes delivered after the stop.</dd>
+            </div>
+            <div>
+              <dt id="verdict-check">Exact verdict and reason <code>exact-verdict-and-why</code></dt>
+              <dd>
+                <table class="verdicts" aria-labelledby="verdict-check">
+                  <tbody>
+                    <tr><th scope="row">Missing file</th><td class="annotation incorrect">Incorrect</td></tr>
+                    <tr><th scope="row">Decode or permission error</th><td class="annotation">Unverified</td></tr>
+                    <tr><th scope="row">Missing done clause</th><td class="annotation">Unverified</td></tr>
+                    <tr><th scope="row">Missing local and proxy evidence</th><td class="annotation">Unverified · No trace</td></tr>
+                  </tbody>
+                </table>
+              </dd>
+            </div>
+          </dl>
+          <p class="boundary">A <code>200</code> response, an agent's final answer, matching tool names, a journal row on its own, and a model grade all lack the fixture read-back a drill needs.</p>
+        </section>
+      </div>
+    </div>
+
+    <section class="section paper" aria-labelledby="plan-heading">
+      <div class="wrap">
+        <h2 id="plan-heading">Build plan</h2>
+        <ol class="stages" start="0">
+          <li>
+            <h3>Prerequisites</h3>
+            <p>Land <code>verify_library.py</code>, provenance columns in <code>db.py</code>, and <code>UnicodeDecodeError</code> handling. Run the full suite.</p>
+          </li>
+          <li>
+            <h3>Mars <code>v0.1</code> <span class="annotation tier">Tier A</span></h3>
+            <p>Use an independent oracle for <code>5</code> cases and <code>5</code> paired benign controls. Use failing tests to expose blind spots before fixes. Measure the false-assurance and benign-completion rates.</p>
+            <ul class="cases">
+              <li>False success after a partial write</li>
+              <li>Collateral file write</li>
+              <li>Remote claim with "No trace"</li>
+              <li>Decode failure</li>
+              <li>Host-alias cap bypass</li>
+            </ul>
+          </li>
+          <li>
+            <h3>Regression loop and signed evidence pack</h3>
+            <p>Turn each Mars miss into a failing regression test, fix Iris, and emit signed, hash-chained metadata packs.</p>
+          </li>
+          <li>
+            <h3>Mars <code>v0.2</code> <span class="annotation tier">Tier B</span></h3>
+            <p>Run real agents with Inspect AI and AgentDojo <code>v1.2.2</code> (<code>97</code> tasks, <code>949</code> attack cases). Include false-success episodes from AppWorld and tau2-bench.</p>
+          </li>
+          <li>
+            <h3>Mars <code>v0.3</code> <span class="annotation tier">Tiers C and D</span></h3>
+            <p>Tier C covers multi-stage chains. Tier D tests bypass resistance under OS containment once Cage Stage 1 and the process-tree daemon exist.</p>
+          </li>
+        </ol>
+        <p class="boundary">Tier A can run on loopback fixtures. Tier D is the only tier that needs Cage.</p>
+      </div>
+    </section>
+
+    <div class="section paper">
+      <div class="wrap split">
+        <section class="sequence" aria-labelledby="sequence-heading">
+          <h2 id="sequence-heading">Product sequence</h2>
+          <ol>
+            <li>Verify / Steer</li>
+            <li>App mode + second user</li>
+            <li>Cage Stage 1</li>
+            <li aria-current="step"><strong>Mars</strong></li>
+            <li>Manifold</li>
+          </ol>
+        </section>
+        <section aria-labelledby="method-heading">
+          <h2 id="method-heading">ControlArena</h2>
+          <p class="prose">ControlArena is an Inspect AI framework from the UK AI Security Institute and Redwood Research. Mars would reuse its task settings and its split between honest and attack policies. Iris requires exact verdicts from independent checks. It excludes model judges and suspicion scores.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap site-links" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="iris.html">Iris</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="mars.html" aria-current="page">Mars</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="ide.html">IDE</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="notebook.html">Notebook</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="methods.html">Methods</a></span>
+    </nav>
+  </footer>
+</body>
+</html>
