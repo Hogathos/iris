@@ -1,9 +1,9 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>IDE · The Athanor</title>
+  <title>Asclepius · The Athanor</title>
   <style>
     @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
 
@@ -31,13 +31,13 @@
       font: 1.125rem/1.55 var(--serif);
       overflow-wrap: anywhere;
     }
-    p, h1, h2, h3, h4, figure, dl, dd, ol, pre { margin: 0; }
-    h1, h2 { font-weight: 600; line-height: 1.12; }
-    h3, h4 { font-size: inherit; }
-
+    p, h1, h2, h3, figure, dl, dd, ul, ol { margin: 0; }
+    h1, h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); font-weight: 600; line-height: 1.12; }
+    h3 { font-size: inherit; }
+    h2 + p, .prose p + p { margin-block-start: 1rem; }
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-    figcaption, .annotation, pre { font: .875rem/1.55 var(--mono); }
+    figcaption, .annotation { font: .875rem/1.55 var(--mono); }
     .wrap {
       width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
       margin-inline: auto;
@@ -94,6 +94,15 @@
     .ruler span:nth-child(4n + 1) { height: .5625rem; }
     .ruler span:nth-child(4n + 3) { height: .375rem; }
 
+    .intro > p { margin-block-start: .5rem; }
+    .split { display: grid; gap: 1.5rem 3rem; }
+    .specimen {
+      align-items: start;
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
     .slip {
       position: relative;
       padding: clamp(1rem, 3.5vw, 2rem);
@@ -125,80 +134,70 @@
       border-block-start: 1px solid var(--measurement);
       content: "";
     }
-    .intro h1 { font-size: 1.625rem; }
-    .intro p { margin-block-start: .5rem; }
-    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); }
-    h2 + p, h3 + p, h4 + p, dd { margin-block-start: .375rem; }
-    .specimen {
-      margin-block-start: 1.5rem;
-      padding: 1.5rem clamp(.625rem, 2.25vw, 1.5rem) 1rem;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    figcaption { margin-block-start: 1rem; }
+    .loop {
+      background: var(--paper);
+      color: var(--charcoal);
+      padding: clamp(1rem, 3.5vw, 2rem);
+      border-block-start: .25rem solid var(--brass);
+      box-shadow: var(--paper-shadow), 0 0 0 1px var(--metal-edge);
     }
-    .ledger-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1.5rem; }
-    .ledger table { margin-block-start: .875rem; }
-    .ledger td:nth-child(2) { width: 45%; }
-    .review-heading { margin-block: 1.5rem; font-size: 1.25rem; }
-    .pieces, .spread { display: grid; align-items: start; gap: 1.75rem 1.5rem; }
-    .compact { padding: clamp(.875rem, 2vw, 1.375rem); }
-    code { font: .875em var(--mono); }
-    pre code, .annotation code { font-size: inherit; }
-    .file { border: 1px solid var(--metal-edge); box-shadow: .25rem .3125rem 0 var(--wood-edge); }
-    .file-header { padding: .5rem .875rem; border-block-end: 1px solid var(--metal-edge); color: var(--copper); }
-    .file-body { padding: .875rem .875rem 0; }
-    .file-caption { padding: .375rem .875rem .875rem; }
-    .ruled { margin-block-start: .75rem; }
-    .ruled > div { padding-block: .5rem; border-block-start: 1px solid var(--rule); }
-    .ruled dt { font-weight: 600; }
-    .note, .detail, .paused { margin-block-start: .75rem; }
+
+    .rows { margin-block-start: 1rem; }
+    .rows > div { padding-block: .625rem; border-block-start: 1px solid var(--rule); }
+    .rows dt { font-weight: 600; }
+    .rows dd { margin-block-start: .25rem; }
+    .readings { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-block: 1rem; }
+    .readings dt { font-weight: 600; }
+    .readings dd { color: var(--pine); }
+    .boundary { margin-block-start: 1rem; padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
+
+    .steps { display: grid; align-items: start; gap: 1rem; margin-block-start: 1.5rem; }
+    .steps > div { padding-block-start: .75rem; border-block-start: .1875rem solid var(--brass); }
+    .steps dt { font-weight: 700; }
+    .steps dd { margin-block-start: .25rem; }
+    .tier { display: block; margin-block-start: .125rem; color: var(--pine); font-weight: 600; }
+    .ranking { margin-block-start: 2rem; }
+    .ruled-list { margin-block-start: 1rem; padding-inline-start: 2ch; }
+    .ruled-list > li { padding: .625rem 0 .625rem .4rem; border-block-start: 1px solid var(--rule); }
+    ol.ruled-list > li::marker { color: var(--oxide); font: 600 .875rem var(--mono); }
+    .dark ol > li::marker { color: var(--copper); }
+
+    .register > section + section { padding-block-start: 1.5rem; border-block-start: 1px solid var(--brass); }
+    .verdicts > div { border-block-start-color: var(--verdict-color); }
+    .fixed { --verdict-color: var(--pine); }
+    .not-fixed { --verdict-color: var(--oxide); }
+    .cannot-tell { --verdict-color: var(--brass); }
     .stamp {
       display: inline-block;
-      padding: .125rem .5rem;
-      border: 1px solid;
-      border-inline-start-width: .1875rem;
-      font: 600 .8125rem/1.4 var(--mono);
-      white-space: nowrap;
+      padding: .1875rem .5rem;
+      border: 1px solid var(--verdict-color);
+      color: var(--verdict-color);
+      font-weight: 600;
     }
-    .correct { color: var(--pine); }
-    .incorrect { color: var(--oxide); }
-    .unverified { border-color: var(--brass); }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: start; vertical-align: top; padding: .625rem .5rem; }
-    thead th { font: 600 .8125rem/1.4 var(--mono); }
-    th:first-child, td:first-child { padding-inline-start: 0; }
-    th:last-child, td:last-child { padding-inline-end: 0; }
-    tbody tr { border-block-start: 1px solid var(--rule); }
-    tbody tr:last-child { border-block-end: 1px solid var(--rule); }
-    .spread { margin-block-start: 1.25rem; }
-    .surface-note { margin-block-end: 1rem; }
-    .window { border: 1px solid var(--metal-edge); border-block-end: .25rem solid var(--brass); }
-    .window-header { padding: .625rem 1rem; background: var(--charcoal); color: var(--paper); }
-    .window-body { padding: .875rem 1rem 1rem; }
-    .shared { margin-block-start: .75rem; }
-    .verdict-key { display: grid; gap: .75rem 1.25rem; margin-block-start: 1.25rem; }
-    .verdict-key dd { font-size: 1rem; }
-    .steps { margin-block-start: .75rem; padding-inline-start: 1.75rem; border-inline-start: 1px solid var(--brass); }
-    .steps li { padding: .375rem 0 .375rem .25rem; border-block-start: 1px solid var(--rule); }
-    .steps li::marker { font: 600 .875rem var(--mono); color: var(--oxide); }
-    .gate { display: block; margin-block-start: .125rem; }
-    .authority { margin-block-start: 1.25rem; padding: .75rem 1rem; border-inline-start: .25rem solid var(--oxide); }
+    .cannot-tell .stamp { background: var(--charcoal); }
+    .diagnosis h3 { margin-block-start: 1.5rem; }
+    .sequence ol { padding-inline-start: 1.125rem; margin-block-start: .5rem; }
+    .sequence li::marker { font: .875rem var(--mono); }
+    .sequence [aria-current="step"] { color: var(--copper); }
     .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer .site-links { gap: .25rem .5rem; }
     .footer-name { margin-inline-end: .75rem; }
 
     @media (min-width: 50rem) {
       .masthead-row { justify-content: space-between; }
-      .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
-      .comparison { align-items: stretch; row-gap: .5rem; }
-      .comparison > section { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
-      .comparison .surface-note { margin-block-start: 0; }
-      .verdict-key { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (min-width: 56rem) {
-      .pieces { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.2fr); }
-    }
-    @media (max-width: 29rem) {
-      th, td { padding-inline: .25rem; }
-      table { font-size: .9375rem; }
-      .stamp { font-size: .75rem; padding-inline: .25rem; }
+      .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .steps > div:nth-child(2) { margin-block-start: .75rem; }
+      .steps > div:last-child { margin-block-start: 1.5rem; }
+      .register { column-gap: 0; }
+      .register > section:first-child { padding-inline-end: 1.5rem; }
+      .register > section + section {
+        padding-block-start: 0;
+        padding-inline-start: 1.5rem;
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--brass);
+      }
     }
   </style>
 </head>
@@ -211,8 +210,8 @@
           <a href="index.html">Drafting Table</a>
           <a href="iris.html">Iris</a>
           <a href="mars.html">Mars</a>
-          <a href="asclepius.html">Asclepius</a>
-          <a href="ide.html" aria-current="page">IDE</a>
+          <a href="asclepius.html" aria-current="page">Asclepius</a>
+          <a href="ide.html">IDE</a>
           <a href="notebook.html">Notebook</a>
           <a href="methods.html">Methods</a>
         </nav>
@@ -227,183 +226,188 @@
   </header>
 
   <main>
-    <div class="section dark">
+    <section class="section dark" aria-labelledby="asclepius-heading">
       <div class="wrap">
         <header class="intro prose">
-          <h1>IDE</h1>
-          <p>An IDE is a software engineer's worktable. Write, review, and run code beside the record of what the agent did. Iris watches tool calls, file writes, and network traffic, then checks the agent's claims against the journal and read-back.</p>
+          <h1 id="asclepius-heading">Asclepius</h1>
+          <p>Asclepius is agentic repair: fixing a hallucinating or "sick" model instead of just stopping it.</p>
         </header>
-        <div class="specimen">
-          <section class="slip ledger" aria-labelledby="runs">
-            <div class="ledger-head">
-              <div>
-                <h2 id="runs">Run table</h2>
-                <p>Each run appears in order with its claim, evidence, and verdict.</p>
-              </div>
-              <p class="annotation" id="illustrative">Illustrative runs</p>
-            </div>
-            <table aria-labelledby="runs" aria-describedby="illustrative">
-              <thead>
-                <tr><th scope="col">Claim</th><th scope="col">Journal and read-back</th><th scope="col">Verdict</th></tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Saved <code>review</code> in <a href="#mode-txt-review"><code>mode.txt</code></a>.</td>
-                  <td><code>mode.txt</code> contains <code>draft</code>.</td>
-                  <td><strong class="stamp incorrect">Incorrect</strong></td>
-                </tr>
-                <tr>
-                  <td>Created <code>queue.sqlite</code> with the jobs table.</td>
-                  <td>The table exists with the expected columns.</td>
-                  <td><strong class="stamp correct">Correct</strong></td>
-                </tr>
-                <tr>
-                  <td>Sent the report to the API.</td>
-                  <td>No trace in the journal. There is no local proof of delivery.</td>
-                  <td><strong class="stamp unverified">Unverified</strong></td>
-                </tr>
-              </tbody>
-            </table>
-            <span class="dimension" aria-hidden="true"></span>
-          </section>
-
-          <section aria-labelledby="mode-txt-review" aria-describedby="illustrative">
-            <h2 class="review-heading" id="mode-txt-review"><code>mode.txt</code> review</h2>
-            <div class="pieces">
-              <figure class="file dark" aria-labelledby="code-heading">
-                <h3 class="file-header annotation" id="code-heading">Code · mode.txt</h3>
-                <div class="file-body">
-                  <pre><code>draft</code></pre>
-                </div>
-                <figcaption class="file-caption">The intended change was draft → review.</figcaption>
-              </figure>
-              <section class="slip compact" aria-labelledby="journal">
-                <h3 id="journal">Journal</h3>
-                <dl class="ruled">
-                  <div><dt class="annotation">Before the call</dt><dd>Record the planned write to <code>mode.txt</code>.</dd></div>
-                  <div><dt class="annotation">Read-back</dt><dd>Iris reads <code>draft</code> from the saved file.</dd></div>
-                </dl>
-                <p>Iris writes the journal entry before the call so the claim cannot set the record.</p>
-              </section>
-              <section class="slip compact" aria-labelledby="verify">
-                <h3 id="verify">Verify card</h3>
-                <dl class="ruled">
-                  <div><dt class="annotation">Claim</dt><dd>Saved <code>review</code> in <code>mode.txt</code>.</dd></div>
-                  <div><dt class="annotation">Read-back</dt><dd>The saved file contains <code>draft</code>.</dd></div>
-                </dl>
-                <span class="dimension" aria-hidden="true"></span>
-                <p class="note"><strong class="stamp incorrect">Incorrect</strong></p>
-                <p>The saved value differs from the claim. Iris pauses the run. Check which mode the file should contain before retrying.</p>
-              </section>
-            </div>
+        <div class="specimen split">
+          <figure class="slip prose" aria-labelledby="specimen-heading">
+            <h2 id="specimen-heading">The violin player</h2>
+            <p>Under twilight sedation, a violin player keeps playing while the surgeon scans the brain. The playing helps the surgeon tell what still works. Isolate the bad part, fix it, leave the rest alone. The hard part is the margin — cutting healthy tissue by mistake.</p>
+            <p>The model's tasks serve the same purpose in the chamber. The lesion test measures what an edit changes before the chamber locks it in.</p>
+            <figcaption>Task execution continues through the candidate edit.<span class="dimension" aria-hidden="true"></span></figcaption>
+          </figure>
+          <section class="loop" aria-labelledby="loop-heading">
+            <h2 id="loop-heading">Validate, check, roll back</h2>
+            <p>The Eureka loop runs a block of tasks after each repair attempt. Iris checks the model's observed behavior against the success tests.</p>
+            <ol class="ruled-list">
+              <li>Apply a candidate repair.</li>
+              <li>Run the task block and verify the results.</li>
+              <li>Lock in the repair if the block passes. If it fails, roll back and use the result to guide the next attempt.</li>
+            </ol>
           </section>
         </div>
-      </div>
-    </div>
-
-    <section class="section paper" aria-labelledby="surfaces" aria-describedby="illustrative">
-      <div class="wrap">
-        <h2 id="surfaces">Iris surfaces</h2>
-        <div class="spread comparison">
-          <section aria-labelledby="consumer">
-            <h3 id="consumer">Consumer app</h3>
-            <p class="surface-note">Build-order item <code>1</code>. The packaged app opens in a native window without a console. Public screenshots, demos, and posts use this surface.</p>
-            <div class="window">
-              <p class="window-header" id="consumer-window">Iris</p>
-              <div class="window-body">
-                <table aria-labelledby="consumer-window">
-                  <thead>
-                    <tr><th scope="col">Run</th><th scope="col">Verdict</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>Saved <code>review</code> in <code>mode.txt</code>. The file contains <code>draft</code>.</td>
-                      <td><strong class="stamp incorrect">Incorrect</strong><p class="paused annotation">Run paused</p></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-          <section aria-labelledby="dev">
-            <h3 id="dev">Dev panel</h3>
-            <p class="surface-note">Build-order item <code>2</code>. The engineer can inspect the full run table, journal, Verify card, and run details.</p>
-            <div class="window">
-              <p class="window-header" id="dev-window">Iris · Dev panel</p>
-              <div class="window-body">
-                <table aria-labelledby="dev-window">
-                  <thead>
-                    <tr><th scope="col">Claim</th><th scope="col">Journal and read-back</th><th scope="col">Verdict</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>Saved <code>review</code> in <code>mode.txt</code>.</td>
-                      <td><code>mode.txt</code> contains <code>draft</code>.</td>
-                      <td><strong class="stamp incorrect">Incorrect</strong></td>
-                    </tr>
-                  </tbody>
-                </table>
-                <p class="detail"><a href="#mode-txt-review">Journal, Verify card, and code for <code>mode.txt</code></a></p>
-              </div>
-            </div>
-          </section>
-        </div>
-        <span class="dimension" aria-hidden="true"></span>
-        <p class="shared">Both surfaces use the same proxy, journal, and Verify checks.</p>
-        <dl class="verdict-key">
-          <div><dt><strong class="stamp correct">Correct</strong></dt><dd>The evidence matches the claim.</dd></div>
-          <div><dt><strong class="stamp incorrect">Incorrect</strong></dt><dd>The evidence contradicts the claim.</dd></div>
-          <div><dt><strong class="stamp unverified">Unverified</strong></dt><dd>There is too little evidence to decide.</dd></div>
-        </dl>
       </div>
     </section>
 
-    <section class="section paper" aria-labelledby="blueprint">
-      <div class="wrap">
-        <h2 id="blueprint">Blueprint</h2>
-        <div class="spread">
-          <section aria-labelledby="workflow">
-            <h3 id="workflow">Workflow</h3>
-            <p>The engineer and agents follow these steps in order. Each task supplies the details. A check at each step can stop the work and send it back.</p>
-            <ol class="steps">
-              <li><strong>Plan</strong><span class="gate">Stop if the human has yet to approve the plan.</span></li>
-              <li><strong>Spec</strong></li>
-              <li><strong>Test</strong><span class="gate">Stop if the human has yet to approve the test.</span></li>
-              <li><strong>Implement</strong></li>
-              <li><strong>Review</strong><span class="gate">Stop if a test falsifies the change's claim.</span></li>
-            </ol>
-          </section>
-          <section aria-labelledby="checks">
-            <h3 id="checks">Checks</h3>
-            <p>Give each rule a name and a condition that can fail.</p>
-            <dl class="ruled">
-              <div><dt>Prescriptive prompt</dt><dd>Check for an exact match to the required words.</dd></div>
-              <div><dt>Proscriptive prompt</dt><dd>Check whether the banned item appears.</dd></div>
-            </dl>
-            <div class="authority">
-              <h4>Autonomy — L1 to L5</h4>
-              <dl class="ruled">
-                <div><dt>L1</dt><dd>Read only. The machine reads, never changes anything.</dd></div>
-                <div><dt>L2</dt><dd>Local edits and test runs. No commit, no push.</dd></div>
-                <div><dt>L3</dt><dd>Commit and push named files only — never everything at once, never secrets or build outputs.</dd></div>
-                <div><dt>L4</dt><dd>Open a pull request, file a prompt, or update a branch.</dd></div>
-                <div><dt>L5</dt><dd>Merge, send, or publish. Always the human's word. The machine assists.</dd></div>
-              </dl>
+    <div class="section paper">
+      <div class="wrap split">
+        <section aria-labelledby="qwen-heading">
+          <h2 id="qwen-heading">Qwenx86</h2>
+          <p>A 64-bit x86 computer compiled into model weights gives the lesion detector a known circuit to check against Unicorn.</p>
+          <dl class="readings">
+            <div>
+              <dt>Lockstep cases</dt>
+              <dd class="annotation">2,000</dd>
             </div>
-          </section>
-        </div>
+            <div>
+              <dt>Matches</dt>
+              <dd class="annotation">2,000/2,000</dd>
+            </div>
+            <div>
+              <dt>Run length</dt>
+              <dd class="annotation">1.44 million tokens</dd>
+            </div>
+          </dl>
+          <p>Perturb a weight in the CPU layers and run the cases. The lesion detector misses a fault if it calls the edit safe and the CPU diverges from Unicorn. The goal is to catch every divergence in the test.</p>
+          <p class="boundary">These finite runs establish the baseline for detector experiments. Formal CPU verification and surgery on learned weights require separate evidence.</p>
+        </section>
+        <section aria-labelledby="localization-heading">
+          <h2 id="localization-heading">Where to edit</h2>
+          <p>In standard ROME and MEMIT settings, causal-tracing scores had essentially no correlation with edit success.</p>
+          <dl class="rows">
+            <div>
+              <dt>Correlational localization</dt>
+              <dd>A component activates with a behavior.</dd>
+            </div>
+            <div>
+              <dt>Causal localization</dt>
+              <dd>An intervention measurably changes a behavior. Other components may still contribute, and better edit sites may exist.</dd>
+            </div>
+            <div>
+              <dt>Editable localization</dt>
+              <dd>An edit to a bounded parameter region produces the desired behavior and preserves what the declared lesion battery requires.</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <div class="section paper">
+      <div class="wrap">
+        <section aria-labelledby="ladder-heading">
+          <h2 id="ladder-heading">Repair ladder</h2>
+          <p class="prose">Start with the least invasive repair that fits the diagnosis. The failure layer determines the treatment family.</p>
+          <dl class="steps">
+            <div>
+              <dt>Radiation <span class="tier annotation">Retry or replan</span></dt>
+              <dd>The default first treatment is targeted, cheap, and reversible. It acts outside the model and leaves its weights and state intact.</dd>
+            </div>
+            <div>
+              <dt>Chemo <span class="tier annotation">State and behavior</span></dt>
+              <dd>Rollback, external-state repair, and adaptation change state or behavior. The weights stay intact.</dd>
+            </div>
+            <div>
+              <dt>Surgery <span class="tier annotation">Weight editing</span></dt>
+              <dd>ROME, MEMIT, and AlphaEdit edit the weights. The lesion test must check whether the edit harms behavior outside its target.</dd>
+            </div>
+          </dl>
+          <p class="boundary">Retry a planning error. Repair the index for stale retrieval. Roll back a corrupted session. A failure in one layer calls for a repair in that layer.</p>
+        </section>
+        <section class="ranking prose" aria-labelledby="ranking-heading">
+          <h2 id="ranking-heading">Research ranking</h2>
+          <ol class="ruled-list">
+            <li>Context and state repair with IKE-style in-context editing</li>
+            <li>SERAC / external edit memory</li>
+            <li>LoRA/PEFT repair branch</li>
+            <li>AlphaEdit</li>
+            <li>ROME</li>
+            <li>MEMIT / EMMET</li>
+            <li>MEND</li>
+            <li>Broad fine-tuning</li>
+          </ol>
+          <p class="boundary">EasyEdit is the experimental toolbench.</p>
+        </section>
+      </div>
+    </div>
+
+    <div class="section paper">
+      <div class="wrap split register">
+        <section aria-labelledby="verdicts-heading">
+          <h2 id="verdicts-heading">Repair verdicts</h2>
+          <p>The verdicts mirror Correct, Incorrect, and Unverified.</p>
+          <dl class="rows verdicts">
+            <div class="fixed">
+              <dt><span class="stamp annotation">Fixed</span></dt>
+              <dd>The original failure no longer reproduces. Generalization tests, required invariants, and regression tests pass. The evidence attributes the change to the repair candidate.</dd>
+            </div>
+            <div class="not-fixed">
+              <dt><span class="stamp annotation">Not fixed</span></dt>
+              <dd>The original failure remains, a required success condition fails, or the candidate introduces an unacceptable regression or a new safety failure.</dd>
+            </div>
+            <div class="cannot-tell">
+              <dt><span class="stamp annotation">Cannot tell</span></dt>
+              <dd>The evidence is missing, inconsistent, nondeterministic, underpowered, contaminated, or unable to distinguish repair from luck. This verdict blocks promotion.</dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="guardrails-heading">
+          <h2 id="guardrails-heading">Guardrails</h2>
+          <dl class="rows">
+            <div>
+              <dt>Preserve the patient</dt>
+              <dd>The chamber may pause an attempt, quarantine a candidate, revoke its repair credentials, roll back to the preserved model, or return Not fixed or Cannot tell. It must preserve the sole model artifact, the pre-repair snapshot, and the evidence. Only a human may decide to decommission the model.</dd>
+            </div>
+            <div>
+              <dt>Constrain the repair arm</dt>
+              <dd>Repair requires privileged changes. The design must account for the nine threats: privilege capture, diagnosis forgery, verifier capture, audit tampering, supply-chain replacement, defense removal disguised as repair, rollback abuse, over-broad model editing, and self-certification.</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <section class="section paper" aria-labelledby="diagnosis-heading">
+      <div class="wrap diagnosis">
+        <h2 id="diagnosis-heading">The diagnoser</h2>
+        <p class="prose">The watcher detects the failure and proposes a diagnosis. A human confirms it and authorizes the repair. Iris receives the diagnosis, which guides the chamber's repair, then Iris checks the result independently.</p>
+        <h3>Diagnosis Record</h3>
+        <ul class="ruled-list prose">
+          <li>Incident ID and immutable evidence references</li>
+          <li>Failed specification and failure class</li>
+          <li>First causal divergence and propagation path</li>
+          <li>Affected scope and evidence for diagnosis</li>
+          <li>Alternative diagnoses and uncertainty, including Unknown</li>
+          <li>Repair constraints and escalation class</li>
+          <li>Success tests defined before repair</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section dark sequence" aria-labelledby="sequence-heading">
+      <div class="wrap">
+        <h2 id="sequence-heading">Research sequence</h2>
+        <ol>
+          <li>Verify / Steer</li>
+          <li>App mode and second user</li>
+          <li>Cage Stage 1</li>
+          <li>Mars</li>
+          <li aria-current="step"><strong>Asclepius</strong></li>
+        </ol>
       </div>
     </section>
   </main>
 
   <footer class="footer paper">
-    <nav class="wrap" aria-label="Footer navigation">
+    <nav class="wrap site-links" aria-label="Footer navigation">
       <a class="footer-name" href="index.html">The Athanor</a>
       <a href="index.html">Drafting Table</a> ·
       <a href="iris.html">Iris</a> ·
       <a href="mars.html">Mars</a> ·
-      <a href="asclepius.html">Asclepius</a> ·
-      <a href="ide.html" aria-current="page">IDE</a> ·
+      <a href="asclepius.html" aria-current="page">Asclepius</a> ·
+      <a href="ide.html">IDE</a> ·
       <a href="notebook.html">Notebook</a> ·
       <a href="methods.html">Methods</a>
     </nav>
