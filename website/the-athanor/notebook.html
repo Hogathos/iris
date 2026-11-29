@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notebook · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+    p, h1, h2, h3, dl, dd, ul, ol { margin: 0; }
+    h1, h2, h3 { font-weight: 600; line-height: 1.18; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.375rem, 3vw, 1.875rem); }
+    h3 { font-size: 1.125rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .annotation, time, .value { font-family: var(--mono); }
+    .annotation, time { font-size: .875rem; }
+    .value { font-size: .9em; }
+    time { color: var(--oxide); }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .masthead [aria-current="page"] {
+      color: var(--oxide);
+      text-decoration-thickness: 2px;
+    }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro { padding-block-start: clamp(1.75rem, 5vw, 3rem); }
+    .intro p { margin-block-start: .5rem; }
+    .specimen { margin-block-end: clamp(1.75rem, 5vw, 3rem); }
+    .page-index h2 { margin-block-end: .75rem; }
+    .page-index dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+      column-gap: 1.125rem;
+      font-size: 1rem;
+    }
+    .page-index dl > div {
+      border-block-start: 1px solid var(--rule);
+      padding-block: .625rem;
+    }
+    .page-index dt { color: var(--oxide); font-weight: 600; }
+    .page-index ul, .sequence { list-style: none; padding: 0; }
+
+    .ledger { padding-block: 0; }
+    .ledger-row {
+      display: grid;
+      grid-template-columns: clamp(4.25rem, 15vw, 8.75rem) minmax(0, 1fr);
+    }
+    .ledger-row + .ledger-row { border-block-start: 1px solid var(--rule); }
+    .date-margin { padding: 1.625rem .5rem 0 0; }
+    .entry {
+      min-width: 0;
+      border-inline-start: 1px solid var(--brass);
+      padding: 1.5rem 0 1.5rem clamp(.625rem, 3vw, 1.5rem);
+    }
+    .ledger-row:target h2 { color: var(--oxide); }
+    .entry > p { max-width: 70ch; }
+    .entry h2 + p, .entry p + p, .feeds, .sequence { margin-block-start: .625rem; }
+    .sequence { display: grid; gap: 1rem; }
+    .sequence li {
+      border-block-start: 1px solid var(--rule);
+      padding-block-start: .75rem;
+    }
+    .sequence p { margin-block-start: .375rem; }
+    .sequence .annotation { color: var(--oxide); }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer-name { margin-inline-end: .75rem; }
+
+    @media (min-width: 48rem) {
+      .sequence { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sequence li + li { border-inline-start: 1px solid var(--brass); padding-inline-start: 1.125rem; }
+    }
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html">IDE</a>
+          <a href="#notebook" aria-current="page">Notebook</a>
+          <a href="methods.html">Methods</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <header class="wrap intro dark">
+      <h1 id="notebook">Notebook</h1>
+      <p class="prose">The research log behind The Athanor. Each entry records a finding and names the pages it informs.</p>
+    </header>
+    <div class="wrap specimen">
+      <div class="dimension" aria-hidden="true"></div>
+      <nav class="slip page-index" aria-labelledby="page-index">
+        <h2 id="page-index">Research by page</h2>
+        <dl>
+          <div>
+            <dt>Iris</dt>
+            <dd><ul>
+              <li><a href="#sentinel">Sentinel</a></li>
+            </ul></dd>
+          </div>
+          <div>
+            <dt>Mars</dt>
+            <dd><ul>
+              <li><a href="#mars">Mars research</a></li>
+              <li><a href="#sentinel">Sentinel</a></li>
+              <li><a href="#qwenx86">Qwenx86</a></li>
+            </ul></dd>
+          </div>
+          <div>
+            <dt>Asclepius</dt>
+            <dd><ul>
+              <li><a href="#asclepius">Asclepius research</a></li>
+              <li><a href="#sentinel">Sentinel</a></li>
+              <li><a href="#qwenx86">Qwenx86</a></li>
+            </ul></dd>
+          </div>
+          <div>
+            <dt>IDE</dt>
+            <dd><ul>
+              <li><a href="#scroll">The Machine Scroll</a></li>
+            </ul></dd>
+          </div>
+          <div>
+            <dt>Plan Chest</dt>
+            <dd><ul>
+              <li><a href="#scroll">The Machine Scroll</a></li>
+            </ul></dd>
+          </div>
+        </dl>
+      </nav>
+
+      <div class="dimension" aria-hidden="true"></div>
+      <section class="slip ledger" aria-label="Research log">
+        <article class="ledger-row" id="qwenx86" aria-labelledby="qwenx86-heading">
+          <div class="date-margin"><time datetime="2026-11-26">26 Nov 2026</time></div>
+          <div class="entry">
+            <h2 id="qwenx86-heading">Qwenx86</h2>
+            <p>A <span class="value">64-bit</span> x86 processor compiled into transformer weights matched its reference in <span class="value">2,000/2,000</span> lockstep cases over <span class="value">1.44 million</span> tokens. The computation is deterministic. Qwenx86 includes reference comparison, block verification, a debugger and a journal.</p>
+            <p>Asclepius can use it to check whether a lesion detector catches every divergence after a circuit perturbation. The <span class="value">2,000</span> cases and the <span class="value">1.44M-token</span> run are finite tests, not a mathematical proof.</p>
+            <p class="feeds annotation">Feeds <a href="mars.html">Mars</a> · <a href="asclepius.html">Asclepius</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="scroll" aria-labelledby="scroll-heading">
+          <div class="date-margin"><time datetime="2026-11-28">28 Nov 2026</time></div>
+          <div class="entry">
+            <h2 id="scroll-heading">The Machine Scroll</h2>
+            <p>The implementation database holds the machine copy of the Iris design; the vault holds the human copy. It records <span class="value">52</span> checks, <span class="value">52</span> requirements, <span class="value">20</span> decisions, <span class="value">7</span> steps and <span class="value">16</span> steals.</p>
+            <p>Markdown is canonical. JSON is generated deterministically from it.</p>
+            <p class="feeds annotation">Feeds <a href="ide.html#blueprint">IDE</a> · <a href="plan-chest.html">Plan Chest</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="mars" aria-labelledby="mars-heading">
+          <div class="date-margin"><time datetime="2026-11-29">29 Nov 2026</time></div>
+          <div class="entry">
+            <h2 id="mars-heading">Mars research</h2>
+            <ol class="sequence">
+              <li>
+                <h3><span class="annotation">Stage 1</span> · GPT Deep Research</h3>
+                <p>Report A revised the first run. Report B came from a fresh session and covered more threats, including <span class="value">1,600+</span> exposed ARTEX consoles, Microsoft's October spray, Halluci-Action and False Success.</p>
+              </li>
+              <li>
+                <h3><span class="annotation">Stage 2</span> · Gemini review and build plan</h3>
+                <p>The review verified a host-alias cap bypass. It examined collateral writes, a gap in pre-call journaling and a conflict with ControlArena: ControlArena's monitor emits suspicion scores, which Iris forbids. The plan recorded <span class="value">8</span> attack patterns, <span class="value">4</span> check shapes and <span class="value">5</span> build slices.</p>
+              </li>
+            </ol>
+            <p class="feeds annotation">Feeds <a href="mars.html">Mars</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="asclepius" aria-labelledby="asclepius-heading">
+          <div class="date-margin"><time datetime="2026-11-29">29 Nov 2026</time></div>
+          <div class="entry">
+            <h2 id="asclepius-heading">Asclepius research</h2>
+            <ol class="sequence">
+              <li>
+                <h3><span class="annotation">Run 1</span> · Repair architecture</h3>
+                <p>GPT Deep Research ranked repairs from least invasive to most invasive. Retry or replan first, then rollback, external-state repair and adaptation. Reserve weight editing for narrow cases.</p>
+                <p>The verdicts are Fixed, Not fixed and Cannot tell. The run defined the Diagnosis Record contract and <span class="value">6</span> repair cage boundaries, made the no-kill rule an invariant and identified <span class="value">9</span> threats.</p>
+              </li>
+              <li>
+                <h3><span class="annotation">Run 2</span> · Violin player mechanics</h3>
+                <p>Establish how to tell whether a repair worked before editing weights. Try context or state repair with IKE first, then SERAC, LoRA/PEFT, AlphaEdit, ROME/MEMIT and MEND. Broad fine-tuning comes last.</p>
+                <p>Causal localization cannot predict where to edit. The run proposed <span class="value">3</span> concentric test batteries and Qwenx86 as a testbed.</p>
+              </li>
+            </ol>
+            <p class="feeds annotation">Feeds <a href="asclepius.html">Asclepius</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="sentinel" aria-labelledby="sentinel-heading">
+          <div class="date-margin"><time datetime="2026-11-29">29 Nov 2026</time></div>
+          <div class="entry">
+            <h2 id="sentinel-heading">Sentinel</h2>
+            <p>Shin reported that a <span class="value">9B</span> watcher used telemetry to read a <span class="value">27B</span> model's intent. It beat the supervised <span class="value">27B</span> linear probe with <span class="value">93.3%</span> balanced accuracy, <span class="value">0.948</span> AUROC and <span class="value">63.1%</span> recall at <span class="value">5%</span> FPR, using zero hack labels.</p>
+            <p>The reported scaling law estimates about <span class="value">N<sup>0.58</sup></span> watcher parameters for an <span class="value">N</span>-parameter model. The watcher uses free target token probabilities and <span class="value">2</span> late residual-stream taps. Iris watches the agent's actions. Sentinel is filed as steal <span class="value">#16</span> in the implementation database.</p>
+            <p class="feeds annotation">Feeds <a href="iris.html">Iris</a> · <a href="mars.html">Mars</a> · <a href="asclepius.html">Asclepius</a></p>
+            <p class="annotation">By Shin — <a href="https://lookatmyquant.com/sentinel/">Sentinel</a> · <a href="https://lookatmyquant.com">lookatmyquant.com</a> · <a href="https://github.com/ShinMegamiBoson">GitHub</a></p>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a> ·
+      <a href="iris.html">Iris</a> ·
+      <a href="mars.html">Mars</a> ·
+      <a href="asclepius.html">Asclepius</a> ·
+      <a href="ide.html">IDE</a> ·
+      <a href="#notebook" aria-current="page">Notebook</a> ·
+      <a href="methods.html">Methods</a>
+    </nav>
+  </footer>
+</body>
+</html>
