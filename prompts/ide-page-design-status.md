@@ -4,57 +4,57 @@ Prompt: ide-page-design-codex-prompt.md
 
 Started: 2026-11-29T18:42:35.112Z
 
-Last updated: 2026-11-29T18:44:35.140Z
+Last updated: 2026-11-29T18:46:35.137Z
 
 State: running
 
-    ## The two surfaces
+    }});
+    </script>""", encoding="utf-8")
+            args = [chrome, "--headless", "--no-sandbox", "--no-first-run", "--disable-gpu", "--disable-background-networking", "--disable-extensions", "--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND", f"--user-data-dir={tmp / '"'profile'}\"]
+            out = subprocess.run([*args, \"--dump-dom\", probe.as_uri()], capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=20, check=True)
+            results = json.loads(re.search(r'<pre id=\"result\">(["'^<]+)'"', out.stdout)[1])
+            assert len(results) == 3 and all(r[\"content\"] <= r[\"viewport\"] + 1 and r[\"table\"] for r in results), results
+            print(path.name, \"navigation and content checked\", results, flush=True)
     
-    Iris has two surfaces, and the IDE page shows both.
+    with ThreadPoolExecutor(max_workers=3) as checker:
+        list(checker.map(verify, (1, 2, 3)))
+    '@ | python -
+    git diff --check
+    git status --short
+    " in C:\Users\Quant\Documents\iris
+     succeeded in 4043ms:
+    direction-3.html navigation and content checked [{'viewport': 305, 'content': 305, 'table': True}, {'viewport': 360, 'content': 360, 'table': True}, {'viewport': 1265, 'content': 1265, 'table': True}]
+    direction-2.html navigation and content checked [{'viewport': 305, 'content': 305, 'table': True}, {'viewport': 360, 'content': 360, 'table': True}, {'viewport': 1265, 'content': 1265, 'table': True}]
+    direction-1.html navigation and content checked [{'viewport': 305, 'content': 305, 'table': True}, {'viewport': 360, 'content': 360, 'table': True}, {'viewport': 1265, 'content': 1265, 'table': True}]
+    ?? website/the-athanor/asclepius-directions/
+    ?? website/the-athanor/asclepius.html
+    ?? website/the-athanor/ide-directions/
+    ?? website/the-athanor/mars-directions/
     
-    **The consumer app (app mode).** The polished surface people see when they use the application. A native window: buttons on top, run table below. No hero headline, no card grid, no call to action. The packaged exe is windowed, no console. Public screenshots, demos, and posts use app mode, never the dev panel. App mode is build-order item 1 — the first thing being built.
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    import subprocess, tempfile
+    chrome = r\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\"
+    shots = Path(tempfile.mkdtemp(prefix=\"athanor-review-\"))
+    def render(number):
+        page = Path(f\"website/the-athanor/ide-directions/direction-{number}.html\").resolve()
+        target = shots / f\"direction-{number}.png\"
+        with tempfile.TemporaryDirectory(prefix=\"athanor-chrome-\") as profile:
+            command = [chrome, \"--headless\", \"--no-sandbox\", \"--disable-gpu\", \"--disable-background-networking\", \"--no-first-run\", \"--window-size=1280,930\", f\"--user-data-dir={profile}\", f\"--screenshot={target}\", page.as_uri()]
+            result = subprocess.run(command, capture_output=True, timeout=20)
+            assert result.returncode == 0 and target.is_file(), result.stderr.decode(errors=\"replace\")[-1500:]
+        return str(target)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for path in pool.map(render, (1, 2, 3)):
+            print(path)
+    '@ | python -" in C:\Users\Quant\Documents\iris
+     succeeded in 4039ms:
+    C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-1.png
+    C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-2.png
+    C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-3.png
     
-    **The dev panel.** The developer surface, where the engineer works. The run table, the journal, the Verify card, the details. This is the worktable itself — the place where runs are inspected, claims are checked against read-backs, and verdicts are read in plain words.
-    
-    The two surfaces share the same engine (the proxy, the journal, the Verify checks). They differ in who they are for and how much they show. The consumer app shows what matters in plain words, no decoration to sift through. The dev panel shows everything, because the engineer needs to see it all.
-    
-    ## What sits on the worktable
-    
-    **The run table.** Every run the agent makes, listed in order. Each run shows what the agent claimed, what the journal says actually happened, and the verdict: Correct, Incorrect, or Unverified. The run table is the worktable's surface — the engineer reads down it the way a carpenter reads a bench.
-    
-    **The journal.** The record of what actually happened, written before the call, not after. The journal is the evidence the Verify card reads against. A claim that does not match the journal reads Incorrect. A claim with no journal evidence reads Unverified. The journal is written before the call so the evidence cannot be rewritten to match the claim.
-    
-    **The Verify card.** The verdict in plain words. The card shows the claim, the read-back, and the verdict — Correct, Incorrect, or Unverified — plus a plain-words digest of why. The digest is the interpretation half, not decoration: a verdict nobody understands is useless, like a proof nobody is convinced by.
-    
-    **The code.** The agent's work, laid out where the engineer can reach it. The IDE is where code is written, reviewed, and run. Iris watches the agent's work from the IDE — the tool calls, the file writes, the network traffic — and checks the claims against the journal.
-    
-    ## The blueprint on the table
-    
-    The worktable holds the blueprint: the seven steps, the gates, the L5 rule, the checks. The blueprint is the agentic workflow, laid out as a plan the engineer follows and the agents follow.
-    
-    - **The seven steps.** Plan, spec, test, implement, review — the fixed skeleton, in order. Each task fills in the steps with its own content.
-    - **The gates.** Each step has a check that can stop the chain and send the work back. Plan not approved stops the chain. Test not approved stops the chain. A falsifying test in review stops the chain.
-    - **L5.** Merge, send, and publish are always the human's word. Nothing is fully autonomous. The human decides; the machine assists.
-    - **The checks.** Every rule is written as a check that can fail, with the check named. A prescriptive prompt is a check (exact words either match or they do not). A proscriptive prompt is a check (the banned thing either appears or it does not).
-    
-    The full blueprint lives on the plan chest page (the agentic-blueprinting page). The IDE page shows the blueprint as it sits on the worktable — the plan the engineer is working from, not the whole archive.
-    
-    ## Where the IDE sits
-    
-    In the product sequence: Verify/Steer → App mode + second user → Cage Stage 1 → Mars → Asclepius → Manifold. The IDE is build-order item 2 — the developer surface, after app mode.
-    
-    In the website sequence: Drafting Table → Iris → Mars → Asclepius → IDE → Notebook → Methods. The IDE page is the worktable, after the surgery table, before the logbook.
-    
-    ## What the page is not
-    
-    The IDE page is not a feature list. It is not a product tour. It is not a screenshot gallery. It is the worktable, laid out: the run table, the journal, the Verify card, the code, and the blueprint — all within reach, all in plain words, all checkable.
-    
-    The IDE page is not the plan chest. The plan chest is the full blueprint, the seven steps and the gates and L5 as a public curated page. The IDE page shows the blueprint as it is used, on the table, in the work. The plan chest shows the blueprint as it is kept, in the archive.
-    
-    __pycache__
-    test_api.py
-    test_appmode_connect.py
-    test_appmode_connect_muse_code.py
-    test_appmode_connect_ui.py
-    test_appmode_prescriptive.py
-    
+    2026-11-29T18:46:32.812359Z ERROR codex_core::tools::router: error=unable to locate image at `C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-3.png`: Access is denied. (os error 5)
+    2026-11-29T18:46:32.812359Z ERROR codex_core::tools::router: error=unable to locate image at `C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-2.png`: Access is denied. (os error 5)
+    2026-11-29T18:46:32.812479Z ERROR codex_core::tools::router: error=unable to locate image at `C:\Users\Quant\AppData\Local\Temp\athanor-review-2g4_m7io\direction-1.png`: Access is denied. (os error 5)
