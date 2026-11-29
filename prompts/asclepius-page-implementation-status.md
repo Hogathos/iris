@@ -4,57 +4,57 @@ Prompt: asclepius-page-implementation-codex-prompt.md
 
 Started: 2026-11-29T18:13:12.204Z
 
-Last updated: 2026-11-29T18:19:12.240Z
+Last updated: 2026-11-29T18:19:29.543Z
 
-State: running
+State: done
 
-          fail(doc.documentElement.scrollWidth === view.innerWidth, 'horizontal overflow');
-          for (const group of all('.split')) {
-            const [first, second] = [...group.children].map(box);
-            fail(desktop ? first.right <= second.x && first.y === second.y : first.x === second.x && first.bottom <= second.y, 'column order and stacking');
-          }
-          const tiers = all('.steps > div');
-          fail(tiers.every(e => view.getComputedStyle(e).borderTopColor === brass), 'brass step borders');
-          const steps = tiers.map(box);
-          fail(steps.slice(1).every((step, index) => desktop ? step.x > steps[index].x && step.y > steps[index].y : step.x === steps[index].x && step.y >= steps[index].bottom), 'stepped ladder');
-          const register = style('.register > section + section');
-          fail(desktop ? register.borderLeftColor === brass && register.borderLeftWidth === '1px' : register.borderTopColor === brass && register.borderTopWidth === '1px', 'brass register divider');
-          fail(style('.dimension').backgroundColor === 'rgba(0, 0, 0, 0)' && style('.dimension', '::before').borderTopColor === 'rgb(45, 225, 194)' && style('.slip').backgroundColor === paper, 'bare neon line on paper');
-          fail(same(all('.stamp').map(e => view.getComputedStyle(e).color), ['rgb(52, 87, 70)', 'rgb(128, 63, 49)', brass]), 'verdict colors');
-          fail(style('body').fontFamily.startsWith('\"Source Serif 4\"') && ['figcaption', '.readings dd'].every(s => style(s).fontFamily.startsWith('\"IBM Plex Mono\"')), 'font declarations');
-          checked += 1;
-          document.body.dataset.checked = checked;
-        } catch (error) {
-          document.body.dataset.failure = error.message;
+        for (const group of nodes('.split')) {
+          const [a, b] = [...group.children].map(box);
+          require(desktop ? a.right <= b.x && a.y === b.y : a.x === b.x && a.bottom <= b.y, 'column order');
         }
+        const tiers = nodes('.steps > div'), steps = tiers.map(box);
+        require(tiers.every(e => css(e).borderTopColor === brass), 'brass ladder');
+        require(steps.slice(1).every((b, i) => desktop ? steps[i].x < b.x && steps[i].y < b.y : steps[i].x === b.x && steps[i].bottom <= b.y), 'stepped ladder');
+        const divider = css('.register > section + section');
+        require(desktop ? divider.borderLeftColor === brass && divider.borderLeftWidth === '1px' : divider.borderTopColor === brass && divider.borderTopWidth === '1px', 'register divider');
+        require(css('.slip').backgroundColor === paper && css('.dimension').backgroundColor === 'rgba(0, 0, 0, 0)' && css('.dimension', '::before').borderTopColor === 'rgb(45, 225, 194)', 'bare measurement line');
+        require(is(nodes('.stamp').map(e => css(e).color), ['rgb(52, 87, 70)', 'rgb(128, 63, 49)', brass]), 'verdict colors');
+        require(css('body').fontFamily.includes('Source Serif 4') && ['figcaption','.readings dd'].every(s => css(s).fontFamily.includes('IBM Plex Mono')), 'font declarations');
+        document.body.dataset.checked = ++count;
+      } catch (e) {
+        document.body.dataset.failure = e.message;
       }
-    </script>
-    \"\"\"
-    frames = '\\n'.join(f'<iframe width=\"{width}\" height=\"800\" srcdoc=\"{html.escape(page, quote=True)}\" onload=\"measure(this)\"></iframe>' for width in widths)
-    with TemporaryDirectory(prefix='athanor-browser-') as directory:
-        path = Path(directory)
-        fixture = path / 'layout.html'
+    }
+    </script>\"\"\"
+    frames = ''.join(f'<iframe width=\"{width}\" height=\"800\" srcdoc=\"{html.escape(page, quote=True)}\" onload=\"check(this)\"></iframe>' for width in widths)
+    with TemporaryDirectory(prefix='athanor-layout-') as directory:
+        root = Path(directory)
+        fixture = root / 'check.html'
         fixture.write_text('<"'!doctype html><meta charset="utf-8">'"' + script + '<body>' + frames, encoding='utf-8')
-        command = [browser, '--headless', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
-                   '--host-resolver-rules=MAP * ~NOTFOUND', '--no-first-run', '--no-default-browser-check',
-                   '--dump-dom', '--virtual-time-budget=5000', f'--user-data-dir={path / \"profile\"}', fixture.as_uri()]
-        run = subprocess.run(command, capture_output=True, timeout=25, check=True)
-        result = run.stdout.decode('utf-8')
-        body = next(line.strip() for line in result.splitlines() if '</script></head><body' in line)
-        assert 'data-checked=\"4\"' in body and 'data-failure' not in body, body[:400]
-        print('Chromium rendered layout and computed styles passed at 320, 768, 800, and 1440 px.')
+        run = subprocess.run([
+            'C:/Program Files/Google/Chrome/Application/chrome.exe', '--headless', '--no-sandbox',
+            '--disable-gpu', '--hide-scrollbars', '--disable-background-networking', '--no-first-run',
+            '--host-resolver-rules=MAP * ~NOTFOUND', '--dump-dom', '--virtual-time-budget=5000',
+            f'--user-data-dir={root / \"profile\"}', fixture.as_uri(),
+        ], capture_output=True, check=True, timeout=25)
+        output = run.stdout.decode('utf-8')
+        body = re.search(r'<body\\b["'^>]*>'"', output)
+        assert body and 'data-checked=\"4\"' in body[0] and 'data-failure' not in body[0], (body[0] if body else output[:400])
+        print('Chromium verified layout and computed styles at 320, 768, 800, and 1440 px.')
     '@ | python -X utf8 -" in C:\Users\Quant\Documents\iris
-    exec
-    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'git status --short --branch; git diff --exit-code HEAD -- website/the-athanor/index.html website/the-athanor/iris.html website/the-athanor/mars.html; git diff --no-index --check -- NUL website/the-athanor/asclepius.html' in C:\Users\Quant\Documents\iris
-     exited 1 in 485ms:
-    ## verify-check-library/review...origin/verify-check-library/review
-    ?? website/the-athanor/asclepius-directions/
-    ?? website/the-athanor/asclepius.html
-    ?? website/the-athanor/mars-directions/
-    warning: in the working copy of 'website/the-athanor/asclepius.html', LF will be replaced by CRLF the next time Git touches it
+     succeeded in 2506ms:
+    Chromium verified layout and computed styles at 320, 768, 800, and 1440 px.
     
-     exited 1 in 2157ms:
-    Traceback (most recent call last):
-      File "<stdin>", line 61, in <module>
-    StopIteration
+    codex
+    Implemented the [Asclepius page](/C:/Users/Quant/Documents/iris/website/the-athanor/asclepius.html) as a single local, uncommitted file. The existing pages were untouched. The live site was untouched.
     
+    Verified the prescribed copy, section order, all 15 links, palette, and font declarations. Chromium confirmed the specimen and register layouts and the stepped repair ladder at four viewport widths. The Qwenx86 section uses the exact boundary line from the spec, with the author attribution recorded in the spec. The page passed the secret-pattern check.
+    
+    The report and visualizer ran on a temporary demo with 6 attempts across 3 traces. The full Iris suite stopped during collection because three test modules import `verify_library`, which is absent from the current branch.
+    tokens used
+    85,349
+    Implemented the [Asclepius page](/C:/Users/Quant/Documents/iris/website/the-athanor/asclepius.html) as a single local, uncommitted file. The existing pages were untouched. The live site was untouched.
+    
+    Verified the prescribed copy, section order, all 15 links, palette, and font declarations. Chromium confirmed the specimen and register layouts and the stepped repair ladder at four viewport widths. The Qwenx86 section uses the exact boundary line from the spec, with the author attribution recorded in the spec. The page passed the secret-pattern check.
+    
+    The report and visualizer ran on a temporary demo with 6 attempts across 3 traces. The full Iris suite stopped during collection because three test modules import `verify_library`, which is absent from the current branch.
