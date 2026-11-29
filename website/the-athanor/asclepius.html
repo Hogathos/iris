@@ -1,0 +1,412 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDE · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+    p, h1, h2, h3, h4, figure, dl, dd, ol, pre { margin: 0; }
+    h1, h2 { font-weight: 600; line-height: 1.12; }
+    h3, h4 { font-size: inherit; }
+
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    figcaption, .annotation, pre { font: .875rem/1.55 var(--mono); }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .paper + .paper { border-block-start: 1px solid var(--rule); }
+    .section { padding-block: clamp(2rem, 6vw, 4.5rem); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block-start: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro h1 { font-size: 1.625rem; }
+    .intro p { margin-block-start: .5rem; }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); }
+    h2 + p, h3 + p, h4 + p, dd { margin-block-start: .375rem; }
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: 1.5rem clamp(.625rem, 2.25vw, 1.5rem) 1rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .ledger-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1.5rem; }
+    .ledger table { margin-block-start: .875rem; }
+    .ledger td:nth-child(2) { width: 45%; }
+    .review-heading { margin-block: 1.5rem; font-size: 1.25rem; }
+    .pieces, .spread { display: grid; align-items: start; gap: 1.75rem 1.5rem; }
+    .compact { padding: clamp(.875rem, 2vw, 1.375rem); }
+    code { font: .875em var(--mono); }
+    pre code, .annotation code { font-size: inherit; }
+    .file { border: 1px solid var(--metal-edge); box-shadow: .25rem .3125rem 0 var(--wood-edge); }
+    .file-header { padding: .5rem .875rem; border-block-end: 1px solid var(--metal-edge); color: var(--copper); }
+    .file-body { padding: .875rem .875rem 0; }
+    .file-caption { padding: .375rem .875rem .875rem; }
+    .ruled { margin-block-start: .75rem; }
+    .ruled > div { padding-block: .5rem; border-block-start: 1px solid var(--rule); }
+    .ruled dt { font-weight: 600; }
+    .note, .detail, .paused { margin-block-start: .75rem; }
+    .stamp {
+      display: inline-block;
+      padding: .125rem .5rem;
+      border: 1px solid;
+      border-inline-start-width: .1875rem;
+      font: 600 .8125rem/1.4 var(--mono);
+      white-space: nowrap;
+    }
+    .correct { color: var(--pine); }
+    .incorrect { color: var(--oxide); }
+    .unverified { border-color: var(--brass); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: start; vertical-align: top; padding: .625rem .5rem; }
+    thead th { font: 600 .8125rem/1.4 var(--mono); }
+    th:first-child, td:first-child { padding-inline-start: 0; }
+    th:last-child, td:last-child { padding-inline-end: 0; }
+    tbody tr { border-block-start: 1px solid var(--rule); }
+    tbody tr:last-child { border-block-end: 1px solid var(--rule); }
+    .spread { margin-block-start: 1.25rem; }
+    .surface-note { margin-block-end: 1rem; }
+    .window { border: 1px solid var(--metal-edge); border-block-end: .25rem solid var(--brass); }
+    .window-header { padding: .625rem 1rem; background: var(--charcoal); color: var(--paper); }
+    .window-body { padding: .875rem 1rem 1rem; }
+    .shared { margin-block-start: .75rem; }
+    .verdict-key { display: grid; gap: .75rem 1.25rem; margin-block-start: 1.25rem; }
+    .verdict-key dd { font-size: 1rem; }
+    .steps { margin-block-start: .75rem; padding-inline-start: 1.75rem; border-inline-start: 1px solid var(--brass); }
+    .steps li { padding: .375rem 0 .375rem .25rem; border-block-start: 1px solid var(--rule); }
+    .steps li::marker { font: 600 .875rem var(--mono); color: var(--oxide); }
+    .gate { display: block; margin-block-start: .125rem; }
+    .authority { margin-block-start: 1.25rem; padding: .75rem 1rem; border-inline-start: .25rem solid var(--oxide); }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer-name { margin-inline-end: .75rem; }
+
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
+      .comparison { align-items: stretch; row-gap: .5rem; }
+      .comparison > section { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+      .comparison .surface-note { margin-block-start: 0; }
+      .verdict-key { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (min-width: 56rem) {
+      .pieces { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+    }
+    @media (max-width: 29rem) {
+      th, td { padding-inline: .25rem; }
+      table { font-size: .9375rem; }
+      .stamp { font-size: .75rem; padding-inline: .25rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html" aria-current="page">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="methods.html">Methods</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="section dark">
+      <div class="wrap">
+        <header class="intro prose">
+          <h1>IDE</h1>
+          <p>An IDE is a software engineer's worktable. Write, review, and run code beside the record of what the agent did. Iris watches tool calls, file writes, and network traffic, then checks the agent's claims against the journal and read-back.</p>
+        </header>
+        <div class="specimen">
+          <section class="slip ledger" aria-labelledby="runs">
+            <div class="ledger-head">
+              <div>
+                <h2 id="runs">Run table</h2>
+                <p>Each run appears in order with its claim, evidence, and verdict.</p>
+              </div>
+              <p class="annotation" id="illustrative">Illustrative runs</p>
+            </div>
+            <table aria-labelledby="runs" aria-describedby="illustrative">
+              <thead>
+                <tr><th scope="col">Claim</th><th scope="col">Journal and read-back</th><th scope="col">Verdict</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Saved <code>review</code> in <a href="#mode-txt-review"><code>mode.txt</code></a>.</td>
+                  <td><code>mode.txt</code> contains <code>draft</code>.</td>
+                  <td><strong class="stamp incorrect">Incorrect</strong></td>
+                </tr>
+                <tr>
+                  <td>Created <code>queue.sqlite</code> with the jobs table.</td>
+                  <td>The table exists with the expected columns.</td>
+                  <td><strong class="stamp correct">Correct</strong></td>
+                </tr>
+                <tr>
+                  <td>Sent the report to the API.</td>
+                  <td>No trace in the journal. There is no local proof of delivery.</td>
+                  <td><strong class="stamp unverified">Unverified</strong></td>
+                </tr>
+              </tbody>
+            </table>
+            <span class="dimension" aria-hidden="true"></span>
+          </section>
+
+          <section aria-labelledby="mode-txt-review" aria-describedby="illustrative">
+            <h2 class="review-heading" id="mode-txt-review"><code>mode.txt</code> review</h2>
+            <div class="pieces">
+              <figure class="file dark" aria-labelledby="code-heading">
+                <h3 class="file-header annotation" id="code-heading">Code · mode.txt</h3>
+                <div class="file-body">
+                  <pre><code>draft</code></pre>
+                </div>
+                <figcaption class="file-caption">The intended change was draft → review.</figcaption>
+              </figure>
+              <section class="slip compact" aria-labelledby="journal">
+                <h3 id="journal">Journal</h3>
+                <dl class="ruled">
+                  <div><dt class="annotation">Before the call</dt><dd>Record the planned write to <code>mode.txt</code>.</dd></div>
+                  <div><dt class="annotation">Read-back</dt><dd>Iris reads <code>draft</code> from the saved file.</dd></div>
+                </dl>
+                <p>Iris writes the journal entry before the call so the claim cannot set the record.</p>
+              </section>
+              <section class="slip compact" aria-labelledby="verify">
+                <h3 id="verify">Verify card</h3>
+                <dl class="ruled">
+                  <div><dt class="annotation">Claim</dt><dd>Saved <code>review</code> in <code>mode.txt</code>.</dd></div>
+                  <div><dt class="annotation">Read-back</dt><dd>The saved file contains <code>draft</code>.</dd></div>
+                </dl>
+                <span class="dimension" aria-hidden="true"></span>
+                <p class="note"><strong class="stamp incorrect">Incorrect</strong></p>
+                <p>The saved value differs from the claim. Iris pauses the run. Check which mode the file should contain before retrying.</p>
+              </section>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <section class="section paper" aria-labelledby="surfaces" aria-describedby="illustrative">
+      <div class="wrap">
+        <h2 id="surfaces">Iris surfaces</h2>
+        <div class="spread comparison">
+          <section aria-labelledby="consumer">
+            <h3 id="consumer">Consumer app</h3>
+            <p class="surface-note">Build-order item <code>1</code>. The packaged app opens in a native window without a console. Public screenshots, demos, and posts use this surface.</p>
+            <div class="window">
+              <p class="window-header" id="consumer-window">Iris</p>
+              <div class="window-body">
+                <table aria-labelledby="consumer-window">
+                  <thead>
+                    <tr><th scope="col">Run</th><th scope="col">Verdict</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Saved <code>review</code> in <code>mode.txt</code>. The file contains <code>draft</code>.</td>
+                      <td><strong class="stamp incorrect">Incorrect</strong><p class="paused annotation">Run paused</p></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section aria-labelledby="dev">
+            <h3 id="dev">Dev panel</h3>
+            <p class="surface-note">Build-order item <code>2</code>. The engineer can inspect the full run table, journal, Verify card, and run details.</p>
+            <div class="window">
+              <p class="window-header" id="dev-window">Iris · Dev panel</p>
+              <div class="window-body">
+                <table aria-labelledby="dev-window">
+                  <thead>
+                    <tr><th scope="col">Claim</th><th scope="col">Journal and read-back</th><th scope="col">Verdict</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Saved <code>review</code> in <code>mode.txt</code>.</td>
+                      <td><code>mode.txt</code> contains <code>draft</code>.</td>
+                      <td><strong class="stamp incorrect">Incorrect</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="detail"><a href="#mode-txt-review">Journal, Verify card, and code for <code>mode.txt</code></a></p>
+              </div>
+            </div>
+          </section>
+        </div>
+        <span class="dimension" aria-hidden="true"></span>
+        <p class="shared">Both surfaces use the same proxy, journal, and Verify checks.</p>
+        <dl class="verdict-key">
+          <div><dt><strong class="stamp correct">Correct</strong></dt><dd>The evidence matches the claim.</dd></div>
+          <div><dt><strong class="stamp incorrect">Incorrect</strong></dt><dd>The evidence contradicts the claim.</dd></div>
+          <div><dt><strong class="stamp unverified">Unverified</strong></dt><dd>There is too little evidence to decide.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="blueprint">
+      <div class="wrap">
+        <h2 id="blueprint">Blueprint</h2>
+        <div class="spread">
+          <section aria-labelledby="workflow">
+            <h3 id="workflow">Workflow</h3>
+            <p>The engineer and agents follow these steps in order. Each task supplies the details. A check at each step can stop the work and send it back.</p>
+            <ol class="steps">
+              <li><strong>Plan</strong><span class="gate">Stop if the human has yet to approve the plan.</span></li>
+              <li><strong>Spec</strong></li>
+              <li><strong>Test</strong><span class="gate">Stop if the human has yet to approve the test.</span></li>
+              <li><strong>Implement</strong></li>
+              <li><strong>Review</strong><span class="gate">Stop if a test falsifies the change's claim.</span></li>
+            </ol>
+          </section>
+          <section aria-labelledby="checks">
+            <h3 id="checks">Checks</h3>
+            <p>Give each rule a name and a condition that can fail.</p>
+            <dl class="ruled">
+              <div><dt>Prescriptive prompt</dt><dd>Check for an exact match to the required words.</dd></div>
+              <div><dt>Proscriptive prompt</dt><dd>Check whether the banned item appears.</dd></div>
+            </dl>
+            <div class="authority">
+              <h4>Autonomy — L1 to L5</h4>
+              <dl class="ruled">
+                <div><dt>L1</dt><dd>Read only. The machine reads, never changes anything.</dd></div>
+                <div><dt>L2</dt><dd>Local edits and test runs. No commit, no push.</dd></div>
+                <div><dt>L3</dt><dd>Commit and push named files only — never everything at once, never secrets or build outputs.</dd></div>
+                <div><dt>L4</dt><dd>Open a pull request, file a prompt, or update a branch.</dd></div>
+                <div><dt>L5</dt><dd>Merge, send, or publish. Always the human's word. The machine assists.</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a> ·
+      <a href="iris.html">Iris</a> ·
+      <a href="mars.html">Mars</a> ·
+      <a href="asclepius.html">Asclepius</a> ·
+      <a href="ide.html" aria-current="page">IDE</a> ·
+      <a href="notebook.html">Notebook</a> ·
+      <a href="methods.html">Methods</a>
+    </nav>
+  </footer>
+</body>
+</html>
