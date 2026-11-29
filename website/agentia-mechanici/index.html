@@ -11,19 +11,24 @@
     :root {
       --charcoal: #242724;
       --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
       --oxide: #803F31;
       --pine: #345746;
       --copper: #D5A780;
       --serif: "Source Serif 4", Georgia, serif;
       --mono: "IBM Plex Mono", ui-monospace, monospace;
       --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
-      background: var(--paper);
+      background: var(--charcoal);
       color: var(--charcoal);
       font: 1.125rem/1.55 var(--serif);
       overflow-wrap: anywhere;
@@ -41,7 +46,6 @@
     code, time, figcaption, .annotation { font-family: var(--mono); }
     code { font-size: .9em; }
     time, figcaption, .annotation { font-size: .875rem; }
-    .readings time { color: inherit; }
     .list { list-style: none; padding: 0; }
 
     .wrap {
@@ -50,36 +54,136 @@
     }
 
     .dark { background: var(--charcoal); color: var(--paper); }
-    .section { padding-block: clamp(2.75rem, 7vw, 5.5rem); }
+    .section { padding-block: clamp(2rem, 6vw, 4.5rem); }
     .prose { max-width: 62ch; }
-    .masthead .wrap { padding-block: 1.5rem; border-block-end: 1px solid var(--rule); }
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead .wrap { padding-block-end: 1rem; border-block-end: 1px solid var(--metal-edge); }
     .masthead p { margin-block-start: .25rem; font-size: 1rem; }
+    .nameplate {
+      position: relative;
+      display: inline-block;
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
 
-    .specimen { margin-block-start: 2rem; }
-    figcaption { padding-block: .875rem; border-block: 1px solid var(--rule); }
+    .specimen {
+      position: relative;
+      margin-block-start: 2.25rem;
+      padding: clamp(1rem, 3.5vw, 2.5rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .specimen::before {
+      position: absolute;
+      inset: -.6875rem auto auto clamp(1rem, 3.5vw, 2.5rem);
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .ruler {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      width: min(100%, 17rem);
+      height: 1rem;
+      margin: .75rem 0 0 auto;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span {
+      width: 1px;
+      height: .25rem;
+      background: var(--charcoal);
+    }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+    figcaption { padding-block: .75rem; border-block: 1px solid var(--rule); }
     .record { padding-block: 1.25rem; border-block-end: 1px solid var(--rule); }
     .record-date { margin-block-end: 1rem; }
-    .record-date time {
-      display: inline-block;
-      padding: .25rem .5rem;
-      background: var(--paper);
-    }
     .record-date span { display: block; }
     .readings { display: grid; gap: 1rem; }
-    .readings dt, .diagram-label { color: var(--copper); }
+    .readings dt { font-weight: 600; }
     .readings dd { margin-block-start: .375rem; }
+    .comparison > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: .375rem; }
+    .comparison dd { margin-block-start: 0; }
+    .comparison dt { margin-block-end: .25rem; }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .375rem .25rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .comparison .dimension { box-shadow: 0 0 0 .25rem var(--charcoal); background: var(--charcoal); }
     .verdict { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--rule); }
     .verdict p { margin-block-start: .375rem; }
-    .incorrect {
+    .incorrect, .unverified {
       display: inline-block;
-      padding: .125rem .375rem;
-      border-inline-start: 2px solid var(--oxide);
+      padding: .125rem .5625rem;
+      border: 1px solid;
+      border-inline-start-width: .1875rem;
       background: var(--paper);
-      color: var(--oxide);
     }
-    .verdict-key { margin-block-start: 1.25rem; }
-    .verdict-key li + li { margin-block-start: .25rem; }
+    .incorrect { color: var(--oxide); }
+    .unverified { border-color: var(--brass); color: var(--charcoal); }
+    .record:has(.incorrect) .verdict { border-block-start-color: var(--oxide); }
+    .verdict-key {
+      width: fit-content;
+      margin: 1.25rem 0 0 auto;
+      border: 1px solid var(--rule);
+    }
+    .verdict-key li { padding: .375rem .75rem; }
+    .verdict-key li + li { border-block-start: 1px solid var(--rule); }
 
+    .paper {
+      position: relative;
+      padding: clamp(1.25rem, 5vw, 3.5rem);
+      background: var(--paper);
+      box-shadow: var(--paper-shadow), 0 0 0 1px var(--metal-edge);
+    }
+    .paper + .paper { margin-block-start: clamp(1rem, 3vw, 2rem); }
+    .weighted { padding-block-start: clamp(3rem, 5vw, 3.5rem); }
+    .weighted::before {
+      position: absolute;
+      inset: -.375rem clamp(1.25rem, 5vw, 3.5rem) auto auto;
+      width: 2.25rem;
+      height: 1.375rem;
+      border: 1px solid var(--metal-edge);
+      border-radius: 50%;
+      background: var(--brass);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        0 .25rem 0 var(--metal-edge), var(--paper-shadow);
+      content: "";
+    }
     .margin-layout { display: grid; gap: 1.25rem; }
     .margin-note { align-self: end; max-width: 28ch; }
     .paper-rule { border-block-start: 1px solid var(--rule); }
@@ -90,15 +194,61 @@
     .reference-list li + li { margin-block-start: .375rem; }
 
     .ide { margin-block-start: 1.75rem; }
+    .worktable {
+      position: relative;
+      isolation: isolate;
+      margin-block-start: .875rem;
+      padding: .75rem .375rem;
+    }
+    .table-legs {
+      position: absolute;
+      z-index: -1;
+      inset: 0 clamp(1rem, 4vw, 3rem);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-content: space-between;
+      justify-items: start;
+    }
+    .table-legs span {
+      width: 1.375rem;
+      height: 1.5rem;
+      border: 1px solid var(--copper);
+      background: var(--wood-edge);
+    }
+    .table-legs span:nth-child(even) { justify-self: end; }
+    .tabletop {
+      padding: clamp(.875rem, 3.5vw, 2rem);
+      border: 1px solid var(--copper);
+      background: var(--charcoal);
+      box-shadow: 0 0 0 .3125rem var(--wood-edge), inset 0 0 0 .3125rem var(--wood-edge);
+    }
+    .ide figcaption { border-block-start: 0; }
+    .ide .dimension { margin-block: .875rem .25rem; }
     .ide-grid { display: grid; }
     .ide-panel { min-width: 0; padding-block: 1.25rem; border-block-end: 1px solid var(--rule); }
     .ide-panel p, .ide-panel dd { margin-block-start: .375rem; }
     .ide-panel p + dl { margin-block-start: 1rem; }
     .ide-panel dl > div + div { margin-block-start: 1rem; }
     .ide-panel code { font-size: inherit; }
-    .connection { color: var(--copper); }
-    .ide-prompt { padding-block: 1.125rem; border-block-end: 1px solid var(--rule); }
+    .diagram-label, .connection { color: var(--copper); }
+    .ide-prompt { padding-block-start: 1.125rem; }
 
+    .logbook { padding-inline-start: clamp(2rem, 6vw, 4.5rem); }
+    .binding {
+      position: absolute;
+      inset: 0 auto 0 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+    }
+    .binding span {
+      width: 1.25rem;
+      height: .5625rem;
+      margin-inline-start: -.375rem;
+      border: .1875rem solid var(--brass);
+      border-radius: .25rem;
+      box-shadow: inset 0 0 0 1px var(--metal-edge), 0 1px var(--metal-edge);
+    }
     .notebook { margin-block-start: 1.5rem; }
     .notebook li {
       display: grid;
@@ -107,13 +257,46 @@
       border-block-start: 1px solid var(--rule);
     }
     .notebook p { margin-block-start: .25rem; }
-    .footer nav { padding-block: 1.25rem 2rem; font-size: 1rem; }
+    .shelf {
+      border-block-end: .5rem solid var(--brass);
+      box-shadow: 0 .1875rem 0 var(--metal-edge), var(--paper-shadow);
+    }
+    .shelf li {
+      padding: .5rem .75rem;
+      border: 1px solid var(--rule);
+      border-inline-start-color: var(--metal-edge);
+    }
+    .shelf li + li { margin-block-start: .25rem; }
+    .footer {
+      margin-block-start: clamp(1rem, 3vw, 2rem);
+      padding: 1.25rem clamp(1.25rem, 5vw, 3.5rem);
+      border-block-end: .5rem solid var(--brass);
+      background: var(--paper);
+      box-shadow: 0 .1875rem 0 var(--metal-edge);
+    }
+    .footer nav {
+      position: relative;
+      width: fit-content;
+      padding: .625rem 1rem .625rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+      font-size: 1rem;
+    }
+    .footer nav::before {
+      position: absolute;
+      inset: .9375rem auto auto .75rem;
+      width: .5rem;
+      height: .5rem;
+      border: 1px solid var(--brass);
+      border-radius: 50%;
+      background: var(--charcoal);
+      content: "";
+    }
 
     @media (min-width: 50rem) {
       .record { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.25rem; }
       .record-date { margin-block-end: 0; }
-      .readings.comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-      .comparison > div + div { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--rule); }
+      .readings.comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
       .margin-layout { grid-template-columns: minmax(0, 1fr) 15rem; gap: 3rem; }
       .evidence-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
       .evidence-pair > div + div {
@@ -133,8 +316,10 @@
 <body>
   <header class="masthead dark">
     <div class="wrap">
-      <h1>Agentia Mechanici</h1>
-      <p>Research and tools for building with AI agents.</p>
+      <div class="nameplate">
+        <h1>Agentia Mechanici</h1>
+        <p>Research and tools for building with AI agents.</p>
+      </div>
     </div>
   </header>
 
@@ -145,22 +330,28 @@
 
         <figure class="specimen">
           <figcaption id="specimen-caption">Iris specimen · Local file comparison · Illustrative example</figcaption>
+          <div class="ruler" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
 
           <div class="record">
             <p class="record-date"><time datetime="2026-11-16T14:07:06Z"><span>16 Nov 2026</span> <span>14:07:06 UTC</span></time></p>
             <div>
               <dl class="readings comparison">
                 <div>
-                  <dt class="annotation">Claim</dt>
+                  <dt class="annotation">Claim<span class="dimension" aria-hidden="true"></span></dt>
                   <dd><blockquote>“I saved the mode as <code>review</code> in <code>mode.txt</code>.”</blockquote></dd>
                 </div>
                 <div>
-                  <dt class="annotation">Independent read-back</dt>
+                  <dt class="annotation">Independent read-back<span class="dimension" aria-hidden="true"></span></dt>
                   <dd>At <time datetime="2026-11-16T14:07:06Z">14:07:06 UTC</time>, Iris opened local <code>mode.txt</code> after the write had settled. It read <code>draft</code>.</dd>
                 </div>
               </dl>
               <div class="verdict">
-                <h3 class="annotation incorrect">Incorrect</h3>
+                <strong class="annotation incorrect">Incorrect</strong>
                 <p>The file contains <code>draft</code>. The claim says <code>review</code>. Iris pauses the run. Check which mode the file should contain before retrying.</p>
               </div>
             </div>
@@ -176,22 +367,21 @@
                 </div>
               </dl>
               <div class="verdict">
-                <h3 class="annotation">Unverified</h3>
+                <strong class="annotation unverified">Unverified</strong>
                 <p>Iris could not read the queue while the database was locked. Check the queue after the lock clears.</p>
               </div>
             </div>
           </div>
+          <ul class="verdict-key list">
+            <li><strong>Correct.</strong> The read-back matches the claim.</li>
+            <li><strong>Incorrect.</strong> The read-back contradicts the claim.</li>
+            <li><strong>Unverified.</strong> There is too little evidence to decide. An unreadable file leaves this claim Unverified.</li>
+          </ul>
         </figure>
-
-        <ul class="verdict-key list">
-          <li><strong>Correct.</strong> The read-back matches the claim.</li>
-          <li><strong>Incorrect.</strong> The read-back contradicts the claim.</li>
-          <li><strong>Unverified.</strong> There is too little evidence to decide. An unreadable file leaves this claim Unverified.</li>
-        </ul>
       </div>
     </section>
 
-    <section class="wrap section">
+    <section class="wrap paper weighted">
       <div class="margin-layout">
         <div class="prose">
           <h2>Why read it back?</h2>
@@ -201,7 +391,7 @@
       </div>
     </section>
 
-    <section class="wrap section paper-rule">
+    <section class="wrap paper weighted">
       <h2>Evidence and limits</h2>
       <dl class="evidence-pair">
         <div>
@@ -227,40 +417,51 @@
 
         <figure class="ide">
           <figcaption>IDE concept</figcaption>
-          <div class="ide-grid annotation">
-            <div class="ide-panel">
-              <h3 class="diagram-label">Source tree</h3>
-              <p><code>mode.txt</code></p>
+          <div class="worktable">
+            <div class="table-legs" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
             </div>
-            <div class="ide-panel">
-              <h3 class="diagram-label">Editor</h3>
-              <p><code>mode.txt</code></p>
-              <dl>
-                <div>
-                  <dt class="diagram-label">Intended change</dt>
-                  <dd><code>draft</code> <span class="connection">→</span> <code>review</code></dd>
+            <div class="tabletop">
+              <div class="dimension" aria-hidden="true"></div>
+              <div class="ide-grid annotation">
+                <div class="ide-panel">
+                  <h3 class="diagram-label">Source tree</h3>
+                  <p><code>mode.txt</code></p>
                 </div>
-              </dl>
-            </div>
-            <div class="ide-panel">
-              <dl>
-                <div>
-                  <dt class="diagram-label">Agent’s save action</dt>
-                  <dd><code>review</code> <span class="connection">→</span> <code>mode.txt</code></dd>
+                <div class="ide-panel">
+                  <h3 class="diagram-label">Editor</h3>
+                  <p><code>mode.txt</code></p>
+                  <dl>
+                    <div>
+                      <dt class="diagram-label">Intended change</dt>
+                      <dd><code>draft</code> <span class="connection">→</span> <code>review</code></dd>
+                    </div>
+                  </dl>
                 </div>
-                <div>
-                  <dt class="diagram-label">Iris read-back</dt>
-                  <dd><code>draft</code> · <strong class="incorrect">Incorrect</strong></dd>
+                <div class="ide-panel">
+                  <dl>
+                    <div>
+                      <dt class="diagram-label">Agent’s save action</dt>
+                      <dd><code>review</code> <span class="connection">→</span> <code>mode.txt</code></dd>
+                    </div>
+                    <div>
+                      <dt class="diagram-label">Iris read-back</dt>
+                      <dd><code>draft</code> · <strong class="incorrect">Incorrect</strong></dd>
+                    </div>
+                  </dl>
                 </div>
-              </dl>
+              </div>
+              <p class="ide-prompt">Check which mode the file should contain before retrying.</p>
             </div>
           </div>
-          <p class="ide-prompt">Check which mode the file should contain before retrying.</p>
         </figure>
       </div>
     </section>
 
-    <section id="research" class="wrap section">
+    <section id="research" class="wrap paper logbook">
+      <div class="binding" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
       <h2>Research notebook</h2>
       <ol class="notebook list">
         <li>
@@ -280,9 +481,9 @@
       </ol>
     </section>
 
-    <section id="methods" class="wrap section paper-rule">
+    <section id="methods" class="wrap paper">
       <h2>Methods and source</h2>
-      <ul class="reference-list list">
+      <ul class="reference-list shelf list">
         <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a></li>
         <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a></li>
         <li><a href="https://github.com/Hogathos/iris/blob/main/CHANGELOG.md">Iris changelog</a></li>
