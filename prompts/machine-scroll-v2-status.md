@@ -4,57 +4,57 @@ Prompt: machine-scroll-v2-codex-prompt.md
 
 Started: 2026-11-29T07:37:13.864Z
 
-Last updated: 2026-11-29T07:43:13.903Z
+Last updated: 2026-11-29T07:43:32.847Z
 
-State: running
+State: done
 
-        ('missing reason', change_manifest(lambda tc: tc['task_refs'][0].pop('reason')), projection, 'lacks an admission reason'),
-        ('superseded decision', change_manifest(lambda tc: tc['task_refs'].append({
-            'ref': 'DEC.naming-paused', 'reason': 'historical decision selected as current'})), projection, 'context item DEC.naming-paused is superseded'),
-        ('unresolved context', change_manifest(lambda tc: tc['task_refs'].append({
-            'ref': 'DEC.unlisted', 'reason': 'deliberate broken link'})), projection, 'does not resolve'),
-        ('missing origin', change_block('information', lambda section: section['requirements'][0].update(derived_from=[])),
-            projection, 'needs a source or rationale'),
-        ('missing verification link', change_block('information', lambda section: section['requirements'][0].update(verified_by=[])),
-            projection, 'needs a verification link'),
-    ]
-    with TemporaryDirectory(prefix='machine-scroll-v2-review-') as name:
-        test = Path(name)
-        shutil.copyfile(stage / validator, test / validator)
-        for label, markdown, data, expected in tests:
-            (test / (basename + '.md')).write_text(markdown, encoding='utf-8')
-            (test / (basename + '.json')).write_text(data, encoding='utf-8')
-            result = run(test)
-            assert result.returncode == 1 and expected in result.stdout, (label, result.stdout, result.stderr)
-            print(f'ok: rejected {label}')
-    
-    before = hashlib.sha256((stage / (basename + '.json')).read_bytes()).hexdigest()
-    result = run(stage, '--generate')
-    assert result.returncode == 0, result.stdout
-    after = hashlib.sha256((stage / (basename + '.json')).read_bytes()).hexdigest()
-    assert before == after
-    print('ok: regeneration is byte-identical')
-    result = run(stage)
-    print(result.stdout, end='')
-    assert result.returncode == 0, result.stderr
-    '@ | python -X utf8 -" in C:\Users\Quant\Documents\iris
-     succeeded in 553ms:
-    ok: JSON parses
-    Found 52 check objects
-    ok: All 52 checks have id/validation/enforcement/authority/derived_from/verified_by/supersedes
-    ok: All 20 decisions have DEC.* ids
-    ok: All 7 steps have STEP.* ids
-    ok: All 15 steals have STL.* ids
-    ok: New check present: representation-parity
-    ok: New check present: schema-valid-not-verified
-    ok: New check present: context-selection
-    ok: New check present: trace-completeness
-    ok: Step 1 has task_context manifest with always + task_refs
-    ok: meta.version is 2.0
-    ok: meta.canonical is markdown
-    ok: Unsupported claim absent from JSON
-    ok: Unsupported claim absent from MD
-    ok: All 52 check IDs appear in MD
-    
+    ok: rejected missing origin
+    ok: rejected missing verification link
+    ok: regeneration is byte-identical
+    ok: JSON parses and matches the deterministic Markdown projection
+    ok: IDs and check fields validated (52 CHK, 52 REQ, 20 DEC, 7 STEP, 15 STL)
+    ok: all four new checks are present
+    ok: Step 1 context references resolve and all global principles are present
+    ok: requirement trace and supersession links resolve
+    ok: metadata matches and the unsupported model-format claim is absent
     ALL CHECKS PASSED
     
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$stage = Join-Path $env:TEMP '"'machine-scroll-v2-0c_remid'; Remove-Item -LiteralPath (Join-Path "'$stage '"'migrate-v1.py') -ErrorAction Stop; Get-ChildItem -LiteralPath "'$stage | Select-Object Name,Length; git status --short' in C:\Users\Quant\Documents\iris
+     succeeded in 423ms:
+    
+    ?? openspec/
+    ?? prompts/verify-check-library-test-review-codex-report.md
+    Name                              Length
+    ----                              ------
+    iris-implementation-database.json 122879
+    iris-implementation-database.md   164676
+    machine-scroll-v2-validate.py      11050
+    
+    
+    
+    codex
+    Machine Scroll v2 is staged and validated. Filing is still open because `C:\Users\Quant\Documents\machine-scroll-v2\` is outside this session’s writable workspace. The v1 files there remain in place.
+    
+    - [Canonical Markdown](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/iris-implementation-database.md>)
+    - [Generated JSON](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/iris-implementation-database.json>)
+    - [Windows-compatible validator](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/machine-scroll-v2-validate.py>)
+    
+    The staged version adds stable IDs and trace links, records validation, enforcement, and authority separately, and gives Step 1 a context manifest with a reason for each entry. It removes the unsupported model-format claim and retains the old naming decision as superseded, with a link to the current decision in `AGENTS.md`.
+    
+    The validator exited `0` and printed `ALL CHECKS PASSED`. It validated 52 checks, 52 requirements, 20 decisions, 7 steps, and 15 steals. Regeneration produced byte-identical JSON. The validator also rejected deliberate field drift, missing trace links, and a superseded decision selected as current context.
+    
+    I restored the [prompt](<C:/Users/Quant/Documents/iris/prompts/machine-scroll-v2-codex-prompt.md>) byte-for-byte. No commit or push was made.
+    tokens used
+    109,251
+    Machine Scroll v2 is staged and validated. Filing is still open because `C:\Users\Quant\Documents\machine-scroll-v2\` is outside this session’s writable workspace. The v1 files there remain in place.
+    
+    - [Canonical Markdown](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/iris-implementation-database.md>)
+    - [Generated JSON](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/iris-implementation-database.json>)
+    - [Windows-compatible validator](<C:/Users/Quant/AppData/Local/Temp/machine-scroll-v2-0c_remid/machine-scroll-v2-validate.py>)
+    
+    The staged version adds stable IDs and trace links, records validation, enforcement, and authority separately, and gives Step 1 a context manifest with a reason for each entry. It removes the unsupported model-format claim and retains the old naming decision as superseded, with a link to the current decision in `AGENTS.md`.
+    
+    The validator exited `0` and printed `ALL CHECKS PASSED`. It validated 52 checks, 52 requirements, 20 decisions, 7 steps, and 15 steals. Regeneration produced byte-identical JSON. The validator also rejected deliberate field drift, missing trace links, and a superseded decision selected as current context.
+    
+    I restored the [prompt](<C:/Users/Quant/Documents/iris/prompts/machine-scroll-v2-codex-prompt.md>) byte-for-byte. No commit or push was made.
