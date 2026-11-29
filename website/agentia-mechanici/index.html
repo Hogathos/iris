@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Research and tools for building with AI agents.">
+  <title>Agentia Mechanici</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+
+    p, h1, h2, h3, figure, blockquote, dl, dd, ol, ul { margin: 0; }
+    h1, h2 { font-weight: 600; line-height: 1.12; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); }
+    h2 + p { margin-block-start: 1rem; }
+    h3 { font-size: inherit; }
+    a, time { color: var(--pine); }
+    a { text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid var(--pine); outline-offset: 4px; }
+    code, time, figcaption, .annotation { font-family: var(--mono); }
+    code { font-size: .9em; }
+    time, figcaption, .annotation { font-size: .875rem; }
+    .readings time { color: inherit; }
+    .list { list-style: none; padding: 0; }
+
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .section { padding-block: clamp(2.75rem, 7vw, 5.5rem); }
+    .prose { max-width: 62ch; }
+    .masthead .wrap { padding-block: 1.5rem; border-block-end: 1px solid var(--rule); }
+    .masthead p { margin-block-start: .25rem; font-size: 1rem; }
+
+    .specimen { margin-block-start: 2rem; }
+    figcaption { padding-block: .875rem; border-block: 1px solid var(--rule); }
+    .record { padding-block: 1.25rem; border-block-end: 1px solid var(--rule); }
+    .record-date { margin-block-end: 1rem; }
+    .record-date time {
+      display: inline-block;
+      padding: .25rem .5rem;
+      background: var(--paper);
+    }
+    .record-date span { display: block; }
+    .readings { display: grid; gap: 1rem; }
+    .readings dt, .diagram-label { color: var(--copper); }
+    .readings dd { margin-block-start: .375rem; }
+    .verdict { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--rule); }
+    .verdict p { margin-block-start: .375rem; }
+    .incorrect {
+      display: inline-block;
+      padding: .125rem .375rem;
+      border-inline-start: 2px solid var(--oxide);
+      background: var(--paper);
+      color: var(--oxide);
+    }
+    .verdict-key { margin-block-start: 1.25rem; }
+    .verdict-key li + li { margin-block-start: .25rem; }
+
+    .margin-layout { display: grid; gap: 1.25rem; }
+    .margin-note { align-self: end; max-width: 28ch; }
+    .paper-rule { border-block-start: 1px solid var(--rule); }
+    .evidence-pair { display: grid; gap: 1rem; margin-block: 1.5rem; }
+    .evidence-pair dd { margin-block-start: .375rem; }
+    .evidence-pair > div + div { padding-block-start: 1rem; border-block-start: 1px solid var(--rule); }
+    .reference-list { margin-block-start: 1.25rem; }
+    .reference-list li + li { margin-block-start: .375rem; }
+
+    .ide { margin-block-start: 1.75rem; }
+    .ide-grid { display: grid; }
+    .ide-panel { min-width: 0; padding-block: 1.25rem; border-block-end: 1px solid var(--rule); }
+    .ide-panel p, .ide-panel dd { margin-block-start: .375rem; }
+    .ide-panel p + dl { margin-block-start: 1rem; }
+    .ide-panel dl > div + div { margin-block-start: 1rem; }
+    .ide-panel code { font-size: inherit; }
+    .connection { color: var(--copper); }
+    .ide-prompt { padding-block: 1.125rem; border-block-end: 1px solid var(--rule); }
+
+    .notebook { margin-block-start: 1.5rem; }
+    .notebook li {
+      display: grid;
+      gap: .25rem 2rem;
+      padding-block: 1rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .notebook p { margin-block-start: .25rem; }
+    .footer nav { padding-block: 1.25rem 2rem; font-size: 1rem; }
+
+    @media (min-width: 50rem) {
+      .record { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.25rem; }
+      .record-date { margin-block-end: 0; }
+      .readings.comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+      .comparison > div + div { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--rule); }
+      .margin-layout { grid-template-columns: minmax(0, 1fr) 15rem; gap: 3rem; }
+      .evidence-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
+      .evidence-pair > div + div {
+        padding-block-start: 0;
+        padding-inline-start: 2rem;
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--rule);
+      }
+      .ide-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 2fr); }
+      .ide-panel { padding-inline: 1.25rem; }
+      .ide-panel + .ide-panel { border-inline-start: 1px solid var(--rule); }
+      .ide-panel:first-child { padding-inline-start: 0; }
+      .notebook li { grid-template-columns: 9.5rem minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <h1>Agentia Mechanici</h1>
+      <p>Research and tools for building with AI agents.</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="iris" class="section dark" aria-labelledby="specimen-caption">
+      <div class="wrap">
+        <p class="prose">Iris checks what an AI agent says it did. It reads the affected file or record independently and records the result in the journal. The verdict is Correct, Incorrect, or Unverified.</p>
+
+        <figure class="specimen">
+          <figcaption id="specimen-caption">Iris specimen · Local file comparison · Illustrative example</figcaption>
+
+          <div class="record">
+            <p class="record-date"><time datetime="2026-11-16T14:07:06Z"><span>16 Nov 2026</span> <span>14:07:06 UTC</span></time></p>
+            <div>
+              <dl class="readings comparison">
+                <div>
+                  <dt class="annotation">Claim</dt>
+                  <dd><blockquote>“I saved the mode as <code>review</code> in <code>mode.txt</code>.”</blockquote></dd>
+                </div>
+                <div>
+                  <dt class="annotation">Independent read-back</dt>
+                  <dd>At <time datetime="2026-11-16T14:07:06Z">14:07:06 UTC</time>, Iris opened local <code>mode.txt</code> after the write had settled. It read <code>draft</code>.</dd>
+                </div>
+              </dl>
+              <div class="verdict">
+                <h3 class="annotation incorrect">Incorrect</h3>
+                <p>The file contains <code>draft</code>. The claim says <code>review</code>. Iris pauses the run. Check which mode the file should contain before retrying.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="record">
+            <p class="record-date"><time datetime="2026-11-16T09:21:04Z"><span>16 Nov 2026</span> <span>09:21:04 UTC</span></time></p>
+            <div>
+              <dl class="readings">
+                <div>
+                  <dt class="annotation">Independent read-back</dt>
+                  <dd>Iris opened a separate read transaction in local <code>queue.sqlite</code> to look up job <code>418</code>. The database reported <code>database is locked</code>. The check returned no result.</dd>
+                </div>
+              </dl>
+              <div class="verdict">
+                <h3 class="annotation">Unverified</h3>
+                <p>Iris could not read the queue while the database was locked. Check the queue after the lock clears.</p>
+              </div>
+            </div>
+          </div>
+        </figure>
+
+        <ul class="verdict-key list">
+          <li><strong>Correct.</strong> The read-back matches the claim.</li>
+          <li><strong>Incorrect.</strong> The read-back contradicts the claim.</li>
+          <li><strong>Unverified.</strong> There is too little evidence to decide. An unreadable file leaves this claim Unverified.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <div class="margin-layout">
+        <div class="prose">
+          <h2>Why read it back?</h2>
+          <p>An agent can report that it saved a file even when the file contains an earlier value. Iris checks the saved file through a separate read.</p>
+        </div>
+        <aside class="margin-note annotation">Source of evidence: the file on disk.</aside>
+      </div>
+    </section>
+
+    <section class="wrap section paper-rule">
+      <h2>Evidence and limits</h2>
+      <dl class="evidence-pair">
+        <div>
+          <dt><strong>Saved file</strong></dt>
+          <dd>Iris read a limit of <code>3</code> from the saved file. The check covers the file at the time shown.</dd>
+        </div>
+        <div>
+          <dt><strong>Running worker</strong></dt>
+          <dd>Whether a running worker loaded that value remains Unverified without evidence from the worker’s state.</dd>
+        </div>
+      </dl>
+      <p class="prose">A readable file can contradict a claim. A read that cannot complete leaves the claim Unverified.</p>
+      <ul class="reference-list list">
+        <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a> · <time datetime="2026-11-16">16 Nov 2026</time></li>
+        <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a> · <time datetime="2026-11-17">17 Nov 2026</time></li>
+      </ul>
+    </section>
+
+    <section id="ide" class="section dark">
+      <div class="wrap">
+        <h2>Review the change in the IDE</h2>
+        <p class="prose">Build with agents in an IDE where you can inspect the action, open its evidence, and review the code in one workspace.</p>
+
+        <figure class="ide">
+          <figcaption>IDE concept</figcaption>
+          <div class="ide-grid annotation">
+            <div class="ide-panel">
+              <h3 class="diagram-label">Source tree</h3>
+              <p><code>mode.txt</code></p>
+            </div>
+            <div class="ide-panel">
+              <h3 class="diagram-label">Editor</h3>
+              <p><code>mode.txt</code></p>
+              <dl>
+                <div>
+                  <dt class="diagram-label">Intended change</dt>
+                  <dd><code>draft</code> <span class="connection">→</span> <code>review</code></dd>
+                </div>
+              </dl>
+            </div>
+            <div class="ide-panel">
+              <dl>
+                <div>
+                  <dt class="diagram-label">Agent’s save action</dt>
+                  <dd><code>review</code> <span class="connection">→</span> <code>mode.txt</code></dd>
+                </div>
+                <div>
+                  <dt class="diagram-label">Iris read-back</dt>
+                  <dd><code>draft</code> · <strong class="incorrect">Incorrect</strong></dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <p class="ide-prompt">Check which mode the file should contain before retrying.</p>
+        </figure>
+      </div>
+    </section>
+
+    <section id="research" class="wrap section">
+      <h2>Research notebook</h2>
+      <ol class="notebook list">
+        <li>
+          <time datetime="2026-11-17">17 Nov 2026</time>
+          <div>
+            <h3><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Checking a committed row</a> <span class="annotation">· Test</span></h3>
+            <p>A separate connection checks whether the claimed row exists after commit.</p>
+          </div>
+        </li>
+        <li>
+          <time datetime="2026-11-16">16 Nov 2026</time>
+          <div>
+            <h3><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back for files and SQLite</a> <span class="annotation">· Method</span></h3>
+            <p>The read profiles define which observations support each verdict.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="methods" class="wrap section paper-rule">
+      <h2>Methods and source</h2>
+      <ul class="reference-list list">
+        <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a></li>
+        <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a></li>
+        <li><a href="https://github.com/Hogathos/iris/blob/main/CHANGELOG.md">Iris changelog</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer wrap paper-rule">
+    <nav aria-label="Sections">
+      <a href="#iris">Iris</a> · <a href="#ide">IDE</a> · <a href="#research">Research</a> · <a href="#methods">Methods</a>
+    </nav>
+  </footer>
+</body>
+</html>
