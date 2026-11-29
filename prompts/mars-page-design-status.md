@@ -4,57 +4,57 @@ Prompt: mars-page-design-codex-prompt.md
 
 Started: 2026-11-29T16:43:10.183Z
 
-Last updated: 2026-11-29T16:47:10.207Z
+Last updated: 2026-11-29T16:48:38.157Z
 
-State: running
+State: done
 
-      for (const width of [1280, 390]) {
-        await call('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile: width < 500});
-        for (const number of [1,2,3]) {
-          const url = pathToFileURL(resolve('website/the-athanor/mars-directions/direction-' + number + '.html')).href;
-          const nav = await call('Page.navigate', {url});
-          if (nav.errorText) throw Error(nav.errorText);
-          let page;
-          for (let index = 0; index < 100; index++) {
-            const entry = await call('Runtime.evaluate', {returnByValue: true, expression: '(' + (() => {
-              if ("'!document.querySelector('"'main') || document.readyState "'!== '"'complete') return null;
-              const stages = document.querySelectorAll('.stages > li').length;
-              const patterns = document.querySelectorAll('.register > li').length;
-              const checks = document.querySelectorAll('.checks > div').length;
-              const grid = [...document.querySelectorAll('*')].filter(el => getComputedStyle(el).backgroundImage.includes('svg')).map(el => el.className);
-              return {
-                width: document.documentElement.clientWidth, overflow: document.documentElement.scrollWidth,
-                url: location.href, mode: document.compatMode, stages, patterns, checks, grid,
-                order: [...document.querySelectorAll('main h2')].map(el => el.textContent),
-                links: [...document.querySelectorAll('a')].map(a => [a.textContent, a.href, a.hash ? "'!!document.querySelector(a.hash) : null]),
-                nav: [...document.querySelectorAll('"'header nav a')].map(a => a.textContent).join('/'),
-                font: getComputedStyle(document.body).fontFamily,
-                loadedFace: [...document.fonts].some(face => face.status === 'loaded'),
-              };
-            }).toString() + ')()'});
-            page = entry.result.value;
-            if (page?.url === url) break;
-            await delay(100);
-          }
-          if ("'!page || page.url !== url || page.width !== width || page.overflow > width || page.mode !== '"'CSS1Compat' ||
-              page.stages "'!== 5 || page.patterns !== 8 || page.checks !== 4 || page.grid.join() !== '"'specimen' ||
-              page.nav "'!== '"'Drafting Table/Iris/Mars/IDE/Notebook/Methods' ||
-              page.order[0] "'!== ['"'Host-alias cap bypass','Attack patterns','Build plan'][number-1]) throw Error(JSON.stringify(page));
-          for (const [label, link, anchor] of page.links) {
-            const path = fileURLToPath(link);
-            if (anchor === false) throw Error('Missing anchor: ' + link);
-            if ("'!['"'IDE','Notebook','Methods'].includes(label)) readFileSync(path);
-          }
-          seen.push('Direction ' + number + ' at ' + width + 'px: no horizontal overflow, navigation and evidence sections verified. Web font loaded: ' + page.loadedFace);
-        }
-      }
-      seen.forEach(line => process.stdout.write(line + '\\n'));
-      await call('Browser.close');
-      socket.close();
-    })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
-      if (chrome.exitCode === null) chrome.kill();
-      console.log('Browser profile: ' + profile);
-    });
+    $stdout = "$profile.out"
+    $stderr = "$profile.err"
+    $mock = (Resolve-Path -LiteralPath '"'website/the-athanor/mars-directions/direction-1.html').Path
+    "'$url = [Uri]::new($mock).AbsoluteUri
+    $process = Start-Process -FilePath $chrome -ArgumentList @('"'--headless','--disable-gpu','--no-first-run','--no-proxy-server','--disable-background-networking','--disable-features=LockProfileCookieDatabase',('--user-data-dir=\"' + "'$profile + '"'\"'),'--dump-dom',"'$url) -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    if ($process.WaitForExit(8000)) {
+      Get-Content -LiteralPath $stdout | Select-String -SimpleMatch '"'<title>Mars | The Athanor</title>'
+      Get-Content -LiteralPath "'$stderr -Tail 8
+      Write-Output "Chrome exit: $($process.ExitCode)"
+    } else {
+      Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+      Write-Output '"'Chrome timed out'
+    }
+    Remove-Item -LiteralPath "'$stdout,$stderr -ErrorAction SilentlyContinue' in C:\Users\Quant\Documents\iris
+     succeeded in 2105ms:
+    [21008:16664:1129/114826.671:ERROR:services\device\public\cpp\geolocation\system_geolocation_source_win.cc:124] Failed to create IAppCapability: Access is denied. (0x80070005)
+    [21008:25940:1129/114826.694:ERROR:content\browser\gpu\gpu_process_host.cc:1042] GPU process exited unexpectedly: exit_code=-1073741790
+    [21008:23688:1129/114826.718:ERROR:components\viz\host\persistent_cache_sandboxed_file_factory.cc:157] Failed to open persistent cache files in directory "C:\Users\Quant\AppData\Local\Temp\athanor-preview-73906bcb-23b0-48e6-acf1-fd67056edb09\GPUPersistentCache\DawnGraphiteCache\NDWEEXLJMJ6C2FVOJVYE645YJQVCYHRX", error: 0: The process cannot access the file because it is being used by another process. (0x20)
+    [21008:23556:1129/114826.734:ERROR:components\viz\host\persistent_cache_sandboxed_file_factory.cc:157] Failed to open persistent cache files in directory "C:\Users\Quant\AppData\Local\Temp\athanor-preview-73906bcb-23b0-48e6-acf1-fd67056edb09\GPUPersistentCache\DawnGraphiteCache\NDWEEXLJMJ6C2FVOJVYE645YJQVCYHRX", error: 0: The process cannot access the file because it is being used by another process. (0x20)
+    [21008:25940:1129/114826.734:ERROR:content\browser\gpu\gpu_process_host.cc:1042] GPU process exited unexpectedly: exit_code=-1073741790
+    [21008:23556:1129/114826.735:ERROR:components\viz\host\persistent_cache_sandboxed_file_factory.cc:157] Failed to open persistent cache files in directory "C:\Users\Quant\AppData\Local\Temp\athanor-preview-73906bcb-23b0-48e6-acf1-fd67056edb09\GPUPersistentCache\DawnGraphiteCache\NDWEEXLJMJ6C2FVOJVYE645YJQVCYHRX", error: 0: The process cannot access the file because it is being used by another process. (0x20)
+    [21008:25940:1129/114826.768:ERROR:content\browser\gpu\gpu_process_host.cc:1042] GPU process exited unexpectedly: exit_code=-1073741790
+    [21008:25940:1129/114826.770:FATAL:content\browser\gpu\gpu_data_manager_impl_private.cc:385] GPU process isn't usable. Goodbye.
+    Chrome exit: 
     
-    '@ | node -" in C:\Users\Quant\Documents\iris
-     succeeded in 3429ms:
+    codex
+    Three standalone Mars mockups are ready for review.
+    
+    - [Case First](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-1.html) leads with the verified host-alias cap bypass. The side-by-side comparison makes the expected behavior, observed flaw, and proposed fix easy to scan.
+    - [Pattern Register](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-2.html) leads with the eight attack patterns alongside the four check shapes. It makes the scope of Mars and the evidence each drill needs easy to compare.
+    - [Build Sequence](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-3.html) leads with the build plan. It shows what Tier A can test on loopback and where Tier D depends on Cage.
+    
+    Mars follows Iris in all three mockups because it tests Iris itself. The specimen describes the verified finding and proposed fix. The pattern descriptions focus on defensive checks and omit reproduction details.
+    
+    [credential output omitted]
+    
+    The three files are uncommitted. The existing pages and live site were untouched.
+    tokens used
+    65,292
+    Three standalone Mars mockups are ready for review.
+    
+    - [Case First](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-1.html) leads with the verified host-alias cap bypass. The side-by-side comparison makes the expected behavior, observed flaw, and proposed fix easy to scan.
+    - [Pattern Register](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-2.html) leads with the eight attack patterns alongside the four check shapes. It makes the scope of Mars and the evidence each drill needs easy to compare.
+    - [Build Sequence](/C:/Users/Quant/Documents/iris/website/the-athanor/mars-directions/direction-3.html) leads with the build plan. It shows what Tier A can test on loopback and where Tier D depends on Cage.
+    
+    Mars follows Iris in all three mockups because it tests Iris itself. The specimen describes the verified finding and proposed fix. The pattern descriptions focus on defensive checks and omit reproduction details.
+    
+    [credential output omitted]
+    
+    The three files are uncommitted. The existing pages and live site were untouched.
