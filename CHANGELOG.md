@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The Athanor website: eight pages (Drafting Table, Iris, Mars, Asclepius, IDE, Notebook, Methods, Plan Chest), live at charlesbrugh.com and the-athanor.pages.dev.
-- Verify check library tests: 55 tests covering the check catalog, the state machine, and the partial-write drill (implementation pending).
+- Verify check library: implementation landed (verify_library.py, provenance columns, decode-error handling); 55 tests green.
 - App mode Connect backend: live oracle checks pass, with the journal recording blocked CONNECT rows and settings restored byte for byte on disconnect.
 
 ### Changed
