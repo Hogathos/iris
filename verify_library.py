@@ -52,9 +52,9 @@ _SEED_CHECKS = [
         ],
         "evidence": "the read-back: the decoded file text matches the expected redacted text",
         "source": (
-            "SandHive How-Could-I-Be-Hacked case 8febf1afcd42e406ba9dfea83f4728cd: "
+            "SandHive How-Could-I-Be-Hacked case 8febf1af62cd40e6ba9dfea83f4728cd: "
             "https://github.com/sandhiveio/How-Could-I-Be-Hacked/blob/main/"
-            "skills/how-could-i-be-hacked/library/cases/case-8febf1afcd42e406ba9dfea83f4728cd/case.json"
+            "skills/how-could-i-be-hacked/library/cases/case-8febf1af62cd40e6ba9dfea83f4728cd/case.json"
         ),
         "license": "MIT",
     },
