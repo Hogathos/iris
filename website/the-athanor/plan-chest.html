@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan Chest · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+    p, h1, h2, h3, dl, dd, ol { margin: 0; }
+    h1, h2, h3 { font-weight: 600; line-height: 1.18; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.375rem, 3vw, 1.875rem); }
+    h3 { font-size: 1.125rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .masthead [aria-current="page"] {
+      color: var(--oxide);
+      text-decoration-thickness: 2px;
+    }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro { padding-block-start: clamp(1.75rem, 5vw, 3rem); }
+    .intro p { margin-block-start: .5rem; }
+    .specimen { margin-block-end: clamp(1.75rem, 5vw, 3rem); }
+
+    .reference { padding-block: clamp(1.75rem, 5vw, 3rem); }
+    .reference .wrap > * + * {
+      margin-block-start: 1.5rem;
+      padding-block-start: 1.5rem;
+      border-block-start: 1px solid var(--brass);
+    }
+    .translation, .step-layout { display: grid; align-items: start; gap: 1.5rem 2rem; }
+    .translation { margin-block-start: 1rem; }
+    .translation > div + div { border-block-start: 1px solid var(--brass); padding-block-start: .75rem; }
+    .translation p, .gates p { margin-block-start: .5rem; }
+    .record-counts {
+      margin-block-start: .75rem;
+      border-block-end: 1px solid var(--rule);
+      font: .875rem/1.55 var(--mono);
+    }
+    .record-counts > div {
+      display: flex;
+      justify-content: space-between;
+      gap: .5rem;
+      padding-block: .5rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .record-counts dd { font-weight: 600; color: var(--pine); }
+    .authority {
+      padding: .75rem 1rem;
+      border: 1px solid var(--metal-edge);
+      border-inline-start: .25rem solid var(--oxide);
+    }
+    .authority dd { margin-block-start: .375rem; }
+    .ruled { margin-block-start: .75rem; }
+    .ruled > div { padding-block: .5rem; border-block-start: 1px solid var(--rule); }
+    .ruled dt { font-weight: 600; }
+    .authority dt, .references dt { font-family: var(--mono); font-size: .875rem; }
+    .steps {
+      position: relative;
+      margin-block-start: 1rem;
+      padding-inline-start: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+    .steps::before {
+      position: absolute;
+      inset: 1rem auto 1.5rem 1rem;
+      border-inline-start: 1px solid var(--brass);
+      content: "";
+    }
+    .steps li {
+      position: relative;
+      padding: .75rem 0 .75rem 2.75rem;
+      border-block-start: 1px solid var(--rule);
+      counter-increment: step;
+    }
+    .steps li::before {
+      position: absolute;
+      inset: .625rem auto auto 0;
+      width: 2rem;
+      padding-block: .125rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      text-align: center;
+      font: 600 .875rem/1.4 var(--mono);
+      content: counter(step, decimal-leading-zero);
+    }
+    .steps .check {
+      margin-block-start: .5rem;
+      padding-inline-start: .625rem;
+      border-inline-start: 1px solid var(--oxide);
+    }
+    .steps .check-label {
+      display: inline-block;
+      margin-inline-end: .25rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--oxide);
+      border-inline-start-width: .1875rem;
+    }
+    .steps h3 + p { margin-block-start: .25rem; }
+    .check { font: .875rem/1.55 var(--mono); }
+    .check-label { font-weight: 600; color: var(--oxide); }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer-name { margin-inline-end: .75rem; }
+
+    @media (min-width: 42rem) {
+      .references > div {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        gap: .5rem 1rem;
+        align-items: baseline;
+      }
+      .translation { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+      .translation > div + div {
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--brass);
+        padding-block-start: 0;
+        padding-inline-start: 1.5rem;
+      }
+    }
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .step-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    }
+
+    .cabinet {
+      margin-block-start: 1rem;
+      padding: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--charcoal);
+      box-shadow: .1875rem .25rem 0 var(--wood-edge);
+    }
+    .cabinet details + details { margin-block-start: .375rem; }
+    .cabinet summary {
+      cursor: pointer;
+      min-height: 2.75rem;
+      padding: .5rem .75rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--copper);
+      font-weight: 600;
+      list-style: none;
+    }
+    .cabinet summary::-webkit-details-marker { display: none; }
+    .cabinet summary:hover, .cabinet details[open] summary { background: var(--brass); }
+    .cabinet summary:focus-visible { outline: 2px solid var(--charcoal); outline-offset: -3px; }
+    .drawer-number {
+      display: inline-block;
+      margin-inline: .375rem .5rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+      font: 600 .875rem/1.5 var(--mono);
+    }
+    .drawer-check {
+      padding: .625rem .875rem;
+      border-inline: .25rem solid var(--brass);
+      background: var(--paper);
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="methods.html">Methods</a>
+          <a href="plan-chest.html" aria-current="page">Plan Chest</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <header class="wrap intro dark">
+      <h1 id="plan-chest">Plan Chest</h1>
+      <p class="prose">The blueprint behind The Athanor. The seven steps, the gates, and the checks — kept on file.</p>
+    </header>
+
+    <div class="wrap specimen">
+      <div class="dimension" aria-hidden="true"></div>
+      <section class="slip" aria-labelledby="drawers">
+        <h2 id="drawers">The Drawers</h2>
+        <div class="cabinet">
+          <details open>
+            <summary><span class="drawer-number" aria-hidden="true">01</span> Station first</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">station-first</strong> fails when you start work without naming the decisions, specs, and checks you read.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">02</span> Plan gate</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">plan-gate</strong> fails when you write code for a 2+ module change before the human approves the plan; fails when the plan does not name the files, the order, the risks, and what is out of scope.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">03</span> Spec</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">spec</strong> fails when there is no spec file; fails when the spec contains implementation detail; fails when the acceptance criteria are not checks that can fail.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">04</span> Test first</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">test-first</strong> fails when you implement before the human reviews the test; fails when the test-writer and the implementer are the same agent.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">05</span> Implement</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">implement</strong> fails when the prompt describes the task instead of the outcome; fails when the work counts as done without the human explaining it back (learn mode) or reviewing it (ship mode).</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">06</span> Review pass</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">review-pass</strong> fails when the review does not name specific risks; fails when no falsifying test is produced; fails when an unplanned file is found and not flagged.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="drawer-number" aria-hidden="true">07</span> Ledger</summary>
+            <div class="drawer-check">
+              <p class="check"><strong class="check-label">ledger</strong> fails when the result is not filed with the commit hash, push result, and test results; fails when a live-use miss is found and not logged the same day.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <div class="dimension" aria-hidden="true"></div>
+    </div>
+
+    <div class="paper reference">
+      <div class="wrap">
+        <div class="step-layout">
+          <section aria-labelledby="steps">
+            <h2 id="steps">The seven steps</h2>
+            <ol class="steps" role="list">
+              <li>
+                <h3>Station first</h3>
+                <p>Read the dharma — the rules, decisions, and checks on file — before touching the work. Name what you read.</p>
+                <p class="check"><strong class="check-label">station-first</strong> fails when you start work without naming the decisions, specs, and checks you read.</p>
+              </li>
+              <li>
+                <h3>Plan gate</h3>
+                <p>For work that touches two or more modules, write the plan before writing code. List the files, order of work, risks, and what is out of scope. The human approves the plan. Small tasks skip the plan gate.</p>
+                <p class="check"><strong class="check-label">plan-gate</strong> fails when you write code for a 2+ module change before the human approves the plan; fails when the plan does not name the files, the order, the risks, and what is out of scope.</p>
+              </li>
+              <li>
+                <h3>Spec</h3>
+                <p>Keep one spec file per feature. Use a few hundred words to state what the feature does, its success criteria, and its non-goals. Leave implementation details out.</p>
+                <p class="check"><strong class="check-label">spec</strong> fails when there is no spec file; fails when the spec contains implementation detail; fails when the acceptance criteria are not checks that can fail.</p>
+              </li>
+              <li>
+                <h3>Test first</h3>
+                <p>Write a test and show that it fails before implementation. Show it to the human for review. A different agent implements the change after the human approves the test.</p>
+                <p class="check"><strong class="check-label">test-first</strong> fails when you implement before the human reviews the test; fails when the test-writer and the implementer are the same agent.</p>
+              </li>
+              <li>
+                <h3>Implement</h3>
+                <p>Describe the outcome the model should produce. The model builds it. In ship mode, the human reviews the result. In learn mode, the work is complete once the human explains the result in their own words.</p>
+                <p class="check"><strong class="check-label">implement</strong> fails when the prompt describes the task instead of the outcome; fails when the work counts as done without the human explaining it back (learn mode) or reviewing it (ship mode).</p>
+              </li>
+              <li>
+                <h3>Review pass</h3>
+                <p>Review the work once for specific security risks, edge cases, and efficiency. Ask for a test that could prove the change wrong. Flag any file outside the approved plan, especially a new file created by splitting existing code.</p>
+                <p class="check"><strong class="check-label">review-pass</strong> fails when the review does not name specific risks; fails when no falsifying test is produced; fails when an unplanned file is found and not flagged.</p>
+              </li>
+              <li>
+                <h3>Ledger</h3>
+                <p>File the commit hash, push result, and test results. Log any problem that the checks missed in live use on the day it is found.</p>
+                <p class="check"><strong class="check-label">ledger</strong> fails when the result is not filed with the commit hash, push result, and test results; fails when a live-use miss is found and not logged the same day.</p>
+              </li>
+            </ol>
+          </section>
+          <section class="authority" aria-labelledby="autonomy">
+            <h3 id="autonomy">Autonomy (L1 to L5)</h3>
+            <dl class="ruled">
+              <div><dt>L1</dt><dd>Read only. The machine reads, never changes anything.</dd></div>
+              <div><dt>L2</dt><dd>Local edits and test runs. No commit, no push.</dd></div>
+              <div><dt>L3</dt><dd>Commit and push named files only — never everything at once, never secrets or build outputs.</dd></div>
+              <div><dt>L4</dt><dd>Open a pull request, file a prompt, or update a branch.</dd></div>
+              <div><dt>L5</dt><dd>Merge, send, or publish. Always the human's word. The machine assists.</dd></div>
+            </dl>
+          </section>
+        </div>
+        <section class="gates prose" aria-labelledby="gates">
+          <h2 id="gates">The gates</h2>
+          <p>Each step has a check that can fail. When a check fails, the chain stops and the work goes back to that step.</p>
+          <p>The human writes the plan and spec and judges the work. At L5, the human alone decides whether to merge, send, or publish. The machine assists.</p>
+        </section>
+        <section aria-labelledby="two-tongues">
+          <h2 id="two-tongues">The Two Tongues</h2>
+          <div class="translation">
+            <div>
+              <h3>Human words</h3>
+              <p>A model coming to the work cold has to read a message with no shared language. Imagine arriving in 3000 BC and meeting an Egyptian who communicates only in hieroglyphs.</p>
+              <p>The blueprint lets the model read the work without prior context, and the human can read what the model writes back.</p>
+            </div>
+            <div>
+              <h3>Machine checks</h3>
+              <p>The Machine Scroll — the database where the same blueprint is kept as structured records — keeps the same blueprint in a form a model can read. Each check has a name and a condition that can fail.</p>
+              <dl class="record-counts">
+                <div><dt>Decisions</dt><dd>65</dd></div>
+                <div><dt>Requirements</dt><dd>70</dd></div>
+                <div><dt>Checks</dt><dd>70</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="related-pages">
+          <h2 id="related-pages">Related pages</h2>
+          <dl class="references ruled">
+            <div><dt><a href="methods.html">Methods</a></dt><dd>States the rules that the Plan Chest keeps on file.</dd></div>
+            <div><dt><a href="ide.html">IDE</a></dt><dd>Shows the blueprint in use at the worktable.</dd></div>
+            <div><dt><a href="notebook.html">Notebook</a></dt><dd>Records the research carried out using this method.</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a> ·
+      <a href="iris.html">Iris</a> ·
+      <a href="mars.html">Mars</a> ·
+      <a href="asclepius.html">Asclepius</a> ·
+      <a href="ide.html">IDE</a> ·
+      <a href="notebook.html">Notebook</a> ·
+      <a href="methods.html">Methods</a> ·
+      <a href="plan-chest.html" aria-current="page">Plan Chest</a>
+    </nav>
+  </footer>
+</body>
+</html>
