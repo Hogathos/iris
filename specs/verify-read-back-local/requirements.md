@@ -1,8 +1,7 @@
 # Verify read-back, local file + SQLite — requirements
 
 Date: 2026-11-16. Status: built and tested, Charles reviews the diff in
-Main before any push. Part of: Part 2 §8 approval (Steer + Verify
-approved together, Steer built first, Verify now). One test only,
+Main before any push. Part of the Steer + Verify approval (Steer built first, Verify now). One test only,
 test-first: the test failed before Verify existed, Charles approved it,
 then Verify read-back was implemented. Local file + SQLite only.
 
@@ -26,8 +25,7 @@ Correct, Incorrect, or Unverified.
    type, as a named read-back. No approved done means Unverified, never
    Correct.
 2. Verify reads back by independent read, after settle, after
-   close/fsync and COMMIT: local file text compare, local SQLite SELECT
-   in a fresh transaction. Not from the agent's claim, log, score, or
+   close/fsync and COMMIT: compare local file text, run a local SQLite SELECT in a fresh transaction. Not from the agent's claim, log, score, or
    model.
 3. Read matches claim, every part checked against the real effect, all
    passed: verdict Correct, journaled, with a plain-words card (claim,
@@ -39,26 +37,23 @@ Correct, Incorrect, or Unverified.
 5. Read cannot be done: no approved done, no read profile, remote with
    no local proof. Verdict Unverified, journaled, with a plain-words
    card. The evaluator is notified through the card and the dashboard,
-   which both read Unverified explicitly.
-6. Journal before call: the call row carries the idempotency key and
-   sorts before the verdict row. Verdict and Retry-allowed are separate:
+   which both say Unverified explicitly.
+6. Journal before call: the call row carries the idempotency key and comes before the verdict row. Verdict and Retry-allowed are separate:
    a Correct verdict alone never allows a retry; without a fresh Verify
    the retry is blocked and journaled.
 7. Retry after a fresh Verify, with the human-approved done clause, is
    allowed and journaled. The old Run stays stopped or paused until
    Verify. Nothing restarts on its own.
-8. Full suite stays green: 83 old tests plus this 1 new test, no
-   failing or skipped test undisclosed. Outcome accounting reconciles:
+8. Full suite stays green: 83 old tests plus this 1 new test, with no failing or skipped test left undisclosed. Outcome accounting reconciles:
    allowed + blocked + rate_limited + paused + redirected + stopped +
    verified + other = total attempts.
 
 ## Unknown vs Unverified mapping
 
-Same mapping as Pause, Redirect, and Red button, unchanged: status
+Same mapping as Pause, Redirect, and Red button (the Emergency stop), unchanged: status
 success means Correct, status failure means Incorrect, status unknown
 means Unverified, explicitly. Verify verdict rows use the status enum
-as the verdict directly: Correct journals status success, Incorrect
-journals status failure, Unverified journals status unknown. Everywhere
+as the verdict directly: a Correct verdict is journaled with status success, an Incorrect verdict with status failure, an Unverified verdict with status unknown. Everywhere
 a human or evaluator sees it, unknown reads as Unverified: the
 dashboard summary column says "unverified" for unknown rows and
 "verified Correct", "verified Incorrect", or "unverified" for verified
@@ -70,7 +65,7 @@ pin the enum and the diagram words, so they stand.
 ## Read profiles (v1: local only)
 
 - Local file: read the bytes on disk after the writer closed and
-  synced. Text compare against the claim. Missing file contradicts the
+  synced. Compare the text against the claim. Missing file contradicts the
   claim. Unreadable file is Unverified, not a contradiction.
 - Local SQLite: open a new connection on the same host, SELECT in a
   fresh transaction, after the writer committed. Compare rows as lists.
@@ -79,8 +74,7 @@ pin the enum and the diagram words, so they stand.
   addressing and credential errors are excluded, never Incorrect.
 - Remote, default Do Not: a remote claim with no local proof is
   Unverified, even with an approved done clause. Remote effects stay
-  Unverified unless something local proves them. V1 has public read
-  plus human confirm only. An opt-in read-only credential, in the OS
+  Unverified unless something local proves them. V1 allows a public read plus a human confirmation, and nothing else. An opt-in read-only credential, in the OS
   store, used only by an explicit Check, never logged, is later work,
   not v1.
 

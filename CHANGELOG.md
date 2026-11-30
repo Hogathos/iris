@@ -9,6 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Local proxy through Milestone 4 (M4) with allowlisting and rate limiting.
-- Fail-closed kill switch.
+- Emergency stop (kill switch that fails closed).
 - 79 tests green across core suite.
-- Priced cost live on dashboard.
+- Run cost shown on the dashboard.

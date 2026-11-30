@@ -19,7 +19,7 @@ No approved done = Unverified, never Correct.
 
 Test-first history: this test FAILED at Step 2 before Verify
 read-back existed, and that failure was the correct proof. Charles
-approved the test in Main, then Verify was implemented. The test now
+approved the test, then Verify was implemented. The test now
 proves the behavior.
 
 Plain words, for evaluators: Verify means check what the agent said it
@@ -228,7 +228,7 @@ class VerifyReadBackLocalTest(unittest.TestCase):
         self.check_card(card, "Incorrect")
         bad_verdict = [r for r in self.rows_for(trace_bad) if r["outcome"] == "verified" and r["status"] == "failure"]
         self.assertTrue(bad_verdict, "Incorrect verdict must be journaled")
-        # Thus the agent was stopped: no new tunnel for that Run.
+        # So the agent was stopped: no new tunnel for that Run.
         self.assertTrue(self.proxy.state.is_paused(trace_bad), "Incorrect verdict must stop the Run")
         sock, status = self.open_tunnel(self.destA, trace_bad)
         sock.close()
@@ -239,7 +239,7 @@ class VerifyReadBackLocalTest(unittest.TestCase):
         # profile, remote effect with no local proof. Verdict Unverified,
         # journaled, plain-words card. No score, no percentage, no
         # "probably correct". Remote stays Unverified unless something
-        # local proves it; V1 has public read plus human confirm only.
+        # local proves it; V1 allows a public read plus a human confirmation, and nothing else.
         no_done_claim = dict(file_claim, idempotency_key="verify-unknown-1")
         verdict, card = self.proxy.state.verify_read_back(trace_unknown, no_done_claim, done_clause=None)
         self.assertEqual(verdict, "Unverified")
