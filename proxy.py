@@ -1038,13 +1038,18 @@ class ProxyState:
         reason: str,
         close_reason: str,
         cost_dollars: float = 0.0,
+        check_source: str = "",
+        check_license: str = "",
     ) -> None:
         """One journal row for a Steer control action. Metadata only.
 
         No bodies, no keys, no hostnames beyond the loopback destination
         label already on the Run's own rows. Cost is $0.00, except a
         spend-cap warn row, which carries the cumulative total that
-        tripped it: saying what was spent is the warning.
+        tripped it: saying what was spent is the warning. check_source
+        and check_license name the Verify check the row was journaled
+        for; only Verify rows written through the check library carry
+        them, every other control row keeps the empty default.
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         task_number = self.task_number(trace_id, None)
@@ -1069,6 +1074,8 @@ class ProxyState:
             reason=reason,
             cost_dollars=cost_dollars,
             close_reason=close_reason,
+            check_source=check_source,
+            check_license=check_license,
         )
 
     def pause_run(self, trace_id: str, reason: str = "human pause") -> bool:
@@ -1323,7 +1330,7 @@ class ProxyState:
                 self._verified[trace_id] = now
         return True, "retry allowed after verify"
 
-    def verify_read_back(self, trace_id: str, claim, done_clause=None):
+    def verify_read_back(self, trace_id: str, claim, done_clause=None, check_source: str = "", check_license: str = ""):
         """Verify a claim by independent local read-back. Journal first.
 
         Returns (verdict, card) with verdict one of Correct, Incorrect,
@@ -1331,12 +1338,14 @@ class ProxyState:
         after close/fsync and COMMIT, never the agent's own word. No
         scores, no LLM, no percentages. The call row is journaled before
         anything is read; the verdict row follows; a stop follows an
-        Incorrect verdict. Verdict and retry permission stay separate:
-        nothing here stamps a Verify or allows a retry. No trace: a
-        remote claim on a Run with no prior journal row that counts
-        as a trace is Unverified with reason No trace. The check runs
-        before the call row is journaled, because the call row itself
-        would count as a row.
+        Incorrect verdict. Both Verify rows carry the calling check's
+        source and license; a direct engine Verify with no library
+        check carries empty provenance. Verdict and retry permission
+        stay separate: nothing here stamps a Verify or allows a retry.
+        No trace: a remote claim on a Run with no prior journal row
+        that counts as a trace is Unverified with reason No trace. The
+        check runs before the call row is journaled, because the call
+        row itself would count as a row.
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         key = claim.get("idempotency_key", "-") if isinstance(claim, dict) else "-"
@@ -1356,7 +1365,18 @@ class ProxyState:
             and done_clause.get("approved_by") == "human"
             and done_clause.get("read_back")
         )
-        self._control_row(trace_id, "VERIFY", "", "", "unknown", "verified", f"verify call {key}", "verified")
+        self._control_row(
+            trace_id,
+            "VERIFY",
+            "",
+            "",
+            "unknown",
+            "verified",
+            f"verify call {key}",
+            "verified",
+            check_source=check_source,
+            check_license=check_license,
+        )
         if no_trace:
             verdict, what_read, source, why, nxt = (
                 "Unverified",
@@ -1368,7 +1388,18 @@ class ProxyState:
         else:
             verdict, what_read, source, why, nxt = self._read_back(claim, done_clause)
         status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
-        self._control_row(trace_id, "VERIFY", "", "", status, "verified", f"verify {verdict}", "verified")
+        self._control_row(
+            trace_id,
+            "VERIFY",
+            "",
+            "",
+            status,
+            "verified",
+            f"verify {verdict}",
+            "verified",
+            check_source=check_source,
+            check_license=check_license,
+        )
         if verdict == "Incorrect":
             self.pause_run(trace_id, reason="Steer pause")
         card = {
@@ -1429,7 +1460,13 @@ class ProxyState:
                 actual = handle.read()
         except FileNotFoundError:
             return ("Incorrect", what, "local filesystem", "file does not exist", "Run stopped, human reviews the claim")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
+            # A decode failure is a read that cannot be done: the
+            # bytes are there but the text cannot be read, so the
+            # verdict is Unverified, never a contradiction. A
+            # directory lands here too (IsADirectoryError is an
+            # OSError). A missing file stays Incorrect above: the
+            # claim says the file exists, and it does not.
             return (
                 "Unverified",
                 what,
