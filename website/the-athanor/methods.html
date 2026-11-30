@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Methods · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.55 var(--serif);
+      overflow-wrap: anywhere;
+    }
+    p, h1, h2, h3, dl, dd, ul, ol { margin: 0; }
+    h1, h2, h3 { font-weight: 600; line-height: 1.18; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.375rem, 3vw, 1.875rem); }
+    h3 { font-size: 1.125rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .annotation, code { font-family: var(--mono); }
+    .annotation { font-size: .875rem; }
+    code { font-size: .875em; }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .masthead [aria-current="page"] {
+      color: var(--oxide);
+      text-decoration-thickness: 2px;
+    }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro { padding-block-start: clamp(1.75rem, 5vw, 3rem); }
+    .intro p { margin-block-start: .5rem; }
+    .specimen { margin-block-end: clamp(1.75rem, 5vw, 3rem); }
+    .section-lead, .method-list, .notes { margin-block-start: .875rem; }
+    .method-list { padding: 0; }
+    .loop { list-style: none; }
+    .method-list > * {
+      min-width: 0;
+      padding-block: .625rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .method-list dt { font-weight: 600; }
+    .loop h3 { margin-block-end: .25rem; }
+    .loop .annotation { display: block; margin-block-end: .25rem; color: var(--oxide); }
+    .notes {
+      padding-block-start: .75rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .notes p + p { margin-block-start: .375rem; }
+    .verdict-list .correct { --verdict-edge: var(--pine); color: var(--pine); }
+    .verdict-list .incorrect { --verdict-edge: var(--oxide); color: var(--oxide); }
+    .verdict-list .unverified { --verdict-edge: var(--brass); }
+    .verdict-list dt { padding-inline-start: .625rem; border-inline-start: .1875rem solid var(--verdict-edge); }
+    .verdict-list dd { margin-block-start: .25rem; }
+    .verdict-list .outcome { margin-block-start: .375rem; }
+
+    .reference { padding-block: clamp(1.75rem, 5vw, 3rem); }
+    .reference .wrap > * + * {
+      margin-block-start: 1.5rem;
+      padding-block-start: 1.5rem;
+      border-block-start: 1px solid var(--brass);
+    }
+    .pair { display: grid; align-items: start; gap: 1.5rem 3rem; }
+    .verify-card {
+      padding: clamp(.875rem, 2vw, 1.375rem);
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--brass);
+      box-shadow: var(--paper-shadow);
+    }
+    .verify-card > .annotation { margin-block-start: .375rem; }
+    .stamp {
+      display: inline-block;
+      padding: .125rem .5rem;
+      border: 1px solid;
+      border-inline-start-width: .1875rem;
+      color: var(--oxide);
+      font: 600 .8125rem/1.4 var(--mono);
+    }
+    .shelf dt { color: var(--oxide); }
+    .shelf dt, .verdict-list dt { font: 600 .875rem/1.55 var(--mono); }
+    .shelf dd { max-width: 68ch; }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer-name { margin-inline-end: .75rem; }
+
+    @media (min-width: 42rem) {
+      .shelf > div {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        align-items: baseline;
+        gap: .5rem 1rem;
+      }
+    }
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+      .loop, .verdict-list {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        border-block-start: 1px solid var(--rule);
+      }
+      .loop > *, .verdict-list > * {
+        padding: .75rem 1rem .375rem;
+        border-block-start: 0;
+      }
+      .loop > :first-child, .verdict-list > :first-child { padding-inline-start: 0; }
+      .loop > :last-child, .verdict-list > :last-child { padding-inline-end: 0; }
+      .loop > * + *, .verdict-list > * + * { border-inline-start: 1px solid var(--brass); }
+      .shelf > div { grid-template-columns: 13rem minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="#methods" aria-current="page">Methods</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <header class="wrap intro dark">
+      <h1 id="methods">Methods</h1>
+      <p class="prose">The method behind The Athanor. How a claim is checked, what the verdicts mean, and the rules the work is done by.</p>
+    </header>
+
+    <div class="wrap specimen">
+      <div class="dimension" aria-hidden="true"></div>
+      <section class="slip" aria-labelledby="verification-loop">
+        <h2 id="verification-loop">The verification loop</h2>
+        <p class="section-lead prose">Iris checks an agent's claim against what actually happened.</p>
+        <ol class="method-list loop" role="list">
+          <li>
+            <h3><span class="annotation" aria-hidden="true">01</span> Claim</h3>
+            <p>The agent says what it did.</p>
+          </li>
+          <li>
+            <h3><span class="annotation" aria-hidden="true">02</span> Journal</h3>
+            <p>Before the call, Iris records what the agent is about to do.</p>
+          </li>
+          <li>
+            <h3><span class="annotation" aria-hidden="true">03</span> Read-back</h3>
+            <p>Iris independently checks the file, database row, or network call that the claim is about.</p>
+          </li>
+          <li>
+            <h3><span class="annotation" aria-hidden="true">04</span> Verdict</h3>
+            <p>Iris compares the claim with the read-back and returns one verdict.</p>
+          </li>
+        </ol>
+        <div class="notes">
+          <p>The earlier journal entry keeps the later claim from shaping the record.</p>
+          <p>The verdict rests on evidence outside the claim.</p>
+          <p>Iris uses a deterministic check and gives the verdict in words. It uses no score, percentage, or model judge.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="paper reference">
+      <div class="wrap">
+        <div class="pair">
+          <section aria-labelledby="verdicts">
+            <h2 id="verdicts">The verdicts</h2>
+            <dl class="method-list verdict-list">
+              <div>
+                <dt class="correct">Correct</dt>
+                <dd>The claim matches what happened.</dd>
+                <dd class="outcome annotation">The claim passes this check.</dd>
+              </div>
+              <div>
+                <dt class="incorrect">Incorrect</dt>
+                <dd>The claim conflicts with what happened.</dd>
+                <dd class="outcome annotation">Iris pauses the run and blocks promotion.</dd>
+              </div>
+              <div>
+                <dt class="unverified">Unverified</dt>
+                <dd>Iris could not complete the check, or the evidence leaves the claim open.</dd>
+                <dd class="outcome annotation">Iris blocks promotion.</dd>
+              </div>
+            </dl>
+            <div class="notes">
+              <p class="annotation">The code calls the third verdict Unknown. The human word is Unverified.</p>
+              <p>Remote effects stay Unverified until local proof establishes what happened.</p>
+              <p>The agent saying so is not enough to show what happened on a remote service.</p>
+            </div>
+          </section>
+          <section class="verify-card" aria-labelledby="verify-card">
+            <h2 id="verify-card">Verify card</h2>
+            <p class="annotation">Illustrative example</p>
+            <p class="section-lead">Each check produces a verdict and a plain-words digest.</p>
+            <dl class="method-list">
+              <div>
+                <dt class="annotation">Claim</dt>
+                <dd>Saved <code>review</code> in <code>mode.txt</code>.</dd>
+              </div>
+              <div>
+                <dt class="annotation">Read-back</dt>
+                <dd>The saved file contains <code>draft</code>.</dd>
+              </div>
+              <div>
+                <dt class="annotation">Verdict</dt>
+                <dd><strong class="stamp">Incorrect</strong></dd>
+              </div>
+              <div>
+                <dt class="annotation">Why</dt>
+                <dd>The saved value differs from the claimed value. Iris pauses the run.</dd>
+              </div>
+              <div>
+                <dt class="annotation">Next step</dt>
+                <dd>Check which mode the file should contain before retrying.</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <section aria-labelledby="working-rules">
+          <h2 id="working-rules">The working rules</h2>
+          <dl class="method-list shelf">
+            <div>
+              <dt>Checks, not vibes</dt>
+              <dd>Name the check for each rule. State what makes the check fail.</dd>
+            </div>
+            <div>
+              <dt>Falsification in review</dt>
+              <dd>Look for a test that can prove the work wrong. Try a boundary case, concurrent calls, a retry, a timeout, invalid input, or a partial failure.</dd>
+            </div>
+            <div>
+              <dt>The human decides</dt>
+              <dd>The human writes the spec and plan and judges the work. The assistant advises. The human decides whether to merge, send, or publish.</dd>
+            </div>
+            <div>
+              <dt>Test-first</dt>
+              <dd>Write a failing test for new behavior before writing the implementation. Use that test to check that the behavior meets the requirement.</dd>
+            </div>
+            <div>
+              <dt>Least invasive first</dt>
+              <dd>Start with the smallest repair that could work. Escalate only if it does not work. Start with a retry or a replan. Move to rollback, then repair of external state, then adaptation. Reserve weight editing for narrow cases with a clear diagnosis.</dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="related-pages">
+          <h2 id="related-pages">Related pages</h2>
+          <dl class="method-list shelf">
+            <div><dt><a href="iris.html">Iris</a></dt><dd>The instrument that checks claims.</dd></div>
+            <div><dt><a href="mars.html">Mars</a></dt><dd>The harness that tests Iris with check shapes, verdicts, and evidence packs.</dd></div>
+            <div><dt><a href="asclepius.html">Asclepius</a></dt><dd>The order of repair, starting with the smallest change.</dd></div>
+            <div><dt><a href="ide.html#blueprint">IDE</a></dt><dd>The working blueprint in use, with five steps, gates, and checks.</dd></div>
+            <div><dt><a href="notebook.html">Notebook</a></dt><dd>The research log and its findings.</dd></div>
+            <div><dt><a href="plan-chest.html">Plan Chest</a></dt><dd>The blueprint on file, with seven steps, gates, and checks.</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a> ·
+      <a href="iris.html">Iris</a> ·
+      <a href="mars.html">Mars</a> ·
+      <a href="asclepius.html">Asclepius</a> ·
+      <a href="ide.html">IDE</a> ·
+      <a href="notebook.html">Notebook</a> ·
+      <a href="#methods" aria-current="page">Methods</a>
+    </nav>
+  </footer>
+</body>
+</html>
