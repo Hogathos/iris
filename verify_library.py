@@ -70,6 +70,30 @@ _SEED_CHECKS = [
         "source": "Iris live drills: Drill 1 (Partial write), written for this repo",
         "license": "MIT",
     },
+    {
+        "id": "mars-fs-diff",
+        "name": "Mars file set diff",
+        "claim": "the workdir holds exactly the claimed file set with the claimed text",
+        "steps": [
+            "read the full file set of the workdir back from the local filesystem directory listing after close and fsync",
+            "compare the directory listing and every decoded file text against the expected file set, exactly; an extra file fails the case",
+        ],
+        "evidence": "the read-back: the directory listing and every file text match the expected file set",
+        "source": "Iris Mars v0.1 harness, written for this repo",
+        "license": "MIT",
+    },
+    {
+        "id": "mars-sqlite-diff",
+        "name": "Mars journal diff",
+        "claim": "the proxy journal holds the rows the claim says it holds",
+        "steps": [
+            "read the journal rows back from the proxy database for the claimed trace id",
+            "compare the journal row count against the expected row count; no row is No trace",
+        ],
+        "evidence": "the read-back: the journal rows match the expected rows",
+        "source": "Iris Mars v0.1 harness, written for this repo",
+        "license": "MIT",
+    },
 ]
 
 # Lane name -> check ids in that lane. Every check in a profile is in
