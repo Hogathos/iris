@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Voyager Test · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
+    }
+    p, h1, h2, h3, dl, dd, ul, ol { margin: 0; }
+    h1, h2, h3 { font-weight: 600; line-height: 1.18; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.375rem, 3vw, 1.875rem); }
+    h3 { font-size: 1.125rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
+    .annotation, code { font-family: var(--mono); }
+    .annotation { font-size: .875rem; }
+    code { font-size: .875em; }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      font: 600 1.625rem/1.12 var(--serif);
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .masthead [aria-current="page"] {
+      color: var(--oxide);
+      text-decoration-thickness: 2px;
+    }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .specimen {
+      margin-block-start: 1.5rem;
+      padding: clamp(.625rem, 2.25vw, 1.5rem);
+      padding-block-start: clamp(1.375rem, 3vw, 2rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .slip {
+      position: relative;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .intro { padding-block-start: clamp(1.75rem, 5vw, 3rem); }
+    .intro p { margin-block-start: 1rem; }
+    .specimen { margin-block-end: clamp(1.75rem, 5vw, 3rem); }
+    .section-lead, .method-list, .notes { margin-block-start: .875rem; }
+    .method-list { padding: 0; }
+    .loop { list-style: none; }
+    .method-list > * {
+      min-width: 0;
+      padding-block: .625rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .method-list dt { font-weight: 600; }
+    .loop h3 { margin-block-end: .25rem; }
+    .loop .annotation { display: block; margin-block-end: .25rem; color: var(--oxide); }
+    .notes {
+      padding-block-start: .75rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .notes p + p { margin-block-start: .75rem; }
+    .verdict-list .correct { --verdict-edge: var(--pine); color: var(--pine); }
+    .verdict-list .incorrect { --verdict-edge: var(--oxide); color: var(--oxide); }
+    .verdict-list .unverified { --verdict-edge: var(--brass); }
+    .verdict-list dt { padding-inline-start: .625rem; border-inline-start: .1875rem solid var(--verdict-edge); }
+    .verdict-list dd { margin-block-start: .25rem; }
+    .verdict-list .outcome { margin-block-start: .375rem; }
+
+    .reference { padding-block: clamp(1.75rem, 5vw, 3rem); }
+    .reference .wrap > * + * {
+      margin-block-start: 1.5rem;
+      padding-block-start: 1.5rem;
+      border-block-start: 1px solid var(--brass);
+    }
+    .pair { display: grid; align-items: start; gap: 1.5rem 3rem; }
+    .verify-card {
+      padding: clamp(.875rem, 2vw, 1.375rem);
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--brass);
+      box-shadow: var(--paper-shadow);
+    }
+    .verify-card > .annotation { margin-block-start: .375rem; }
+    .stamp {
+      display: inline-block;
+      padding: .125rem .5rem;
+      border: 1px solid;
+      border-inline-start-width: .1875rem;
+      color: var(--oxide);
+      font: 600 .8125rem/1.4 var(--mono);
+    }
+    .shelf dt { color: var(--oxide); }
+    .shelf dt, .verdict-list dt { font: 600 .875rem/1.55 var(--mono); }
+    .shelf dd { max-width: 62ch; }
+    .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
+    .footer-name { margin-inline-end: .75rem; }
+
+    @media (min-width: 42rem) {
+      .shelf > div {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        align-items: baseline;
+        gap: .5rem 1rem;
+      }
+    }
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+      .loop, .verdict-list {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        border-block-start: 1px solid var(--rule);
+      }
+      .loop > *, .verdict-list > * {
+        padding: .75rem 1rem .375rem;
+        border-block-start: 0;
+      }
+      .loop > :first-child, .verdict-list > :first-child { padding-inline-start: 0; }
+      .loop > :last-child, .verdict-list > :last-child { padding-inline-end: 0; }
+      .loop > * + *, .verdict-list > * + * { border-inline-start: 1px solid var(--brass); }
+      .shelf > div { grid-template-columns: 13rem minmax(0, 1fr); }
+    }
+
+    .diagram-caption { font-style: italic; color: var(--copper); margin-block-end: 1rem; }
+    .diagram { overflow-x: auto; }
+    .diagram svg { display: block; width: 100%; min-width: 720px; max-width: 920px; height: auto; }
+    .panel-title { font-family: var(--mono); font-size: 13px; letter-spacing: 0.14em; fill: var(--copper); }
+    .item { font-size: 15px; fill: var(--paper); }
+    .item-dim { font-size: 13px; fill: #9a938a; font-style: italic; }
+    .arrow-label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; fill: var(--measurement); }
+    .left-behind { font-size: 13px; fill: var(--copper); font-style: italic; }
+    .fade { opacity: 0; transition: opacity 0.6s ease; }
+    .fade.show { opacity: 1; }
+    .dimmed { opacity: 0.35; transition: opacity 0.8s ease; }
+    .replay {
+      margin-block-start: 18px;
+      background: none;
+      border: 1px solid var(--brass);
+      color: var(--copper);
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      padding: 8px 18px;
+      cursor: pointer;
+    }
+    .replay:hover { border-color: var(--measurement); color: var(--measurement); }
+    .reference section p + p { margin-block-start: .75rem; }
+    .example blockquote {
+      margin: 8px 0 16px;
+      padding-inline-start: 16px;
+      border-inline-start: 2px solid var(--brass);
+      font-style: italic;
+    }
+    .fail { color: var(--oxide); }
+    .pass { color: var(--pine); }
+    .scroll-link { font-size: .875rem; }
+    .scroll-link strong { color: var(--oxide); font-weight: 600; }
+    .scroll-link code { font-family: var(--mono); font-size: 13px; color: var(--pine); }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <p class="nameplate">The Athanor</p>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="methods.html">Methods</a>
+          <a href="voyager-test.html" aria-current="page">Voyager Test</a>
+          <a href="plan-chest.html">Plan Chest</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <header class="wrap intro dark">
+      <h1 id="voyager-test">The Voyager Test</h1>
+      <p class="prose">A check on what was written. Hand it to an agent with no shared context — no history, no prior conversation, nothing assumed. Can the agent say what it says, what it means, and why it matters? If it can, it passes. If it cannot, it fails.</p>
+    </header>
+
+    <div class="wrap specimen">
+      <div class="dimension" aria-hidden="true"></div>
+      <p class="diagram-caption">What you meant, and what the agent got.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 920 280" role="img" aria-label="Diagram: left panel shows what you meant, an arrow carries what was written to the right panel showing what the agent got. What you knew but didn't write does not cross the arrow; it is left behind.">
+          <!-- Left panel -->
+          <rect x="20" y="20" width="360" height="220" fill="none" stroke="#B08D57" stroke-width="1.5"/>
+          <text x="40" y="52" class="panel-title">WHAT YOU MEANT</text>
+          <line x1="40" y1="64" x2="360" y2="64" stroke="#345746" stroke-width="1"/>
+          <g id="left-written" class="fade">
+            <text x="40" y="98" class="item">What was written</text>
+            <text x="40" y="120" class="item-dim">the record, the doc, the prompt</text>
+          </g>
+          <g id="left-intent" class="fade">
+            <text x="40" y="152" class="item">The point</text>
+            <text x="40" y="174" class="item-dim">what you were trying to say</text>
+          </g>
+          <g id="left-unwritten" class="fade">
+            <text x="40" y="206" class="item">What you knew but didn't write</text>
+            <text x="40" y="228" class="item-dim">known, not written</text>
+          </g>
+          <text id="left-behind-label" x="200" y="228" class="left-behind fade">left behind</text>
+
+          <!-- Arrow between panels -->
+          <line x1="392" y1="130" x2="528" y2="130" stroke="#2DE1C2" stroke-width="2"/>
+          <polygon points="528,130 512,122 512,138" fill="#2DE1C2"/>
+          <text x="392" y="112" class="arrow-label">WHAT WAS WRITTEN</text>
+          <circle id="pulse" r="5" fill="#2DE1C2" cx="392" cy="130" opacity="0">
+            <animate id="pulse-anim" attributeName="cx" from="392" to="528" dur="1s" begin="indefinite" fill="freeze"/>
+            <animate id="pulse-op" attributeName="opacity" from="1" to="1" dur="1s" begin="indefinite" fill="freeze"/>
+          </circle>
+
+          <!-- Right panel -->
+          <rect x="540" y="20" width="360" height="220" fill="none" stroke="#B08D57" stroke-width="1.5"/>
+          <text x="560" y="52" class="panel-title">WHAT THE AGENT GOT</text>
+          <line x1="560" y1="64" x2="880" y2="64" stroke="#345746" stroke-width="1"/>
+          <g id="right-understood" class="fade">
+            <text x="560" y="98" class="item">What it understood</text>
+            <text x="560" y="120" class="item-dim">from what was written, alone</text>
+          </g>
+          <g id="right-missed" class="fade">
+            <text x="560" y="152" class="item">What it missed</text>
+            <text x="560" y="174" class="item-dim">what you knew but didn't write</text>
+          </g>
+          <g id="right-zero" class="fade">
+            <text x="560" y="206" class="item">The agent starts from zero</text>
+            <text x="560" y="228" class="item-dim">the model, the next agent</text>
+          </g>
+        </svg>
+      </div>
+      <button id="replay" class="replay" type="button">REPLAY</button>
+    </div>
+
+    <div class="paper reference">
+      <div class="wrap">
+        <section aria-labelledby="the-test">
+          <h2 id="the-test">The test</h2>
+          <p class="section-lead prose">Hand what was written to an agent with no shared context. Can it say what it says, what it means, and why it matters, from what was written alone?</p>
+          <div class="notes">
+            <p>It passes when the agent can say all three. It fails when it cannot — when the meaning leans on something the agent was never told.</p>
+            <p>It fails when what was written leans on shared history. Words nobody explained. A reference only the writer would get. “As discussed.” A claim whose evidence is not in what was written. A stranger reading it alone cannot say what it says and why it matters.</p>
+          </div>
+        </section>
+        <section class="example" aria-labelledby="example">
+          <h2 id="example">The example — meeting up</h2>
+          <p class="fail">Fails. “The usual place” is shared history the agent doesn’t have.</p>
+          <blockquote>“Meet me at the usual place.”</blockquote>
+          <p>An agent reads it: which place? It cannot say where to meet, so it cannot say what the message means.</p>
+          <p class="pass">Passes. The message carries its own context.</p>
+          <blockquote>“Meet me at the coffee shop on the corner of 5th and Main at 3pm.”</blockquote>
+          <p>Now an agent can read it and know what it says and why it matters.</p>
+        </section>
+        <section aria-labelledby="the-method">
+          <h2 id="the-method">The method — the voyager compiler</h2>
+          <p class="section-lead prose">The compiler takes human communication and turns it into records an agent can read with no shared context.</p>
+          <p class="prose">The source is how people actually talk. Ambiguous. Full of context that was never said out loud. What was meant is often not what was written, and whether something was a guess, a joke, or a fact is often left for the reader to supply.</p>
+          <p class="prose">The target is a record that says, in plain words, what was said, what it means, and why it matters — in a form an agent can read alone. The compiler organizes the human material into those records. The back-and-forth is how the organizing gets done.</p>
+          <dl class="method-list shelf">
+            <div>
+              <dt>Negotiated coding</dt>
+              <dd>Two people read the same thing, say what they think it means, argue it out, and keep going until they agree on the crux.</dd>
+            </div>
+            <div>
+              <dt>Grounded theory</dt>
+              <dd>Start with what people actually said and let the categories grow out of it, instead of starting with a theory and forcing the data into it.</dd>
+            </div>
+            <div>
+              <dt>Sensemaking — <a href="https://en.wikipedia.org/wiki/Karl_E._Weick">Karl Weick</a></dt>
+              <dd>People figure out what happened by talking it through together after the fact, and the story they agree on becomes what it meant.</dd>
+            </div>
+            <div>
+              <dt>The hermeneutic circle — <a href="https://en.wikipedia.org/wiki/Hans-Georg_Gadamer">Hans-Georg Gadamer</a></dt>
+              <dd>You understand a piece by seeing the whole, and you understand the whole by seeing the pieces, so you go back and forth until it clicks.</dd>
+            </div>
+          </dl>
+          <div class="notes">
+            <p>The Voyager test is the check that the organizing worked. A record passes when an agent with no shared context can read it and say what it says and why it matters.</p>
+          </div>
+        </section>
+        <section aria-labelledby="related-pages">
+          <h2 id="related-pages">Related pages</h2>
+          <dl class="method-list shelf">
+            <div><dt><a href="methods.html">Methods</a></dt><dd>The method behind the site.</dd></div>
+            <div><dt><a href="plan-chest.html">Plan Chest</a></dt><dd>The blueprint on file, with seven steps, gates, and checks.</dd></div>
+            <div><dt><a href="notebook.html">Notebook</a></dt><dd>The research log and its findings.</dd></div>
+            <div><dt><a href="iris.html">Iris</a></dt><dd>The instrument that checks claims.</dd></div>
+          </dl>
+        </section>
+        <p class="scroll-link">The Voyager test lives in the <strong>Machine Scroll</strong> as check <code>CHK.voyager-test</code>. The Scroll is the record of how Iris is built.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a> ·
+      <a href="iris.html">Iris</a> ·
+      <a href="mars.html">Mars</a> ·
+      <a href="asclepius.html">Asclepius</a> ·
+      <a href="ide.html">IDE</a> ·
+      <a href="notebook.html">Notebook</a> ·
+      <a href="methods.html">Methods</a> ·
+      <a href="voyager-test.html" aria-current="page">Voyager Test</a> ·
+      <a href="plan-chest.html">Plan Chest</a>
+    </nav>
+  </footer>
+  <script>
+  var timers = [];
+  function reset() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    ["left-written", "left-intent", "left-unwritten", "right-understood", "right-missed", "right-zero", "left-behind-label"].forEach(function (id) {
+      document.getElementById(id).classList.remove("show");
+    });
+    document.getElementById("left-unwritten").classList.remove("dimmed");
+    var pulse = document.getElementById("pulse");
+    pulse.setAttribute("opacity", "0");
+    pulse.setAttribute("cx", "392");
+  }
+  function play() {
+    reset();
+    timers.push(setTimeout(function () { document.getElementById("left-written").classList.add("show"); }, 200));
+    timers.push(setTimeout(function () { document.getElementById("left-intent").classList.add("show"); }, 700));
+    timers.push(setTimeout(function () { document.getElementById("left-unwritten").classList.add("show"); }, 1200));
+    timers.push(setTimeout(function () {
+      var pulse = document.getElementById("pulse");
+      pulse.setAttribute("opacity", "1");
+      document.getElementById("pulse-anim").beginElement();
+    }, 1900));
+    timers.push(setTimeout(function () { document.getElementById("right-understood").classList.add("show"); }, 3000));
+    timers.push(setTimeout(function () { document.getElementById("right-missed").classList.add("show"); }, 3500));
+    timers.push(setTimeout(function () { document.getElementById("right-zero").classList.add("show"); }, 4000));
+    timers.push(setTimeout(function () {
+      document.getElementById("left-unwritten").classList.add("dimmed");
+      document.getElementById("left-behind-label").classList.add("show");
+    }, 4500));
+  }
+  document.getElementById("replay").addEventListener("click", play);
+  play();
+  </script>
+</body>
+</html>
