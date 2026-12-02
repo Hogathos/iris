@@ -28,15 +28,17 @@
       margin: 0;
       background: var(--charcoal);
       color: var(--charcoal);
-      font: 1.125rem/1.55 var(--serif);
-      overflow-wrap: anywhere;
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
     }
     p, h1, h2, h3, figure, dl, dd, ul, ol { margin: 0; }
-    h1, h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); font-weight: 600; line-height: 1.12; }
+    h1 { font-size: 1.625rem; font-weight: 600; line-height: 1.12; }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); font-weight: 600; line-height: 1.2; }
     h3 { font-size: inherit; }
     h2 + p, .prose p + p { margin-block-start: 1rem; }
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
     figcaption, .annotation { font: .875rem/1.55 var(--mono); }
     .wrap {
       width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
@@ -94,7 +96,7 @@
     .ruler span:nth-child(4n + 1) { height: .5625rem; }
     .ruler span:nth-child(4n + 3) { height: .375rem; }
 
-    .intro > p { margin-block-start: .5rem; }
+    .intro > p { margin-block-start: 1rem; }
     .split { display: grid; gap: 1.5rem 3rem; }
     .specimen {
       align-items: start;
@@ -150,7 +152,7 @@
     .readings { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-block: 1rem; }
     .readings dt { font-weight: 600; }
     .readings dd { color: var(--pine); }
-    .boundary { margin-block-start: 1rem; padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
+    .boundary { max-width: 62ch; margin-block-start: 1rem; padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
 
     .steps { display: grid; align-items: start; gap: 1rem; margin-block-start: 1.5rem; }
     .steps > div { padding-block-start: .75rem; border-block-start: .1875rem solid var(--brass); }

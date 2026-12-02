@@ -28,17 +28,18 @@
       margin: 0;
       background: var(--charcoal);
       color: var(--charcoal);
-      font: 1.125rem/1.55 var(--serif);
-      overflow-wrap: anywhere;
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
     }
     p, h1, h2, h3, figure, pre, ul, ol { margin: 0; }
     h1, h2 { font-weight: 600; line-height: 1.12; }
     h1 { font-size: 1.625rem; }
-    h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); line-height: 1.2; }
     h3 { font-size: inherit; }
     h2 + p, .prose p + p { margin-block-start: 1rem; }
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
     code, pre, figcaption, .annotation { font-family: var(--mono); }
     code { font-size: .9em; }
     pre, figcaption, .annotation { font-size: .875rem; }

@@ -28,15 +28,17 @@
       margin: 0;
       background: var(--charcoal);
       color: var(--charcoal);
-      font: 1.125rem/1.55 var(--serif);
-      overflow-wrap: anywhere;
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
     }
     p, h1, h2, h3, figure, dl, dd, ul, ol { margin: 0; }
-    h1, h2 { font-size: clamp(1.875rem, 4vw, 2.625rem); font-weight: 600; line-height: 1.12; }
+    h1 { font-size: 1.625rem; font-weight: 600; line-height: 1.12; }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); font-weight: 600; line-height: 1.2; }
     h3 { font-size: inherit; }
     h2 + p, .prose p + p { margin-block-start: 1rem; }
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
     code, figcaption, .annotation { font-family: var(--mono); }
     code { font-size: .9em; }
     figcaption, .annotation { font-size: .875rem; }
@@ -133,7 +135,7 @@
       border-block-start: 1px solid var(--measurement);
       content: "";
     }
-    .intro > p { margin-block-start: .5rem; }
+    .intro > p { margin-block-start: 1rem; }
     .status { color: var(--copper); }
     figcaption { padding-block: .375rem .625rem; border-block-end: 1px solid var(--rule); }
     figcaption code { font-size: inherit; }
@@ -153,11 +155,12 @@
     .checks > div > dt { font-weight: 600; }
     .checks dt code { display: block; font-weight: 400; }
     .verdicts { width: 100%; margin-block-start: .5rem; border-collapse: collapse; font-size: 1rem; }
-    .verdicts th, .verdicts td { padding-block: .375rem; border-block-start: 1px solid var(--rule); text-align: start; vertical-align: top; }
+    .verdicts th, .verdicts td { padding-block: .5rem; border-block-start: 1px solid var(--rule); text-align: start; vertical-align: top; }
     .verdicts th { padding-inline-end: .75rem; font-weight: 400; }
     .verdicts .incorrect { border-block-start-color: var(--oxide); }
-    .boundary { padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
+    .boundary { max-width: 62ch; padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
     .stages { border-inline-start: 1px solid var(--brass); padding-inline-start: 2rem; }
+    .stages p { max-width: 62ch; }
     .stages > li { padding-block: .875rem; }
     .tier { display: block; margin-block-start: .125rem; color: var(--pine); font-weight: 600; }
     .cases, .sequence ol { padding-inline-start: 1.125rem; margin-block-start: .5rem; }

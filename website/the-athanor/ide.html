@@ -28,8 +28,8 @@
       margin: 0;
       background: var(--charcoal);
       color: var(--charcoal);
-      font: 1.125rem/1.55 var(--serif);
-      overflow-wrap: anywhere;
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
     }
     p, h1, h2, h3, h4, figure, dl, dd, ol, pre { margin: 0; }
     h1, h2 { font-weight: 600; line-height: 1.12; }
@@ -37,6 +37,7 @@
 
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
     figcaption, .annotation, pre { font: .875rem/1.55 var(--mono); }
     .wrap {
       width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
@@ -126,9 +127,9 @@
       content: "";
     }
     .intro h1 { font-size: 1.625rem; }
-    .intro p { margin-block-start: .5rem; }
-    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); }
-    h2 + p, h3 + p, h4 + p, dd { margin-block-start: .375rem; }
+    .intro p { margin-block-start: 1rem; }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); line-height: 1.2; }
+    h2 + p, h3 + p, h4 + p, dd { margin-block-start: .5rem; }
     .specimen {
       margin-block-start: 1.5rem;
       padding: 1.5rem clamp(.625rem, 2.25vw, 1.5rem) 1rem;
@@ -150,6 +151,7 @@
     .ruled > div { padding-block: .5rem; border-block-start: 1px solid var(--rule); }
     .ruled dt { font-weight: 600; }
     .note, .detail, .paused { margin-block-start: .75rem; }
+    .slip p + p { margin-block-start: 1rem; }
     .stamp {
       display: inline-block;
       padding: .125rem .5rem;

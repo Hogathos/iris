@@ -28,8 +28,8 @@
       margin: 0;
       background: var(--charcoal);
       color: var(--charcoal);
-      font: 1.125rem/1.55 var(--serif);
-      overflow-wrap: anywhere;
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
     }
     p, h1, h2, h3, dl, dd, ul, ol { margin: 0; }
     h1, h2, h3 { font-weight: 600; line-height: 1.18; }
@@ -38,6 +38,7 @@
     h3 { font-size: 1.125rem; }
     a { color: var(--pine); text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
     .annotation, code { font-family: var(--mono); }
     .annotation { font-size: .875rem; }
     code { font-size: .875em; }
@@ -137,7 +138,7 @@
       content: "";
     }
     .intro { padding-block-start: clamp(1.75rem, 5vw, 3rem); }
-    .intro p { margin-block-start: .5rem; }
+    .intro p { margin-block-start: 1rem; }
     .specimen { margin-block-end: clamp(1.75rem, 5vw, 3rem); }
     .section-lead, .method-list, .notes { margin-block-start: .875rem; }
     .method-list { padding: 0; }
@@ -154,7 +155,7 @@
       padding-block-start: .75rem;
       border-block-start: 1px solid var(--rule);
     }
-    .notes p + p { margin-block-start: .375rem; }
+    .notes p + p { margin-block-start: .75rem; }
     .verdict-list .correct { --verdict-edge: var(--pine); color: var(--pine); }
     .verdict-list .incorrect { --verdict-edge: var(--oxide); color: var(--oxide); }
     .verdict-list .unverified { --verdict-edge: var(--brass); }
@@ -186,7 +187,7 @@
     }
     .shelf dt { color: var(--oxide); }
     .shelf dt, .verdict-list dt { font: 600 .875rem/1.55 var(--mono); }
-    .shelf dd { max-width: 68ch; }
+    .shelf dd { max-width: 62ch; }
     .footer { padding-block: 1.25rem; border-block-start: 1px solid var(--rule); font-size: 1rem; }
     .footer-name { margin-inline-end: .75rem; }
 
