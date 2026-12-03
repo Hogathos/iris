@@ -1,2 +1,12 @@
+verify_library.py
+db.py
+proxy.py
+prompts/bridge-filing-smoke-test-codex-prompt.md
+specs/bridge-app-slice1/requirements.md
+tests/test_bridge_app_slice1.py
+bridge_app/__init__.py
+bridge_app/main.py
 tools/one-click-start.ps1
 prompts/one-click-start-status.md
+tools/gen-test.py
+tools/gen-status-report.py
