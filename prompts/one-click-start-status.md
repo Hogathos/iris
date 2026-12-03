@@ -74,10 +74,22 @@ Verification:
   tools/one-click-start.ps1 ; then twice, and checks the three end
   states (fresh watcher pythonw, port 8000 answers, one panel copy).
 
-Commit: (filled after push)
-Push: (filled after push)
+Commit: d10f884 (Add one-click start script for the bridge, local on
+verify-check-library/review, 2 files, +419 -29)
+Push: BLOCKED from this session. git push origin
+verify-check-library/review fails here with schannel
+AcquireCredentialsHandle failed (SEC_E_NO_CREDENTIALS, exit 128).
+The sandbox user cannot reach the Windows credential store. Charles:
+run that push from a normal terminal.
 
 Still open:
 - Live run of the script, twice, by Charles (see command above).
 - Task and panel end states unconfirmed from here.
-- Full pytest suite result (see commit report).
+- Full pytest suite result: 335 passed, 69 failed, 110 errors in
+  248 s. Every failure traces to socket bind denial in this sandbox
+  (176 x WinError 10013 PermissionError on listen, plus 3
+  AssertionError in test_appmode_shell ControllerTest where
+  controller.start() cannot bind). The change touches no Python code,
+  so these are environmental, not regressions. Suite is NOT green
+  here. CI must confirm the exact commit.
+- Push d10f884 plus the status update from a normal terminal.
