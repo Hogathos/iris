@@ -81,6 +81,18 @@ class _FrozenClock:
         self.now_seconds += seconds
 
 
+class _CountingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that counts accepted TCP connections."""
+
+    def __init__(self, *args, **kwargs):
+        self.connections = 0
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        self.connections += 1
+        super().process_request(request, client_address)
+
+
 class _HttpEchoHandler(BaseHTTPRequestHandler):
     """Loopback HTTP upstream. Counts hits, so a blocked request that
     reached the upstream would show up. Test helper only."""
@@ -122,8 +134,8 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         _HttpEchoHandler.hits = 0
         _EchoHandler.connections = 0
-        cls.http_a = ThreadingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
-        cls.http_b = ThreadingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
+        cls.http_a = _CountingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
+        cls.http_b = _CountingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
         for server in (cls.http_a, cls.http_b):
             threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.tcp = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _EchoHandler)
@@ -312,7 +324,7 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         """
         trace = "bench-host-port"
         hits_before = _HttpEchoHandler.hits
-        conns_before = _EchoHandler.connections
+        http_b_conns_before = self.http_b.connections
         # The exact port forwards, on both paths.
         self.assertEqual(self.call(self.base_a, self.port_proxy_port, trace), 200)
         sock, status = self.connect(f"127.0.0.1:{self.port_a}", self.port_proxy_port, trace)
@@ -325,7 +337,7 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         self.assertEqual(status, 403, "the other port must not tunnel")
         sock.close()
         self.assertEqual(_HttpEchoHandler.hits, hits_before + 1)
-        self.assertEqual(_EchoHandler.connections, conns_before)
+        self.assertEqual(self.http_b.connections, http_b_conns_before)
         rows = self.wait_for_rows(self.port_db, trace, 4)
         self.assertEqual(
             [r["outcome"] for r in rows],
