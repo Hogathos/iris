@@ -10,3 +10,4 @@ tools/one-click-start.ps1
 prompts/one-click-start-status.md
 tools/gen-test.py
 tools/gen-status-report.py
+prompts/gen-scaffolds-status.md
