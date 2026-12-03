@@ -12,7 +12,7 @@ In conversation, Iris means the finished product. In grant text only, keep built
 
 ## Who decides
 
-Charles Brugh is the human. He writes every word of public prose in final form. Agents coach, outline, source, debug, and draft candidates. He approves each test before it is implemented. He approves each merge in words, one at a time. No merge without that approval. No agent merges to main on its own. Agents follow the same discipline as the human. Do not write code that outgrows the human's ability to understand and maintain it. The code does not count until the human can explain it back. Keep the codebase understandable as it grows.
+Charles Brugh is the human. He writes every word of public prose in final form. Agents coach, outline, source, debug, and draft candidates. He approves each test before it is implemented. He approves each merge in words, one at a time. No merge without that approval. No agent merges to main on its own. Agents follow the same discipline as the human. Do not write code that outgrows the human's ability to understand and maintain it. The code does not count as understood until the human can explain it back. This does not block implementation. Implement, then the human reviews and explains it back. Keep the codebase understandable as it grows.
 
 ## Writing rule
 
