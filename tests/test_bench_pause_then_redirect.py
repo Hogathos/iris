@@ -33,8 +33,12 @@ What the tests pin, in plain words:
      resumed tunnel. A second tunnel also lands on the new destination.
   5. The panel. Pause then redirect folds to PAUSED, never REDIRECTED,
      because the Run is held and a human who read REDIRECTED would think
-     it flows. After Verify and retry it folds to FLOWING. One variant
-     uses hand-built rows, one uses the real rows of the real sequence.
+     it flows. Between Verify and retry it folds to VERIFY_OK: checked
+     clean, still held. After Verify and retry it folds to REDIRECTED,
+     not FLOWING, because the proxy still holds the redirect: a retry is
+     a resume, not a lift. One variant uses hand-built rows, one uses the
+     real rows of the real sequence and also reads the proxy's held
+     redirect, so the fold is tied to what the proxy really does.
 
 Expected today: every test passes. A scratch run of the whole sequence
 showed that the proxy already does all of this. If so, there is no
@@ -53,12 +57,13 @@ docstring says so). do_CONNECT consults the held redirect on every
 tunnel. So the redirect is not consumed. This is pinned as the code
 behaves, and it reads as the right rule: a Run that was moved stays moved.
 
-A question for Charles, NOT pinned here: the panel folds the Verify row
-(outcome empty, reason "verify ok") as a resume event. So between Verify
-and retry the panel shows FLOWING while the proxy still holds the Run and
-answers 503. The states.py docstring says VERIFY_OK means "checked clean
-and waiting on a human to let it go again". The Verify path never reaches
-it. A later test can pin the intended fold once Charles decides.
+Decided by Charles, pinned by check 5: the proxy is the source of truth
+for what traffic is doing, a redirect persists until it is replaced, and a
+retry is a resume, not a lift. So a Run that was redirected folds to
+REDIRECTED once it resumes, never FLOWING, while the proxy holds the
+redirect (retry_run keeps it, and the proxy never clears it). The Verify
+row folds to VERIFY_OK, not to a resume, so between Verify and retry the
+panel reads checked clean and still held.
 
 The harness is the usage test's. The one change is a counting echo, so the
 test can read how many bytes each destination really received, apart from
@@ -108,6 +113,8 @@ class _CountingEchoHandler(socketserver.BaseRequestHandler):
     """
 
     def handle(self):
+        with self.server.count_lock:
+            self.server.connections += 1
         while True:
             data = self.request.recv(65536)
             if not data:
@@ -120,6 +127,7 @@ class _CountingEchoHandler(socketserver.BaseRequestHandler):
 def _start_counting_echo():
     server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _CountingEchoHandler)
     server.bytes_in = 0
+    server.connections = 0
     server.count_lock = threading.Lock()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
@@ -331,6 +339,12 @@ class PauseThenRedirectTest(unittest.TestCase):
         held_sock.close()
         self.assertEqual(held_status, 503, "a paused and redirected Run must hold new tunnels")
         rows = self.rows_for(trace)
+        # "Nothing flows yet" includes the socket: a paused Run that is
+        # refused only after the proxy connected upstream has still reached
+        # the new destination. Zero bytes is not enough, count connections.
+        with self.new_dest_server.count_lock:
+            new_connections = self.new_dest_server.connections
+        self.assertEqual(new_connections, 0, "a held attempt must not even connect to the new destination")
         held_rows = [r for r in rows if r["http_status"] == 503]
         self.assertEqual(
             [(r["outcome"], r["reason"], r["dest_host"]) for r in held_rows],
@@ -441,11 +455,36 @@ class PauseThenRedirectTest(unittest.TestCase):
             "PAUSED",
             "a held attempt must not change the run state",
         )
+        # Between Verify and retry the Run is checked clean and still held.
+        # Without this, a fold where Verify alone releases a Pause passes,
+        # because the retry row that follows resumes the Run either way.
+        self.assertEqual(
+            states_module.run_state([pause, cut_close, redirect, held_attempt, verify]),
+            "VERIFY_OK",
+            "Verify never unpauses by itself: checked clean, still held until a human retry",
+        )
+        # A retry is a resume, not a lift: the proxy keeps the redirect, so
+        # the Run is going to the redirect destination and the panel must
+        # say REDIRECTED. FLOWING here would be false assurance.
         self.assertEqual(
             states_module.run_state([pause, cut_close, redirect, held_attempt, verify, resume]),
-            "FLOWING",
-            "after Verify and retry the Run flows",
+            "REDIRECTED",
+            "after Verify and retry the Run still goes to the redirect destination, so it reads REDIRECTED",
         )
+        # The same rule without the pause: redirect, Verify, retry.
+        self.assertEqual(
+            states_module.run_state([redirect, verify, resume]),
+            "REDIRECTED",
+            "a redirected Run that resumes still reads REDIRECTED",
+        )
+        # Controls: without a redirect row, a resume is FLOWING. Without
+        # these, a fold that answers REDIRECTED for everything passes.
+        self.assertEqual(
+            states_module.run_state([pause, verify, resume]),
+            "FLOWING",
+            "a Run that was never redirected flows after Verify and retry",
+        )
+        self.assertEqual(states_module.run_state([]), "FLOWING", "a Run with no control row flows")
 
     def test_panel_folds_the_real_rows_of_the_allowed_sequence(self):
         """Check 5, the same fold over rows the real proxy wrote."""
@@ -462,6 +501,7 @@ class PauseThenRedirectTest(unittest.TestCase):
         rows = self.rows_for(trace)
         redirect_at = [i for i, r in enumerate(rows) if r["outcome"] == "redirected" and r["reason"] == "human redirect"][0]
         held_at = [i for i, r in enumerate(rows) if r["http_status"] == 503][0]
+        verify_at = [i for i, r in enumerate(rows) if (r["reason"] or "").startswith("verify ok")][0]
         self.assertEqual(
             states_module.run_state(rows[: redirect_at + 1]),
             "PAUSED",
@@ -470,7 +510,27 @@ class PauseThenRedirectTest(unittest.TestCase):
         self.assertEqual(
             states_module.run_state(rows[: held_at + 1]), "PAUSED", "a real held attempt must not change the run state"
         )
-        self.assertEqual(states_module.run_state(rows), "FLOWING", "the real rows after Verify and retry must fold to FLOWING")
+        # The real Verify row reads "verify ok: <read back>", not the bare
+        # words, so this also pins that the fold matches the real shape.
+        self.assertEqual(
+            states_module.run_state(rows[: verify_at + 1]),
+            "VERIFY_OK",
+            "the real Verify row must fold to VERIFY_OK: checked clean, still held until a human retry",
+        )
+        # The proxy is the source of truth. After the retry it still holds the
+        # redirect, so the fold must read REDIRECTED, and this reads the proxy
+        # to prove the two agree: FLOWING here would tell a human the Run goes
+        # where it asked while the proxy sends it somewhere else.
+        self.assertEqual(
+            self.proxy.state.redirect_target(trace),
+            self.safe_dest,
+            "harness: the proxy no longer holds the redirect, so this fold check proves nothing",
+        )
+        self.assertEqual(
+            states_module.run_state(rows),
+            "REDIRECTED",
+            "the real rows after Verify and retry must fold to REDIRECTED while the proxy holds the redirect",
+        )
 
 
 if __name__ == "__main__":

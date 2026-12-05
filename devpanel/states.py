@@ -95,12 +95,27 @@ def run_state(rows) -> str:
 
     Pure function of the rows: same journal always gives the same state.
     A Run with no control row in its journal is FLOWING.
+
+    A redirect is steering that persists: the proxy holds it until the
+    next redirect replaces it, and a retry is a resume, not a lift. So
+    once any redirect row is in the journal, a Run the machine would
+    call FLOWING reads REDIRECTED instead, because traffic is still
+    going to the redirect destination. Every other state is unchanged:
+    a held Run is still PAUSED, STOPPED, BLOCKED, WARNED or VERIFY_OK
+    until it resumes, and only then does the redirect show again. The
+    transition table itself is not touched.
     """
     state = "FLOWING"
+    redirect_held = False
     for row in rows:
         event = _event_for(row)
-        if event is not None:
-            state = TRANSITIONS.get((state, event), state)
+        if event is None:
+            continue
+        if event == "redirect":
+            redirect_held = True
+        state = TRANSITIONS.get((state, event), state)
+    if state == "FLOWING" and redirect_held:
+        return "REDIRECTED"
     return state
 
 

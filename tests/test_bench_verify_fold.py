@@ -10,13 +10,15 @@ answers 503.
 
 What the tests pin, in plain words:
   1. Hand-built rows. Pause then Verify folds to VERIFY_OK, never
-     FLOWING. After the retry row it folds to FLOWING. Same for the
-     pause-then-redirect sequence: VERIFY_OK after Verify, FLOWING
+     FLOWING. After the retry row it folds to FLOWING, unless the Run
+     was redirected, in which case it folds to REDIRECTED. Same for the
+     pause-then-redirect sequence: VERIFY_OK after Verify, REDIRECTED
      after retry.
   2. Real rows. The real sequence folds the same way: VERIFY_OK
-     after Verify, FLOWING after retry. And the proxy still answers
-     503 to a new tunnel between Verify and retry, so the panel and
-     the proxy agree the Run is held.
+     after Verify, REDIRECTED after retry, because the redirect is
+     still held. And the proxy still answers 503 to a new tunnel
+     between Verify and retry, so the panel and the proxy agree the
+     Run is held.
   3. A held attempt after Verify. Its 503 row journals paused, and
      the fold reads PAUSED. That is honest: the Run is held. It is
      the old accidental correction, now documented, not relied on.
@@ -166,7 +168,7 @@ class VerifyFoldTest(unittest.TestCase):
             "pause then redirect then Verify must also read VERIFY_OK",
         )
         self.assertEqual(
-            states_module.run_state([pause, redirect, verify, resume]), "FLOWING", "after the retry the redirected Run flows"
+            states_module.run_state([pause, redirect, verify, resume]), "REDIRECTED", "after the retry the redirected Run stays REDIRECTED"
         )
         self.assertEqual(
             states_module.run_state([pause, redirect, verify, held_attempt]),
@@ -198,7 +200,7 @@ class VerifyFoldTest(unittest.TestCase):
             held_sock, held_status = self.open_tunnel(trace)
             held_sock.close()
             self.assertEqual(held_status, 503, "the proxy must still hold the Run after Verify")
-            # After the retry the Run flows, and the panel agrees.
+            # After the retry the Run flows to the new destination, and the panel shows REDIRECTED, because the redirect is still held.
             self.assertEqual(
                 self.proxy.state.retry_run(trace),
                 (True, "retry allowed after verify"),
@@ -206,8 +208,8 @@ class VerifyFoldTest(unittest.TestCase):
             )
             self.assertEqual(
                 states_module.run_state(self.rows_for(trace)),
-                "FLOWING",
-                "the real rows after Verify and retry must fold to FLOWING",
+                "REDIRECTED",
+                "the real rows after Verify and retry must fold to REDIRECTED",
             )
             flow_sock, flow_status = self.open_tunnel(trace)
             try:
