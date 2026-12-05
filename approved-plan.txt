@@ -15,3 +15,10 @@ tools/gen-status-report.py
 prompts/gen-scaffolds-status.md
 tests/test_bench_allowlist_rate_limit.py
 tests/test_bench_properties.py
+devpanel/states.py
+tests/test_bench_pause_then_redirect.py
+tests/test_bench_verify_fold.py
+tests/test_bench_redirect_then_pause.py
+tests/test_bench_outcome_accounting.py
+tests/test_bench_pause_flag_race_dest.py
+tests/test_bench_plain_http.py
