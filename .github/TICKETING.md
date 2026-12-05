@@ -9,6 +9,14 @@ Agents find it, file it, we fix it. A ticket is the queue — open, triaged, rea
 3. **Implementer picks one ready ticket.** One slice at a time, ~1 hour of human-equivalent work. Spec first (`specs/<feature>/requirements.md`), plan approved, `approved-plan.txt` lists every file, test-first, fresh review, teach-back. Reference the issue number in the PR.
 4. **Human reviews the diff against the ticket**, not the diffs plausibility. Teach-back, then it closes.
 
+## Filing — labels (agent instruction)
+
+When an agent files an issue, it MUST apply the label `agent-found`.
+
+- If the label already exists in the repo, apply it.
+- If the label does not exist yet, say so in the ticket body ("label agent-found did not exist yet") and file the ticket anyway — do not skip filing because the label is missing. A human creates the label at triage and applies it then.
+- An agent applies ONLY `agent-found`. It does not apply `ready`, `in-progress`, or `needs-review` — those are set by a human at triage, or by the implementer when work starts.
+
 ## Labels
 
 - `agent-found` — filed by an agent, not a human
