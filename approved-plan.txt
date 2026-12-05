@@ -1,3 +1,5 @@
+.github/workflows/approved-plan-check.yml
+tests/test_approved_plan_hook.py
 verify_library.py
 db.py
 proxy.py
@@ -10,5 +12,6 @@ tools/one-click-start.ps1
 prompts/one-click-start-status.md
 tools/gen-test.py
 tools/gen-status-report.py
-prompts/gen-scaffolds-status.mdtests/test_bench_allowlist_rate_limit.py
+prompts/gen-scaffolds-status.md
+tests/test_bench_allowlist_rate_limit.py
 tests/test_bench_properties.py
