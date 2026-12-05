@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Agentic coding playbook
+    url: https://github.com/Hogathos/iris/blob/main/specs/prompt-adaptation-template.md
+    about: The playbook every ticket follows — spec, plan, test-first, fresh review, teach-back
