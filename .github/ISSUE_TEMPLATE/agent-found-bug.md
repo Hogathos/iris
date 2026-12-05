@@ -5,6 +5,9 @@ title: "[agent-found] "
 labels: ["agent-found"]
 ---
 
+## Labels
+<!-- Agent filing this issue: apply the label `agent-found`. If that label does not exist yet, write "label agent-found did not exist yet" here and file anyway. Do not apply `ready`, `in-progress`, or `needs-review`. -->
+
 ## What broke
 <!-- One plain sentence. What did you expect, what happened instead? -->
 
