@@ -5,6 +5,9 @@ Reads the PreToolUse JSON payload on stdin, enforces the repository rules,
 and denies violating calls with exit code 2 plus ``hookSpecificOutput`` JSON on
 stdout and the reason on stderr. Clean tool calls exit 0 with empty stdout.
 
+Plan lines ending in ``/`` or ``/*`` are directory lines: they allow any file
+under that directory, at any depth, matched on a directory boundary.
+
 Verified against Muse Code 1.4.25 (``muse exec`` non-interactive sessions):
   - Shell tools arrive as ``powershell`` (or ``shell`` / ``bash``) with
     ``tool_input.command``.
@@ -152,14 +155,36 @@ def _check_banned_path(norm_path: str) -> str | None:
     return None
 
 
-def _load_plan(plan_path: str) -> set[str]:
-    """Load approved repo-relative paths from approved-plan.txt."""
+def _load_plan(plan_path: str) -> tuple[set[str], tuple[str, ...]]:
+    """Load approved-plan.txt, splitting exact paths and directory lines.
+
+    Returns ``(approved_files, approved_dirs)``. A line ending in ``/`` or
+    ``/*`` is a directory line; its prefix is the normalized directory with a
+    trailing ``/`` appended, so matching stays on a directory boundary.
+    """
     raw = Path(plan_path).read_bytes()
     encoding = "utf-16" if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
-    paths = (line.strip() for line in raw.decode(encoding).splitlines())
-    return {
-        posixpath.normpath(os.path.normcase(path).replace("\\", "/")) for path in paths if path and not path.startswith("#")
-    }
+    approved: set[str] = set()
+    directories: list[str] = []
+    for path in (line.strip() for line in raw.decode(encoding).splitlines()):
+        if not path or path.startswith("#"):
+            continue
+        normalized = os.path.normcase(path).replace("\\", "/")
+        if normalized.endswith("/*") or normalized.endswith("/"):
+            directory = normalized[:-2] if normalized.endswith("/*") else normalized[:-1]
+            directory = posixpath.normpath(directory)
+            if directory and directory != ".":
+                directories.append(directory + "/")
+            continue
+        approved.add(posixpath.normpath(normalized))
+    return approved, tuple(directories)
+
+
+def _is_approved(path: str, approved_files: set[str], approved_dirs: tuple[str, ...]) -> bool:
+    """True if path is an exact plan line or sits under an approved directory."""
+    if path in approved_files:
+        return True
+    return any(path.startswith(prefix) for prefix in approved_dirs)
 
 
 def _check_git_arguments(arguments: list[str]) -> str | None:
@@ -275,8 +300,8 @@ def _check_file_mutation(raw_path: str, cwd: str, repo_root: str) -> str | None:
 
     if not os.path.isfile(plan_path):
         return f"Denied write because {PLAN_FILENAME} is missing."
-    approved_files = _load_plan(plan_path)
-    if resolved not in approved_files:
+    approved_files, approved_dirs = _load_plan(plan_path)
+    if not _is_approved(resolved, approved_files, approved_dirs):
         return f"Denied write to unplanned file '{resolved}' (not listed in {PLAN_FILENAME})."
 
     return None

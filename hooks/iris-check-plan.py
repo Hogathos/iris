@@ -5,6 +5,11 @@ Reads ``approved-plan.txt`` at the repository root (one relative file path per
 line). If any staged file change is not listed in the plan, the commit is
 blocked and the unplanned files are printed to stderr.
 
+A plan line ending in ``/`` or ``/*`` is a directory line: it allows any file
+under that directory, at any depth (e.g. ``graphify-out/`` covers
+``graphify-out/graph.json`` and ``graphify-out/sub/x.json``). Matching is on a
+real directory boundary, so ``graph/`` does not match ``graphify-out/x.json``.
+
 Escape hatch: if ``approved-plan.txt`` itself is staged in the same commit, the
 updated plan covers the newly staged files and the check passes. If no
 ``approved-plan.txt`` exists in the repository, no active plan gate applies.
@@ -55,16 +60,35 @@ def _get_staged_files(repo_root: str) -> dict[str, str]:
     return {_normalize_rel_path(path): status for status, path in zip(fields[::2], fields[1::2])}
 
 
-def _load_plan(plan_path: str) -> set[str]:
-    """Read approved relative file paths from approved-plan.txt."""
+def _load_plan(plan_path: str) -> tuple[set[str], tuple[str, ...]]:
+    """Read approved-plan.txt, splitting exact paths and directory lines.
+
+    Returns ``(approved_files, approved_dirs)``. A line ending in ``/`` or
+    ``/*`` is a directory line; its prefix is the normalized directory with a
+    trailing ``/`` appended, so matching stays on a directory boundary.
+    """
     approved: set[str] = set()
+    directories: list[str] = []
     with open(plan_path, encoding="utf-8") as fh:
         for raw_line in fh:
-            line = raw_line.strip()
+            line = raw_line.strip().replace("\\", "/")
             if not line or line.startswith("#"):
                 continue
+            if line.endswith("/*") or line.endswith("/"):
+                directory = line[:-2] if line.endswith("/*") else line[:-1]
+                directory = _normalize_rel_path(directory)
+                if directory and directory != ".":
+                    directories.append(directory + "/")
+                continue
             approved.add(_normalize_rel_path(line))
-    return approved
+    return approved, tuple(directories)
+
+
+def _is_approved(path: str, approved_files: set[str], approved_dirs: tuple[str, ...]) -> bool:
+    """True if path is an exact plan line or sits under an approved directory."""
+    if path in approved_files:
+        return True
+    return any(path.startswith(prefix) for prefix in approved_dirs)
 
 
 def main() -> int:
@@ -93,8 +117,8 @@ def main() -> int:
         # No active approved-plan.txt in the repo means no plan list to enforce yet.
         return 0
 
-    approved_files = _load_plan(plan_path)
-    unplanned = [path for path in staged_files if path not in approved_files]
+    approved_files, approved_dirs = _load_plan(plan_path)
+    unplanned = [path for path in staged_files if not _is_approved(path, approved_files, approved_dirs)]
 
     if unplanned:
         sys.stderr.write(f"Commit blocked by iris-check-plan (staged files missing from {PLAN_FILENAME}):\n")
