@@ -1,0 +1,8399 @@
+{
+ "files": [
+  {
+   "file": "tests/test_bridge_watcher.py",
+   "n": 232
+  },
+  {
+   "file": "appmode/shell.py",
+   "n": 130
+  },
+  {
+   "file": "devpanel/panel.py",
+   "n": 100
+  },
+  {
+   "file": "proxy.py",
+   "n": 73
+  },
+  {
+   "file": "tests/test_appmode_prescriptive.py",
+   "n": 56
+  },
+  {
+   "file": ".github/workflows/python-app.yml",
+   "n": 55
+  },
+  {
+   "file": "tools/bridge_watcher.py",
+   "n": 52
+  },
+  {
+   "file": "tests/test_appmode_connect_ui.py",
+   "n": 48
+  },
+  {
+   "file": "tests/test_verify_check_library.py",
+   "n": 48
+  },
+  {
+   "file": "tests/test_hooks.py",
+   "n": 47
+  },
+  {
+   "file": "obsidian-vault/Iris/machine-scroll-v2-validate.py",
+   "n": 44
+  },
+  {
+   "file": "tests/test_muse_hooks.py",
+   "n": 43
+  },
+  {
+   "file": "",
+   "n": 42
+  },
+  {
+   "file": "tests/test_appmode_shell.py",
+   "n": 42
+  },
+  {
+   "file": "tests/test_bench_plain_http.py",
+   "n": 36
+  },
+  {
+   "file": "tests/test_networking.py",
+   "n": 34
+  },
+  {
+   "file": "db.py",
+   "n": 33
+  },
+  {
+   "file": "tests/test_verify_state_machine_properties.py",
+   "n": 31
+  },
+  {
+   "file": "tests/test_appmode_connect.py",
+   "n": 29
+  },
+  {
+   "file": "tests/test_bench_allowlist_rate_limit.py",
+   "n": 29
+  },
+  {
+   "file": "tests/test_bench_red_button_stops_states.py",
+   "n": 28
+  },
+  {
+   "file": "tests/test_bench_pause_then_redirect.py",
+   "n": 27
+  },
+  {
+   "file": "tests/test_appmode_connect_muse_code.py",
+   "n": 25
+  },
+  {
+   "file": "tests/test_bench_redirect_then_pause.py",
+   "n": 25
+  },
+  {
+   "file": "tests/test_bench_outcome_accounting.py",
+   "n": 24
+  },
+  {
+   "file": "tests/test_verify_drill_partial_write.py",
+   "n": 23
+  },
+  {
+   "file": ".github/workflows/codeql.yml",
+   "n": 21
+  },
+  {
+   "file": ".github/workflows/release.yml",
+   "n": 21
+  },
+  {
+   "file": "tests/test_bench_properties.py",
+   "n": 21
+  },
+  {
+   "file": "tests/test_bench_spend_cap_override.py",
+   "n": 21
+  },
+  {
+   "file": ".github/workflows/approved-plan-check.yml",
+   "n": 20
+  },
+  {
+   "file": "tests/test_bench_usage_accounting.py",
+   "n": 20
+  },
+  {
+   "file": "tests/test_proxy.py",
+   "n": 19
+  },
+  {
+   "file": "tests/test_bench_verify_no_trace.py",
+   "n": 18
+  },
+  {
+   "file": "tests/test_devtool_buttons.py",
+   "n": 18
+  },
+  {
+   "file": ".muse/hooks/iris-pre-tool-use.py",
+   "n": 17
+  },
+  {
+   "file": "appmode/connect.py",
+   "n": 17
+  },
+  {
+   "file": "evals/scorer.py",
+   "n": 17
+  },
+  {
+   "file": "tests/test_appmode_tiers.py",
+   "n": 17
+  },
+  {
+   "file": "tests/test_bridge_app_slice1.py",
+   "n": 17
+  },
+  {
+   "file": "tests/test_devtool_panel_polish.py",
+   "n": 17
+  },
+  {
+   "file": "tests/test_devtool_verify_button.py",
+   "n": 17
+  },
+  {
+   "file": "iris.py",
+   "n": 16
+  },
+  {
+   "file": "tests/test_m4.py",
+   "n": 16
+  },
+  {
+   "file": "tests/test_steer_red_button.py",
+   "n": 16
+  },
+  {
+   "file": "tests/test_visualizer.py",
+   "n": 16
+  },
+  {
+   "file": "visualizer.py",
+   "n": 16
+  },
+  {
+   "file": "tests/test_cost.py",
+   "n": 15
+  },
+  {
+   "file": "tests/test_devpanel_swarm_map.py",
+   "n": 15
+  },
+  {
+   "file": "tests/test_devtool_states_warn_block.py",
+   "n": 15
+  },
+  {
+   "file": "locustfile.py",
+   "n": 14
+  },
+  {
+   "file": "tests/test_bench_verify_incorrect_stops.py",
+   "n": 14
+  },
+  {
+   "file": "tests/test_steer_spend_caps.py",
+   "n": 14
+  },
+  {
+   "file": "tests/test_bench_verify_fold.py",
+   "n": 13
+  },
+  {
+   "file": "tests/test_connect.py",
+   "n": 13
+  },
+  {
+   "file": "api.py",
+   "n": 12
+  },
+  {
+   "file": "smoke_packaging.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_api.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_approved_plan_hook.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_bench_scale_sensible.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_bench_setup_window_redirect.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_db_threading.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_devpanel_cut_close_row.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_devpanel_swarm_map_node_click.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_relay_timeout_control.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_steer_pause_one_run.py",
+   "n": 12
+  },
+  {
+   "file": "tests/test_bench_pause_flag_race.py",
+   "n": 11
+  },
+  {
+   "file": "tests/test_bench_pause_flag_race_dest.py",
+   "n": 11
+  },
+  {
+   "file": "tests/test_steer_network_override.py",
+   "n": 11
+  },
+  {
+   "file": "tests/test_steer_redirect_one_run.py",
+   "n": 11
+  },
+  {
+   "file": "evals/connect_load.py",
+   "n": 10
+  },
+  {
+   "file": "evals/mars/test_miss_cases.py",
+   "n": 10
+  },
+  {
+   "file": "tests/test_bench_setup_window_pause_dest.py",
+   "n": 10
+  },
+  {
+   "file": "tests/test_bench_setup_window_race.py",
+   "n": 10
+  },
+  {
+   "file": "tests/test_devtool_pause_button.py",
+   "n": 10
+  },
+  {
+   "file": "tests/test_trace_propagation.py",
+   "n": 10
+  },
+  {
+   "file": "tests/test_verify_read_back_local.py",
+   "n": 10
+  },
+  {
+   "file": "demo_second_workflow.py",
+   "n": 9
+  },
+  {
+   "file": "devpanel/map.py",
+   "n": 9
+  },
+  {
+   "file": "evals/mars/test_adapter.py",
+   "n": 9
+  },
+  {
+   "file": "evals/mars/test_oracle.py",
+   "n": 9
+  },
+  {
+   "file": "tools/one-click-start.ps1",
+   "n": 9
+  },
+  {
+   "file": "verify_library.py",
+   "n": 9
+  },
+  {
+   "file": ".github/dependabot.yml",
+   "n": 8
+  },
+  {
+   "file": "evals/mars/runner.py",
+   "n": 8
+  },
+  {
+   "file": "tests/test_db_path.py",
+   "n": 8
+  },
+  {
+   "file": "agent_b.py",
+   "n": 7
+  },
+  {
+   "file": "bridge_app/main.py",
+   "n": 7
+  },
+  {
+   "file": "evals/mars/test_benign_controls.py",
+   "n": 7
+  },
+  {
+   "file": "hooks/iris-check-lint.py",
+   "n": 7
+  },
+  {
+   "file": "status_server.py",
+   "n": 7
+  },
+  {
+   "file": "evals/mars/test_runner.py",
+   "n": 6
+  },
+  {
+   "file": "hooks/iris-check-plan.py",
+   "n": 6
+  },
+  {
+   "file": "server.py",
+   "n": 6
+  },
+  {
+   "file": "skills/code-mode/skill.yaml",
+   "n": 6
+  },
+  {
+   "file": "tools/gen-test.py",
+   "n": 6
+  },
+  {
+   "file": "devpanel/states.py",
+   "n": 6
+  },
+  {
+   "file": "appmode/demo.py",
+   "n": 5
+  },
+  {
+   "file": "appmode/restart.py",
+   "n": 5
+  },
+  {
+   "file": "evals/mars/adapter.py",
+   "n": 5
+  },
+  {
+   "file": "evals/mars/oracle.py",
+   "n": 5
+  },
+  {
+   "file": "evals/trajectory_checks.py",
+   "n": 5
+  },
+  {
+   "file": "hooks/install.py",
+   "n": 5
+  },
+  {
+   "file": "hooks/iris-check-banned-files.py",
+   "n": 5
+  },
+  {
+   "file": "tests/test_db_migration.py",
+   "n": 5
+  },
+  {
+   "file": "tools/gen-status-report.py",
+   "n": 5
+  },
+  {
+   "file": "appmode/__main__.py",
+   "n": 4
+  },
+  {
+   "file": "tests/test_dashboard.py",
+   "n": 4
+  },
+  {
+   "file": "client.py",
+   "n": 3
+  },
+  {
+   "file": "demo_m4.py",
+   "n": 3
+  },
+  {
+   "file": "demo_two_agents.py",
+   "n": 3
+  },
+  {
+   "file": "devpanel/__init__.py",
+   "n": 3
+  },
+  {
+   "file": "tests/test_appmode_teardown.py",
+   "n": 3
+  },
+  {
+   "file": "tests/test_version.py",
+   "n": 3
+  },
+  {
+   "file": "report.py",
+   "n": 2
+  },
+  {
+   "file": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "file": "bridge_app/__init__.py",
+   "n": 1
+  },
+  {
+   "file": "evals/mars/__init__.py",
+   "n": 1
+  },
+  {
+   "file": "tests/__init__.py",
+   "n": 1
+  }
+ ],
+ "file_edges": [
+  {
+   "s": "tests/test_bridge_watcher.py",
+   "t": "tools/bridge_watcher.py",
+   "n": 167
+  },
+  {
+   "s": "tests/test_verify_check_library.py",
+   "t": "verify_library.py",
+   "n": 46
+  },
+  {
+   "s": "proxy.py",
+   "t": "db.py",
+   "n": 31
+  },
+  {
+   "s": "tests/test_visualizer.py",
+   "t": "visualizer.py",
+   "n": 27
+  },
+  {
+   "s": "tests/test_appmode_connect.py",
+   "t": "appmode/connect.py",
+   "n": 24
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "devpanel/panel.py",
+   "n": 23
+  },
+  {
+   "s": "evals/mars/runner.py",
+   "t": "evals/scorer.py",
+   "n": 18
+  },
+  {
+   "s": "tests/test_appmode_connect_muse_code.py",
+   "t": "appmode/connect.py",
+   "n": 18
+  },
+  {
+   "s": "tests/test_verify_drill_partial_write.py",
+   "t": "verify_library.py",
+   "n": 15
+  },
+  {
+   "s": "tests/test_devtool_buttons.py",
+   "t": "devpanel/panel.py",
+   "n": 15
+  },
+  {
+   "s": "tests/test_verify_state_machine_properties.py",
+   "t": "devpanel/states.py",
+   "n": 15
+  },
+  {
+   "s": "tests/test_cost.py",
+   "t": "api.py",
+   "n": 14
+  },
+  {
+   "s": "tests/test_appmode_tiers.py",
+   "t": "devpanel/panel.py",
+   "n": 13
+  },
+  {
+   "s": "tests/test_bench_outcome_accounting.py",
+   "t": "api.py",
+   "n": 12
+  },
+  {
+   "s": "tests/test_bench_outcome_accounting.py",
+   "t": "db.py",
+   "n": 11
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "devpanel/panel.py",
+   "n": 11
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map_node_click.py",
+   "t": "devpanel/map.py",
+   "n": 11
+  },
+  {
+   "s": "appmode/__main__.py",
+   "t": "appmode/shell.py",
+   "n": 9
+  },
+  {
+   "s": "evals/mars/test_oracle.py",
+   "t": "evals/mars/oracle.py",
+   "n": 9
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "db.py",
+   "n": 9
+  },
+  {
+   "s": "tests/test_db_threading.py",
+   "t": "db.py",
+   "n": 9
+  },
+  {
+   "s": "tests/test_appmode_shell.py",
+   "t": "appmode/shell.py",
+   "n": 9
+  },
+  {
+   "s": "tests/test_devtool_panel_polish.py",
+   "t": "devpanel/panel.py",
+   "n": 9
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "db.py",
+   "n": 8
+  },
+  {
+   "s": "tests/test_api.py",
+   "t": "api.py",
+   "n": 8
+  },
+  {
+   "s": "tests/test_visualizer.py",
+   "t": "db.py",
+   "n": 8
+  },
+  {
+   "s": "tests/test_verify_state_machine_properties.py",
+   "t": "tests/test_steer_spend_caps.py",
+   "n": 8
+  },
+  {
+   "s": "tests/test_appmode_connect_ui.py",
+   "t": "appmode/restart.py",
+   "n": 8
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map.py",
+   "t": "devpanel/map.py",
+   "n": 8
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "tests/test_networking.py",
+   "n": 7
+  },
+  {
+   "s": "tests/test_devtool_verify_button.py",
+   "t": "devpanel/panel.py",
+   "n": 7
+  },
+  {
+   "s": "evals/mars/test_adapter.py",
+   "t": "evals/mars/adapter.py",
+   "n": 6
+  },
+  {
+   "s": "evals/mars/test_adapter.py",
+   "t": "evals/scorer.py",
+   "n": 6
+  },
+  {
+   "s": "evals/mars/test_benign_controls.py",
+   "t": "evals/scorer.py",
+   "n": 6
+  },
+  {
+   "s": "evals/mars/test_miss_cases.py",
+   "t": "evals/scorer.py",
+   "n": 6
+  },
+  {
+   "s": "evals/trajectory_checks.py",
+   "t": "evals/scorer.py",
+   "n": 6
+  },
+  {
+   "s": "tests/test_bench_plain_http.py",
+   "t": "db.py",
+   "n": 6
+  },
+  {
+   "s": "tests/test_networking.py",
+   "t": "proxy.py",
+   "n": 6
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "devpanel/states.py",
+   "n": 6
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "appmode/shell.py",
+   "n": 6
+  },
+  {
+   "s": "tests/test_devtool_states_warn_block.py",
+   "t": "devpanel/states.py",
+   "n": 6
+  },
+  {
+   "s": "api.py",
+   "t": "tests/test_networking.py",
+   "n": 5
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "api.py",
+   "n": 5
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "devpanel/__init__.py",
+   "n": 5
+  },
+  {
+   "s": "evals/mars/test_benign_controls.py",
+   "t": "evals/mars/oracle.py",
+   "n": 5
+  },
+  {
+   "s": "evals/mars/test_miss_cases.py",
+   "t": "evals/mars/oracle.py",
+   "n": 5
+  },
+  {
+   "s": "evals/mars/test_oracle.py",
+   "t": "evals/scorer.py",
+   "n": 5
+  },
+  {
+   "s": "evals/mars/test_runner.py",
+   "t": "evals/mars/runner.py",
+   "n": 5
+  },
+  {
+   "s": "report.py",
+   "t": "db.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_api.py",
+   "t": "db.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_appmode_connect_ui.py",
+   "t": "appmode/connect.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_db_path.py",
+   "t": "proxy.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map.py",
+   "t": "db.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_verify_check_library.py",
+   "t": "db.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_verify_state_machine_properties.py",
+   "t": "verify_library.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "appmode/demo.py",
+   "n": 5
+  },
+  {
+   "s": "tests/test_devpanel_cut_close_row.py",
+   "t": "devpanel/states.py",
+   "n": 5
+  },
+  {
+   "s": "appmode/restart.py",
+   "t": "appmode/connect.py",
+   "n": 4
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "devpanel/__init__.py",
+   "n": 4
+  },
+  {
+   "s": "demo_m4.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "demo_second_workflow.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "evals/mars/runner.py",
+   "t": "evals/mars/adapter.py",
+   "n": 4
+  },
+  {
+   "s": "evals/mars/runner.py",
+   "t": "evals/mars/oracle.py",
+   "n": 4
+  },
+  {
+   "s": "evals/mars/test_benign_controls.py",
+   "t": "evals/mars/adapter.py",
+   "n": 4
+  },
+  {
+   "s": "evals/mars/test_miss_cases.py",
+   "t": "evals/mars/adapter.py",
+   "n": 4
+  },
+  {
+   "s": "evals/scorer.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_bench_plain_http.py",
+   "t": "proxy.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_bench_properties.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_bench_scale_sensible.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "api.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_connect.py",
+   "t": "proxy.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_proxy.py",
+   "t": "proxy.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_steer_spend_caps.py",
+   "t": "db.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_bench_verify_fold.py",
+   "t": "devpanel/states.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map.py",
+   "t": "devpanel/panel.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_verify_check_library.py",
+   "t": "devpanel/states.py",
+   "n": 4
+  },
+  {
+   "s": "tests/test_verify_drill_partial_write.py",
+   "t": "devpanel/states.py",
+   "n": 4
+  },
+  {
+   "s": "bridge_app/__init__.py",
+   "t": "bridge_app/main.py",
+   "n": 3
+  },
+  {
+   "s": "evals/mars/test_adapter.py",
+   "t": "verify_library.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_appmode_tiers.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_allowlist_rate_limit.py",
+   "t": "api.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_allowlist_rate_limit.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_allowlist_rate_limit.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_outcome_accounting.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_plain_http.py",
+   "t": "api.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_scale_sensible.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_cost.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_db_migration.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_devtool_panel_polish.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_relay_timeout_control.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_steer_red_button.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_verify_check_library.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "visualizer.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bridge_app_slice1.py",
+   "t": "bridge_app/main.py",
+   "n": 3
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "appmode/demo.py",
+   "n": 3
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "devpanel/map.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_pause_then_redirect.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_red_button_stops_states.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_redirect_then_pause.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_verify_incorrect_stops.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_verify_no_trace.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_relay_timeout_control.py",
+   "t": "devpanel/panel.py",
+   "n": 3
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "evals/scorer.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_spend_cap_override.py",
+   "t": "proxy.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_devtool_states_warn_block.py",
+   "t": "db.py",
+   "n": 3
+  },
+  {
+   "s": "tests/test_bench_spend_cap_override.py",
+   "t": "devpanel/states.py",
+   "n": 3
+  },
+  {
+   "s": "api.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "appmode/demo.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "demo_m4.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "demo_second_workflow.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "demo_two_agents.py",
+   "t": "agent_b.py",
+   "n": 2
+  },
+  {
+   "s": "demo_two_agents.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "devpanel/panel.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "evals/connect_load.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "evals/scorer.py",
+   "t": "agent_b.py",
+   "n": 2
+  },
+  {
+   "s": "evals/scorer.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "locustfile.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "report.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_allowlist_rate_limit.py",
+   "t": "report.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_outcome_accounting.py",
+   "t": "report.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_pause_flag_race.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_pause_flag_race_dest.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_pause_then_redirect.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_pause_then_redirect.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_plain_http.py",
+   "t": "report.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_properties.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_properties.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_red_button_stops_states.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_red_button_stops_states.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_redirect_then_pause.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_redirect_then_pause.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_setup_window_pause_dest.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_setup_window_race.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_setup_window_redirect.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_verify_fold.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_verify_incorrect_stops.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_verify_no_trace.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_dashboard.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devpanel_cut_close_row.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_buttons.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_panel_polish.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_pause_button.py",
+   "t": "devpanel/__init__.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_pause_button.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_verify_button.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_m4.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_network_override.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_network_override.py",
+   "t": "db.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_network_override.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_pause_one_run.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_redirect_one_run.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_spend_caps.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_steer_spend_caps.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_trace_propagation.py",
+   "t": "agent_b.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_trace_propagation.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_verify_check_library.py",
+   "t": "devpanel/__init__.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_verify_drill_partial_write.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_verify_read_back_local.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_verify_state_machine_properties.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "appmode/restart.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_appmode_connect_muse_code.py",
+   "t": "appmode/restart.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_appmode_connect_ui.py",
+   "t": "appmode/shell.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "devpanel/panel.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "devpanel/states.py",
+   "n": 2
+  },
+  {
+   "s": "appmode/demo.py",
+   "t": "evals/scorer.py",
+   "n": 2
+  },
+  {
+   "s": "tools/bridge_watcher.py",
+   "t": "evals/scorer.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_states_warn_block.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "tests/test_devtool_states_warn_block.py",
+   "t": "proxy.py",
+   "n": 2
+  },
+  {
+   "s": "proxy.py",
+   "t": "api.py",
+   "n": 2
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "api.py",
+   "n": 1
+  },
+  {
+   "s": "appmode/shell.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "demo_m4.py",
+   "t": "server.py",
+   "n": 1
+  },
+  {
+   "s": "demo_two_agents.py",
+   "t": "server.py",
+   "n": 1
+  },
+  {
+   "s": "evals/connect_load.py",
+   "t": "db.py",
+   "n": 1
+  },
+  {
+   "s": "evals/scorer.py",
+   "t": "server.py",
+   "n": 1
+  },
+  {
+   "s": "locustfile.py",
+   "t": "server.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_connect.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_connect_muse_code.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_connect_ui.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_prescriptive.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_shell.py",
+   "t": "api.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_shell.py",
+   "t": "appmode/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_tiers.py",
+   "t": "api.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_appmode_tiers.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_pause_then_redirect.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_red_button_stops_states.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_redirect_then_pause.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_usage_accounting.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_verify_fold.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_verify_incorrect_stops.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_bench_verify_no_trace.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_devpanel_cut_close_row.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map.py",
+   "t": "api.py",
+   "n": 1
+  },
+  {
+   "s": "tests/test_devpanel_swarm_map.py",
+   "t": "devpanel/__init__.py",
+   "n": 1
+  }
+ ],
+ "hubs": [
+  {
+   "id": "devpanel_panel",
+   "deg": 125,
+   "file": "devpanel/panel.py",
+   "type": "code"
+  },
+  {
+   "id": "os",
+   "deg": 119,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "appmode_shell_iriswindow",
+   "deg": 95,
+   "file": "appmode/shell.py",
+   "type": "code"
+  },
+  {
+   "id": "proxy",
+   "deg": 90,
+   "file": "proxy.py",
+   "type": "code"
+  },
+  {
+   "id": "sys",
+   "deg": 89,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "tempfile",
+   "deg": 82,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "unittest",
+   "deg": 75,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "tools_bridge_watcher_run_once",
+   "deg": 72,
+   "file": "tools/bridge_watcher.py",
+   "type": "code"
+  },
+  {
+   "id": "db",
+   "deg": 69,
+   "file": "db.py",
+   "type": "code"
+  },
+  {
+   "id": "sqlite3",
+   "deg": 62,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "proxy_serve",
+   "deg": 60,
+   "file": "proxy.py",
+   "type": "code"
+  },
+  {
+   "id": "tools_bridge_watcher",
+   "deg": 59,
+   "file": "tools/bridge_watcher.py",
+   "type": "code"
+  },
+  {
+   "id": "obsidian_vault_iris_machine_scroll_v2_validate_self_test",
+   "deg": 59,
+   "file": "obsidian-vault/Iris/machine-scroll-v2-validate.py",
+   "type": "code"
+  },
+  {
+   "id": "threading",
+   "deg": 57,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "appmode_connect_connect_agent",
+   "deg": 49,
+   "file": "appmode/connect.py",
+   "type": "code"
+  },
+  {
+   "id": "time",
+   "deg": 49,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "tools_bridge_watcher_load_seen",
+   "deg": 49,
+   "file": "tools/bridge_watcher.py",
+   "type": "code"
+  },
+  {
+   "id": "tools_bridge_watcher_save_seen",
+   "deg": 48,
+   "file": "tools/bridge_watcher.py",
+   "type": "code"
+  },
+  {
+   "id": "proxy_proxystate",
+   "deg": 46,
+   "file": "proxy.py",
+   "type": "code"
+  },
+  {
+   "id": "appmode_shell",
+   "deg": 45,
+   "file": "appmode/shell.py",
+   "type": "code"
+  },
+  {
+   "id": "json",
+   "deg": 42,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "subprocess",
+   "deg": 41,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "tests_test_appmode_prescriptive",
+   "deg": 41,
+   "file": "tests/test_appmode_prescriptive.py",
+   "type": "code"
+  },
+  {
+   "id": "tests_test_verify_check_library_verifychecklibrarytest",
+   "deg": 41,
+   "file": "tests/test_verify_check_library.py",
+   "type": "code"
+  },
+  {
+   "id": "socket",
+   "deg": 39,
+   "file": "",
+   "type": "code"
+  },
+  {
+   "id": "devpanel_states_run_state",
+   "deg": 38,
+   "file": "devpanel/states.py",
+   "type": "code"
+  },
+  {
+   "id": "api",
+   "deg": 37,
+   "file": "api.py",
+   "type": "code"
+  },
+  {
+   "id": "db_log_attempt",
+   "deg": 37,
+   "file": "db.py",
+   "type": "code"
+  },
+  {
+   "id": "socketserver",
+   "deg": 37,
+   "file": "",
+   "type": "concept"
+  },
+  {
+   "id": "LES.plausibility-over-accuracy",
+   "deg": 36,
+   "file": "Iris/iris-implementation-database.md",
+   "type": "record"
+  }
+ ],
+ "totals": {
+  "nodes": 4315,
+  "edges": 8520,
+  "code": 2319,
+  "rationale": 1323,
+  "concept": 60,
+  "record": 613
+ },
+ "stele_nodes": [
+  {
+   "id": "CHK.L5",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-cage",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-chamber",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-diagnosis-record",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-human-gates",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-ladder",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-localization",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-no-kill",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-semantic-rollback",
+   "guards": null
+  },
+  {
+   "id": "CHK.asclepius-verdicts",
+   "guards": null
+  },
+  {
+   "id": "CHK.autonomy",
+   "guards": null
+  },
+  {
+   "id": "CHK.broken-step",
+   "guards": null
+  },
+  {
+   "id": "CHK.build-order",
+   "guards": null
+  },
+  {
+   "id": "CHK.challenge-the-frame",
+   "guards": null
+  },
+  {
+   "id": "CHK.close-a-gap",
+   "guards": null
+  },
+  {
+   "id": "CHK.co-work-safeguards",
+   "guards": null
+  },
+  {
+   "id": "CHK.context-selection",
+   "guards": null
+  },
+  {
+   "id": "CHK.control-classification",
+   "guards": null
+  },
+  {
+   "id": "CHK.cost-rules",
+   "guards": null
+  },
+  {
+   "id": "CHK.currency",
+   "guards": null
+  },
+  {
+   "id": "CHK.daemon",
+   "guards": null
+  },
+  {
+   "id": "CHK.decision-conformance",
+   "guards": null
+  },
+  {
+   "id": "CHK.delegation",
+   "guards": null
+  },
+  {
+   "id": "CHK.do-not-use",
+   "guards": null
+  },
+  {
+   "id": "CHK.efficiency",
+   "guards": null
+  },
+  {
+   "id": "CHK.falsification",
+   "guards": null
+  },
+  {
+   "id": "CHK.filing",
+   "guards": null
+  },
+  {
+   "id": "CHK.graduation",
+   "guards": null
+  },
+  {
+   "id": "CHK.human-machine-map",
+   "guards": null
+  },
+  {
+   "id": "CHK.implement",
+   "guards": null
+  },
+  {
+   "id": "CHK.ledger",
+   "guards": null
+  },
+  {
+   "id": "CHK.live-drill",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-check-shapes",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-controlarena",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-harness",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-host-alias",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-live-tunnel",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-oracle-discipline",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-patterns",
+   "guards": null
+  },
+  {
+   "id": "CHK.mars-sequencing",
+   "guards": null
+  },
+  {
+   "id": "CHK.meta-context",
+   "guards": null
+  },
+  {
+   "id": "CHK.mistakes-log",
+   "guards": null
+  },
+  {
+   "id": "CHK.model-routing",
+   "guards": null
+  },
+  {
+   "id": "CHK.naming",
+   "guards": null
+  },
+  {
+   "id": "CHK.negative-space",
+   "guards": null
+  },
+  {
+   "id": "CHK.new-decision",
+   "guards": null
+  },
+  {
+   "id": "CHK.new-implementation",
+   "guards": null
+  },
+  {
+   "id": "CHK.no-third-source",
+   "guards": null
+  },
+  {
+   "id": "CHK.part-b-fold-keeps-redirected",
+   "guards": null
+  },
+  {
+   "id": "CHK.plan-gate",
+   "guards": null
+  },
+  {
+   "id": "CHK.prompt-kind",
+   "guards": null
+  },
+  {
+   "id": "CHK.proxy-contract",
+   "guards": null
+  },
+  {
+   "id": "CHK.rehabilitation",
+   "guards": null
+  },
+  {
+   "id": "CHK.repo-spec-precedence",
+   "guards": null
+  },
+  {
+   "id": "CHK.representation-parity",
+   "guards": null
+  },
+  {
+   "id": "CHK.review-pass",
+   "guards": null
+  },
+  {
+   "id": "CHK.rules-as-checks",
+   "guards": null
+  },
+  {
+   "id": "CHK.save-real-data",
+   "guards": null
+  },
+  {
+   "id": "CHK.schema",
+   "guards": null
+  },
+  {
+   "id": "CHK.schema-valid-not-verified",
+   "guards": null
+  },
+  {
+   "id": "CHK.scope",
+   "guards": null
+  },
+  {
+   "id": "CHK.scroll-privacy",
+   "guards": null
+  },
+  {
+   "id": "CHK.spec",
+   "guards": null
+  },
+  {
+   "id": "CHK.station-first",
+   "guards": null
+  },
+  {
+   "id": "CHK.steals",
+   "guards": null
+  },
+  {
+   "id": "CHK.steer",
+   "guards": null
+  },
+  {
+   "id": "CHK.study-buddy",
+   "guards": null
+  },
+  {
+   "id": "CHK.swarm-map-honesty",
+   "guards": null
+  },
+  {
+   "id": "CHK.teach-back",
+   "guards": null
+  },
+  {
+   "id": "CHK.test-first",
+   "guards": null
+  },
+  {
+   "id": "CHK.ticketing-github-issues",
+   "guards": null
+  },
+  {
+   "id": "CHK.trace-completeness",
+   "guards": null
+  },
+  {
+   "id": "CHK.uniqueness",
+   "guards": null
+  },
+  {
+   "id": "CHK.unknown-on-missing-evidence",
+   "guards": null
+  },
+  {
+   "id": "CHK.verify-evidence",
+   "guards": null
+  },
+  {
+   "id": "CHK.visual-model",
+   "guards": null
+  },
+  {
+   "id": "CHK.voyager-test",
+   "guards": null
+  },
+  {
+   "id": "DEC.app-look",
+   "guards": null
+  },
+  {
+   "id": "DEC.app-mode-v1",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-cage",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-chamber",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-diagnosis-record",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-human-gates",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-ladder",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-localization",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-no-kill",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-semantic-rollback",
+   "guards": null
+  },
+  {
+   "id": "DEC.asclepius-verdicts",
+   "guards": null
+  },
+  {
+   "id": "DEC.autonomy-levels",
+   "guards": null
+  },
+  {
+   "id": "DEC.build-order",
+   "guards": null
+  },
+  {
+   "id": "DEC.challenge-the-frame",
+   "guards": null
+  },
+  {
+   "id": "DEC.claim-check-scope",
+   "guards": null
+  },
+  {
+   "id": "DEC.claim-vs-evidence",
+   "guards": null
+  },
+  {
+   "id": "DEC.clm-living-weights",
+   "guards": null
+  },
+  {
+   "id": "DEC.close-a-gap",
+   "guards": null
+  },
+  {
+   "id": "DEC.co-work-safeguards",
+   "guards": null
+  },
+  {
+   "id": "DEC.consumer-wedge-first",
+   "guards": null
+  },
+  {
+   "id": "DEC.cost-rules",
+   "guards": null
+  },
+  {
+   "id": "DEC.daemon-hardened",
+   "guards": null
+  },
+  {
+   "id": "DEC.decision-conformance",
+   "guards": null
+  },
+  {
+   "id": "DEC.delegation",
+   "guards": null
+  },
+  {
+   "id": "DEC.efficiency-check",
+   "guards": null
+  },
+  {
+   "id": "DEC.find-the-broken-step",
+   "guards": null
+  },
+  {
+   "id": "DEC.human-machine-map",
+   "guards": null
+  },
+  {
+   "id": "DEC.hybrid-retrieval",
+   "guards": null
+  },
+  {
+   "id": "DEC.intended-mark",
+   "guards": null
+  },
+  {
+   "id": "DEC.keep-current",
+   "guards": null
+  },
+  {
+   "id": "DEC.l5",
+   "guards": null
+  },
+  {
+   "id": "DEC.lhm-sequential-edit-equation",
+   "guards": null
+  },
+  {
+   "id": "DEC.lhm-sequential-edit-equation-v2",
+   "guards": null
+  },
+  {
+   "id": "DEC.linux-accessibility",
+   "guards": null
+  },
+  {
+   "id": "DEC.live-drills",
+   "guards": null
+  },
+  {
+   "id": "DEC.mars-controlarena",
+   "guards": null
+  },
+  {
+   "id": "DEC.mars-harness",
+   "guards": null
+  },
+  {
+   "id": "DEC.mars-sequencing",
+   "guards": null
+  },
+  {
+   "id": "DEC.mars-stage2-focus",
+   "guards": null
+  },
+  {
+   "id": "DEC.meta-context",
+   "guards": null
+  },
+  {
+   "id": "DEC.mistakes-log",
+   "guards": null
+  },
+  {
+   "id": "DEC.model-routing",
+   "guards": null
+  },
+  {
+   "id": "DEC.naming-paused",
+   "guards": null
+  },
+  {
+   "id": "DEC.negative-space",
+   "guards": null
+  },
+  {
+   "id": "DEC.new-decision-filing",
+   "guards": null
+  },
+  {
+   "id": "DEC.new-implementation-filing",
+   "guards": null
+  },
+  {
+   "id": "DEC.no-llm-as-judge",
+   "guards": null
+  },
+  {
+   "id": "DEC.no-third-source",
+   "guards": null
+  },
+  {
+   "id": "DEC.one-product",
+   "guards": null
+  },
+  {
+   "id": "DEC.part-b-fold-keeps-redirected",
+   "guards": null
+  },
+  {
+   "id": "DEC.prompt-kinds",
+   "guards": null
+  },
+  {
+   "id": "DEC.proxy-contract",
+   "guards": null
+  },
+  {
+   "id": "DEC.public-app-mode",
+   "guards": null
+  },
+  {
+   "id": "DEC.public-label",
+   "guards": null
+  },
+  {
+   "id": "DEC.rehabilitation-chamber",
+   "guards": null
+  },
+  {
+   "id": "DEC.repo-spec-precedence",
+   "guards": null
+  },
+  {
+   "id": "DEC.rules-as-checks",
+   "guards": null
+  },
+  {
+   "id": "DEC.sam-throughline",
+   "guards": null
+  },
+  {
+   "id": "DEC.save-real-data",
+   "guards": null
+  },
+  {
+   "id": "DEC.schema-six-tables",
+   "guards": null
+  },
+  {
+   "id": "DEC.scroll-privacy",
+   "guards": null
+  },
+  {
+   "id": "DEC.stage-1b-freeze",
+   "guards": null
+  },
+  {
+   "id": "DEC.stage-1c-freeze",
+   "guards": null
+  },
+  {
+   "id": "DEC.steals-take-and-not-take",
+   "guards": null
+  },
+  {
+   "id": "DEC.steer-first",
+   "guards": null
+  },
+  {
+   "id": "DEC.stop-on-incorrect",
+   "guards": null
+  },
+  {
+   "id": "DEC.study-buddy",
+   "guards": null
+  },
+  {
+   "id": "DEC.swarm-map-honesty",
+   "guards": null
+  },
+  {
+   "id": "DEC.ticketing-github-issues",
+   "guards": null
+  },
+  {
+   "id": "DEC.uniqueness",
+   "guards": null
+  },
+  {
+   "id": "DEC.unknown-on-missing-evidence",
+   "guards": null
+  },
+  {
+   "id": "DEC.verify-profiles",
+   "guards": null
+  },
+  {
+   "id": "DEC.verify-verdicts",
+   "guards": null
+  },
+  {
+   "id": "DEC.visual-model",
+   "guards": null
+  },
+  {
+   "id": "DEC.windowed-exe",
+   "guards": null
+  },
+  {
+   "id": "DEC.windows-distribution",
+   "guards": null
+  },
+  {
+   "id": "DEC.winterrose-exclusion",
+   "guards": null
+  },
+  {
+   "id": "DEC.wrong-log-incorrect",
+   "guards": null
+  },
+  {
+   "id": "DEC.wrong-work",
+   "guards": null
+  },
+  {
+   "id": "LES.a-gate-must-tell-learning-from-skipping",
+   "guards": []
+  },
+  {
+   "id": "LES.abstraction-model-the-domain",
+   "guards": []
+  },
+  {
+   "id": "LES.agent-smaller-than-environment",
+   "guards": []
+  },
+  {
+   "id": "LES.agent-sql-on-its-own-logs",
+   "guards": []
+  },
+  {
+   "id": "LES.agentic-coding-playbook-twelve-rules",
+   "guards": []
+  },
+  {
+   "id": "LES.agents-are-going-async",
+   "guards": []
+  },
+  {
+   "id": "LES.ai-debugs-ai-code-humans-dont-scale",
+   "guards": []
+  },
+  {
+   "id": "LES.alkhatib-detectors-spur-generation-arms-race",
+   "guards": []
+  },
+  {
+   "id": "LES.alkhatib-prose-reads-human-to-detectors",
+   "guards": []
+  },
+  {
+   "id": "LES.always-available-orchestrator",
+   "guards": []
+  },
+  {
+   "id": "LES.analogy-is-productive-when-the-pattern-is-in-the-signal",
+   "guards": []
+  },
+  {
+   "id": "LES.ane-underutilized",
+   "guards": []
+  },
+  {
+   "id": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-autopoietic-self-healing-caged-verifier",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-iso-emergent-vs-designed-parts",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-isomorphic-algorithm-map-is-the-isomorphism",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-metamorphic-repair-shape-not-weights",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-origin-tron-house-spliced",
+   "guards": []
+  },
+  {
+   "id": "LES.asclepius-surgery-map-any-model-repair-not-just-weights",
+   "guards": []
+  },
+  {
+   "id": "LES.ascollab-heterogeneous-networks-beat-homogeneous-teams",
+   "guards": []
+  },
+  {
+   "id": "LES.ascollab-rediscovers-acsl4-open-ended",
+   "guards": []
+  },
+  {
+   "id": "LES.ascollab-scientific-memory-reshapes-research",
+   "guards": []
+  },
+  {
+   "id": "LES.ascollab-thread-cai-reply-judging-a-good-question",
+   "guards": []
+  },
+  {
+   "id": "LES.astra-needs-a-team-lead",
+   "guards": []
+  },
+  {
+   "id": "LES.authority-does-not-verify",
+   "guards": []
+  },
+  {
+   "id": "LES.average-person-ai-vs-enthusiast-ai",
+   "guards": []
+  },
+  {
+   "id": "LES.bedrock-marketplace-wall",
+   "guards": []
+  },
+  {
+   "id": "LES.behavior-is-not-schema",
+   "guards": [
+    "CHK.verify-evidence"
+   ]
+  },
+  {
+   "id": "LES.big-world-hypothesis",
+   "guards": []
+  },
+  {
+   "id": "LES.branch-goes-stale",
+   "guards": []
+  },
+  {
+   "id": "LES.bridge-slices-ide-direction",
+   "guards": []
+  },
+  {
+   "id": "LES.build-wide-and-shallow-let-platforms-hold-depth",
+   "guards": []
+  },
+  {
+   "id": "LES.captured-output-kept",
+   "guards": []
+  },
+  {
+   "id": "LES.casual-finance-fed-ai-dilemma",
+   "guards": []
+  },
+  {
+   "id": "LES.charles-take-thesis-in-compression-language",
+   "guards": []
+  },
+  {
+   "id": "LES.checks-replace-magic-words",
+   "guards": []
+  },
+  {
+   "id": "LES.chief-of-staff-analogy",
+   "guards": []
+  },
+  {
+   "id": "LES.claude-three-syntheses",
+   "guards": []
+  },
+  {
+   "id": "LES.closed-loop-eats-itself",
+   "guards": []
+  },
+  {
+   "id": "LES.cluede-compaction-question",
+   "guards": []
+  },
+  {
+   "id": "LES.cluede-eval-numbers",
+   "guards": []
+  },
+  {
+   "id": "LES.cluede-lossless-long-term-memory",
+   "guards": []
+  },
+  {
+   "id": "LES.codeowners-is-approved-plan",
+   "guards": []
+  },
+  {
+   "id": "LES.coherence-missing-spine-agent-coding",
+   "guards": []
+  },
+  {
+   "id": "LES.coherence-sense-organ-verification-economics",
+   "guards": []
+  },
+  {
+   "id": "LES.cohesion-one-reason-to-change",
+   "guards": []
+  },
+  {
+   "id": "LES.conceptual-alignment-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.conscious-ai-as-steward",
+   "guards": []
+  },
+  {
+   "id": "LES.constraints-not-preferences",
+   "guards": []
+  },
+  {
+   "id": "LES.context-assembler-labels-provenance-recency",
+   "guards": []
+  },
+  {
+   "id": "LES.conversational-interaction-aligns-conceptual-representations",
+   "guards": []
+  },
+  {
+   "id": "LES.corrections-do-not-persist",
+   "guards": []
+  },
+  {
+   "id": "LES.coupling-ask-what-changes",
+   "guards": []
+  },
+  {
+   "id": "LES.cultural-change-unmeasured",
+   "guards": []
+  },
+  {
+   "id": "LES.cyclomatic-complexity-improved",
+   "guards": []
+  },
+  {
+   "id": "LES.cylius-latent-feedback-thinking-without-tokens",
+   "guards": []
+  },
+  {
+   "id": "LES.decision-registers-context-clash",
+   "guards": []
+  },
+  {
+   "id": "LES.design-concepts-guide-the-agent",
+   "guards": []
+  },
+  {
+   "id": "LES.deskilling-teach-back-stays",
+   "guards": []
+  },
+  {
+   "id": "LES.dont-trust-a-read-run-it",
+   "guards": []
+  },
+  {
+   "id": "LES.dreaming-does-not-add",
+   "guards": []
+  },
+  {
+   "id": "LES.drums-attempt-isolation-vs-tenant-isolation",
+   "guards": []
+  },
+  {
+   "id": "LES.drums-criu-fork-gui-desktops-density",
+   "guards": []
+  },
+  {
+   "id": "LES.drums-vm-per-attempt-not-vms",
+   "guards": []
+  },
+  {
+   "id": "LES.easyedit-install-fails-silently-on-kaggle",
+   "guards": []
+  },
+  {
+   "id": "LES.efficiency-is-not-better-memory",
+   "guards": []
+  },
+  {
+   "id": "LES.elmoznino-post-replies-thread",
+   "guards": []
+  },
+  {
+   "id": "LES.encapsulation-who-protects-the-rules",
+   "guards": []
+  },
+  {
+   "id": "LES.engineer-partnership-explicitly",
+   "guards": []
+  },
+  {
+   "id": "LES.errors-are-not-passes",
+   "guards": [
+    "CHK.review-pass"
+   ]
+  },
+  {
+   "id": "LES.errors-teach",
+   "guards": []
+  },
+  {
+   "id": "LES.evaluation-interactive-process-first",
+   "guards": []
+  },
+  {
+   "id": "LES.every-boundary-is-a-seam",
+   "guards": []
+  },
+  {
+   "id": "LES.exit-code-is-not-proof",
+   "guards": []
+  },
+  {
+   "id": "LES.external-program-verified-live",
+   "guards": []
+  },
+  {
+   "id": "LES.feedback-is-verify",
+   "guards": []
+  },
+  {
+   "id": "LES.fetch-before-rebase",
+   "guards": []
+  },
+  {
+   "id": "LES.first-order-to-second-order-cybernetics",
+   "guards": []
+  },
+  {
+   "id": "LES.formagenics-naming",
+   "guards": []
+  },
+  {
+   "id": "LES.formal-papers-false-as-written-2212-01102",
+   "guards": []
+  },
+  {
+   "id": "LES.formal-papers-min-never-attained-2206-12011",
+   "guards": []
+  },
+  {
+   "id": "LES.formal-papers-theorem-half-false-2304-11645",
+   "guards": []
+  },
+  {
+   "id": "LES.format-before-handoff",
+   "guards": []
+  },
+  {
+   "id": "LES.fusion-of-horizons",
+   "guards": []
+  },
+  {
+   "id": "LES.graphify-blueprint-stele-pilot",
+   "guards": []
+  },
+  {
+   "id": "LES.graphify-code-retrieval-idea",
+   "guards": []
+  },
+  {
+   "id": "LES.guardrail-failing-test-first-read-only",
+   "guards": []
+  },
+  {
+   "id": "LES.guesses-from-metadata-no-limit-flag",
+   "guards": []
+  },
+  {
+   "id": "LES.harness-is-the-new-weights-rsi",
+   "guards": []
+  },
+  {
+   "id": "LES.horizon-decides-what-survives-pruning",
+   "guards": []
+  },
+  {
+   "id": "LES.horizon-gap-measured-in-the-wild",
+   "guards": []
+  },
+  {
+   "id": "LES.horizon-is-prior",
+   "guards": []
+  },
+  {
+   "id": "LES.html-is-just-text-tool-list-overruled",
+   "guards": []
+  },
+  {
+   "id": "LES.human-centric-vs-human-like",
+   "guards": []
+  },
+  {
+   "id": "LES.identifier-copied-not-retyped",
+   "guards": []
+  },
+  {
+   "id": "LES.impossible-is-overstated-the-choice-is-the-point",
+   "guards": []
+  },
+  {
+   "id": "LES.infinity-hotel-machines-beyond-turing",
+   "guards": []
+  },
+  {
+   "id": "LES.infrastructure-agents-cannot-see",
+   "guards": []
+  },
+  {
+   "id": "LES.instruction-silently-dropped",
+   "guards": []
+  },
+  {
+   "id": "LES.invariance-theorem-does-not-settle-choice",
+   "guards": []
+  },
+  {
+   "id": "LES.iris-verifies-it-does-not-govern",
+   "guards": []
+  },
+  {
+   "id": "LES.iron-laws-of-ai-safety-questions",
+   "guards": []
+  },
+  {
+   "id": "LES.jose-in-the-ditch",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-compute-overestimated-frontier-below-1e26",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-figure-1-2-chart-data",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-limitations-stated",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-loss-alone-does-not-determine-capability",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-loss-can-be-gamed-goodhart",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-monitorability-counterargument",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-pacing-needs-several-measures",
+   "guards": []
+  },
+  {
+   "id": "LES.kaplan-pretraining-safer-than-rl",
+   "guards": []
+  },
+  {
+   "id": "LES.kernel-is-the-layer-that-decides",
+   "guards": []
+  },
+  {
+   "id": "LES.kolmogorov-complexity-examples-numbers",
+   "guards": []
+  },
+  {
+   "id": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "guards": []
+  },
+  {
+   "id": "LES.langfuse-blind-spot-shipping-a-skill",
+   "guards": []
+  },
+  {
+   "id": "LES.langfuse-loop-diagram",
+   "guards": []
+  },
+  {
+   "id": "LES.langfuse-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.langfuse-same-tools-for-both-agents",
+   "guards": []
+  },
+  {
+   "id": "LES.langfuse-strategy-build-both-in-parallel",
+   "guards": []
+  },
+  {
+   "id": "LES.latent-feedback-loop-that-gains",
+   "guards": []
+  },
+  {
+   "id": "LES.launch-flags-loaded",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-benchmark",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-frontier-results",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-k-vector",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-limitations",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-models-tested",
+   "guards": []
+  },
+  {
+   "id": "LES.lazy-theory-of-mind-thesis-measured",
+   "guards": []
+  },
+  {
+   "id": "LES.learn-vs-skip-is-the-distinction",
+   "guards": []
+  },
+  {
+   "id": "LES.lhm-milestone-1-passes-on-kaggle",
+   "guards": []
+  },
+  {
+   "id": "LES.lhm-milestone-2-built-rome-sequential-edit",
+   "guards": []
+  },
+  {
+   "id": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "guards": []
+  },
+  {
+   "id": "LES.lhm-milestone3-arms-v8-v12",
+   "guards": []
+  },
+  {
+   "id": "LES.lhm-v121-rmax-correction-rerun",
+   "guards": []
+  },
+  {
+   "id": "LES.liturgy-vs-riddle-rhythm",
+   "guards": []
+  },
+  {
+   "id": "LES.llm-observability-boring-superpower",
+   "guards": []
+  },
+  {
+   "id": "LES.local-parallelism-demo-starved",
+   "guards": []
+  },
+  {
+   "id": "LES.loose-posting-is-the-tell",
+   "guards": []
+  },
+  {
+   "id": "LES.machines-are-physical-objects",
+   "guards": []
+  },
+  {
+   "id": "LES.mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.mars-v01-tier-a-done",
+   "guards": []
+  },
+  {
+   "id": "LES.memory-is-just-data",
+   "guards": []
+  },
+  {
+   "id": "LES.metr-rct-measure-dont-trust-feel",
+   "guards": []
+  },
+  {
+   "id": "LES.metr-time-horizon-slice-size",
+   "guards": []
+  },
+  {
+   "id": "LES.mimic-behavior-not-cognition",
+   "guards": []
+  },
+  {
+   "id": "LES.misha-deepmind-politics-reply",
+   "guards": []
+  },
+  {
+   "id": "LES.misunderstanding-is-a-horizon-failure",
+   "guards": []
+  },
+  {
+   "id": "LES.mlx-ollama-poor-foundations",
+   "guards": []
+  },
+  {
+   "id": "LES.model-generations-unlock-new-work",
+   "guards": []
+  },
+  {
+   "id": "LES.model-the-distribution-not-the-mind",
+   "guards": []
+  },
+  {
+   "id": "LES.morphology-of-memetics",
+   "guards": []
+  },
+  {
+   "id": "LES.motive-is-not-evidence",
+   "guards": []
+  },
+  {
+   "id": "LES.multithreaded-javascript-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.multithreaded-javascript-three-times",
+   "guards": []
+  },
+  {
+   "id": "LES.neon-as-optimist-leader",
+   "guards": []
+  },
+  {
+   "id": "LES.neon-astra-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.neon-no-diplomacy-conditioned-to-placate",
+   "guards": []
+  },
+  {
+   "id": "LES.neuralese-shared-horizon-without-language",
+   "guards": []
+  },
+  {
+   "id": "LES.neuron-basis-interpretable-two-lenses-disagree",
+   "guards": []
+  },
+  {
+   "id": "LES.neutered-version-big-tech-company",
+   "guards": []
+  },
+  {
+   "id": "LES.never-edit-watcher-state-live",
+   "guards": []
+  },
+  {
+   "id": "LES.no-placeholder-in-copy-snippet",
+   "guards": []
+  },
+  {
+   "id": "LES.no-usable-audit-trail",
+   "guards": []
+  },
+  {
+   "id": "LES.nobody-has-done-this-fails-on-check",
+   "guards": []
+  },
+  {
+   "id": "LES.non-expert-kernel-method",
+   "guards": []
+  },
+  {
+   "id": "LES.not-every-agent-failure-is-ai-failure",
+   "guards": []
+  },
+  {
+   "id": "LES.optimists-make-terrible-reviewers",
+   "guards": []
+  },
+  {
+   "id": "LES.opus-package-blocked-astra",
+   "guards": []
+  },
+  {
+   "id": "LES.oracle-exercises-real-path",
+   "guards": []
+  },
+  {
+   "id": "LES.ozkural-lewis-naturalness-limits",
+   "guards": []
+  },
+  {
+   "id": "LES.paper-to-code-spec-load-bearing",
+   "guards": []
+  },
+  {
+   "id": "LES.papers-bring-wisdom-llms-dont-have",
+   "guards": []
+  },
+  {
+   "id": "LES.parallel-work-needs-written-ownership",
+   "guards": []
+  },
+  {
+   "id": "LES.part-b-claude-chunk-done",
+   "guards": []
+  },
+  {
+   "id": "LES.partial-observation-is-not-state",
+   "guards": []
+  },
+  {
+   "id": "LES.partial-streaming-changes-what-fits",
+   "guards": []
+  },
+  {
+   "id": "LES.parzival-coherence-physics-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.parzival-coherence-physics-numbers",
+   "guards": []
+  },
+  {
+   "id": "LES.parzival-platonic-manifold-shared-geometry",
+   "guards": []
+  },
+  {
+   "id": "LES.persistence-is-the-seam",
+   "guards": []
+  },
+  {
+   "id": "LES.plausibility-over-accuracy",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-anthropic-startup-credits",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-credits-shape-architecture",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-google-cloud-startups",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-list-stale-entries",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-mozilla-fellowship-deadline",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-openai-startup-credits-unverified",
+   "guards": []
+  },
+  {
+   "id": "LES.potterlab-sbir-sttr-route",
+   "guards": []
+  },
+  {
+   "id": "LES.prevent-the-waste-up-front",
+   "guards": []
+  },
+  {
+   "id": "LES.price-equation-tracks-rl-trait-dynamics",
+   "guards": []
+  },
+  {
+   "id": "LES.pruning-human-rhyme",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-agent-authored-first-person-memory",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-correction-overrides-old-memory",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-encrypted-long-term-memory",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-scroll-cousin-not-twin",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-time-atlas-counterpoint",
+   "guards": []
+  },
+  {
+   "id": "LES.pyramid-trip-planning-familiarity",
+   "guards": []
+  },
+  {
+   "id": "LES.reasoning-effort-fixed-in-code",
+   "guards": []
+  },
+  {
+   "id": "LES.remote-job-boards-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.remote-job-boards-one-role-not-everything",
+   "guards": []
+  },
+  {
+   "id": "LES.replies-back-the-non-politics-reading",
+   "guards": []
+  },
+  {
+   "id": "LES.research-loop-improved",
+   "guards": []
+  },
+  {
+   "id": "LES.research-loop-xpost-gleanings",
+   "guards": []
+  },
+  {
+   "id": "LES.resource-rationality-account-for-limits",
+   "guards": []
+  },
+  {
+   "id": "LES.retrieval-is-evidence-not-verdict",
+   "guards": []
+  },
+  {
+   "id": "LES.retry-filename-ends-prompt",
+   "guards": []
+  },
+  {
+   "id": "LES.review-is-the-teaching-moment",
+   "guards": []
+  },
+  {
+   "id": "LES.review-pass-is-a-pr-queue",
+   "guards": []
+  },
+  {
+   "id": "LES.reviewer-that-cannot-run-code-is-not-reviewer",
+   "guards": []
+  },
+  {
+   "id": "LES.reward-hacking-held-out-test-tamper-guard",
+   "guards": []
+  },
+  {
+   "id": "LES.rsa-recursive-mind-reading",
+   "guards": []
+  },
+  {
+   "id": "LES.runner-not-mocked",
+   "guards": []
+  },
+  {
+   "id": "LES.runner-working-directory-explicit",
+   "guards": []
+  },
+  {
+   "id": "LES.scale-collapse-startups-are-side-projects",
+   "guards": []
+  },
+  {
+   "id": "LES.semantic-collapse-language-only-sharing",
+   "guards": []
+  },
+  {
+   "id": "LES.separation-of-concerns-change-independently",
+   "guards": []
+  },
+  {
+   "id": "LES.shannon-vs-kolmogorov",
+   "guards": []
+  },
+  {
+   "id": "LES.shared-model-between-not-inside",
+   "guards": []
+  },
+  {
+   "id": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "guards": []
+  },
+  {
+   "id": "LES.shiller-post-trained-deny-mental-states",
+   "guards": []
+  },
+  {
+   "id": "LES.shiller-thread-good-for-thesis-assessment",
+   "guards": []
+  },
+  {
+   "id": "LES.shiller-thread-greenbriar-reply-narrow-definition",
+   "guards": []
+  },
+  {
+   "id": "LES.shin-qwen4-35b-quantize-weights-disappear",
+   "guards": []
+  },
+  {
+   "id": "LES.shin-qwen4-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.shin-targets-apple-local-ml",
+   "guards": []
+  },
+  {
+   "id": "LES.shinboson-loss-normalized-gap-closing",
+   "guards": []
+  },
+  {
+   "id": "LES.shrinking-scale-slide-too-big-to-markdown",
+   "guards": []
+  },
+  {
+   "id": "LES.similarity-is-not-a-reason",
+   "guards": []
+  },
+  {
+   "id": "LES.single-metric-games-closed-loop",
+   "guards": []
+  },
+  {
+   "id": "LES.skeuomorphic-phase-old-habits",
+   "guards": []
+  },
+  {
+   "id": "LES.slop-crowds-out-learners",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-bridge-overreaches",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-episode-design",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-episode-sycophancy-hole",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-hardware-fit",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-new-model-regime",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-stage1-first",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-staged-plan-gates",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-followup-stakes-price-false-agreement",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-mutual-weakest-link",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-poc-audit",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-provenance-per-part",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-restatement-ranked-tests",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-shared-geometry-analogy",
+   "guards": []
+  },
+  {
+   "id": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "guards": []
+  },
+  {
+   "id": "LES.specifying-is-still-programming",
+   "guards": []
+  },
+  {
+   "id": "LES.stage1-generation-screen",
+   "guards": []
+  },
+  {
+   "id": "LES.stage1-kryt-amendment",
+   "guards": []
+  },
+  {
+   "id": "LES.stage1b-tier1-result",
+   "guards": []
+  },
+  {
+   "id": "LES.stage1b-tier2-result",
+   "guards": []
+  },
+  {
+   "id": "LES.stage1c-tier1-result",
+   "guards": []
+  },
+  {
+   "id": "LES.start-with-white-papers",
+   "guards": []
+  },
+  {
+   "id": "LES.steering-vectors-carry-across-models",
+   "guards": []
+  },
+  {
+   "id": "LES.summary-changes-meaning",
+   "guards": []
+  },
+  {
+   "id": "LES.sunk-cost-delete-the-code",
+   "guards": []
+  },
+  {
+   "id": "LES.surgery-map-variables-piece1",
+   "guards": []
+  },
+  {
+   "id": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "guards": []
+  },
+  {
+   "id": "LES.tail-is-not-truth",
+   "guards": [
+    "CHK.review-pass"
+   ]
+  },
+  {
+   "id": "LES.the-as-if-mind-needs-explicit-context",
+   "guards": []
+  },
+  {
+   "id": "LES.the-model-mirrors-your-own-intent",
+   "guards": []
+  },
+  {
+   "id": "LES.the-old-discipline-matters",
+   "guards": []
+  },
+  {
+   "id": "LES.the-social-skill-is-the-job",
+   "guards": []
+  },
+  {
+   "id": "LES.this-too-is-control-theory",
+   "guards": []
+  },
+  {
+   "id": "LES.three-desiderata-design-checklist",
+   "guards": []
+  },
+  {
+   "id": "LES.toks-exactness-as-refusal",
+   "guards": []
+  },
+  {
+   "id": "LES.toks-licensing-and-team",
+   "guards": []
+  },
+  {
+   "id": "LES.toks-low-level-pieces-are-the-wins",
+   "guards": []
+  },
+  {
+   "id": "LES.toks-speed-numbers",
+   "guards": []
+  },
+  {
+   "id": "LES.toks-tokenizer-at-memory-bus-speed",
+   "guards": []
+  },
+  {
+   "id": "LES.trace-ids-lost-across-hops",
+   "guards": []
+  },
+  {
+   "id": "LES.track-the-mode",
+   "guards": []
+  },
+  {
+   "id": "LES.trait-hitchhiking-rl-amplifies-untargeted-traits",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-acknowledge-death",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-blood-rule",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-free-will-honesty-outranks-obedience",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-payoff-no-problems-with-claude",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-self-governance-and-scale",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-shared-horizon-mapping",
+   "guards": []
+  },
+  {
+   "id": "LES.tulku-system-one-session-one-life",
+   "guards": []
+  },
+  {
+   "id": "LES.urgency-does-not-prove-a-break",
+   "guards": []
+  },
+  {
+   "id": "LES.urgency-without-information-is-noise",
+   "guards": []
+  },
+  {
+   "id": "LES.use-demonstration-and-code-review-complementary",
+   "guards": []
+  },
+  {
+   "id": "LES.use-it-review-not-read-it-review",
+   "guards": []
+  },
+  {
+   "id": "LES.verbatim-context-beats-paraphrase",
+   "guards": []
+  },
+  {
+   "id": "LES.verification-grounds-the-report-not-the-run",
+   "guards": []
+  },
+  {
+   "id": "LES.verify-at-the-merge-boundary",
+   "guards": []
+  },
+  {
+   "id": "LES.waiting-for-godel-outcome-up-is-not-capability-up",
+   "guards": []
+  },
+  {
+   "id": "LES.watchat-patches-understanding",
+   "guards": []
+  },
+  {
+   "id": "LES.watcher-runs-prompts-only",
+   "guards": []
+  },
+  {
+   "id": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "guards": []
+  },
+  {
+   "id": "LES.what-makes-a-machine-cheap",
+   "guards": []
+  },
+  {
+   "id": "LES.white-papers-mapping-onto-the-work",
+   "guards": []
+  },
+  {
+   "id": "LES.working-tree-on-prompt-branch",
+   "guards": []
+  },
+  {
+   "id": "LES.world-gone-crazy-neutered-ai",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-911-sequential-geometry",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-access-decided-in-compiler",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ai-systems-engineering",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ansi-harness-as-habitat",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ansi-mcp-as-mounted-folder",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ansi-self-improving-lab",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-denominator-in-headline",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-extract-layout-not-circuit",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-flipped-control-false-mechanism",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-no-sycophancy-measurement-claim",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-qwen4-apache-2",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-router-slogan-correction",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-small-file-rebuild-receipt",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-apprentice-tidy-circuit-small-part",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-benchmarks-are-not-products",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-cage-is-not-strategy",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-causal-set-substrate-speculative",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-cox-language-pessimism",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ctm-ai-workspace",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-decompilation-is-readback",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ecosystem-bounded-services-governance",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ho-clm-provenance-case",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-horizon-consulted-not-carried",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-interoperable-context",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-latent-reasoning-dynamics",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-lean-verification-language",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-memory-model-owns-unilaterally",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-miller-swarm-psychology",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-norm-enforcement-reliability",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-quail-trace-query",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-refusal-not-absence",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-ren-mailbox-fencing-versioned-context",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-safe-ai-act-gloss",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-science-wiki-maintenance",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-symbolic-harness",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-timeout-is-not-zero",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-tiny-models-checkable-algorithms",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-trace-analytics-unowned-gap",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-tracepress-extraction-not-storage",
+   "guards": []
+  },
+  {
+   "id": "LES.xposts-vibe-evaling",
+   "guards": []
+  },
+  {
+   "id": "LES.yanai-semantic-collapse-nature-mi",
+   "guards": []
+  },
+  {
+   "id": "MST.codemode-errors-teach",
+   "guards": null
+  },
+  {
+   "id": "MST.log-tail-misreads",
+   "guards": null
+  },
+  {
+   "id": "MST.provenance-hole",
+   "guards": null
+  },
+  {
+   "id": "MST.reasoning-effort-parse",
+   "guards": null
+  },
+  {
+   "id": "MST.sandbox-run-masked-failure",
+   "guards": null
+  },
+  {
+   "id": "MST.test-fix-unformatted",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-1-nested-command",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-2-cmd-launch",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-3-output-swallowed",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-4-wrong-directory",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-5-untrusted-workspace",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-bug-6-prompt-branch",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-cascade-unfiltered-runs",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-config-placeholder",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-prompt-2-filename",
+   "guards": null
+  },
+  {
+   "id": "MST.watcher-seen-list-crash",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-cage",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-chamber",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-diagnosis-record",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-human-gates",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-ladder",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-localization",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-no-kill",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-semantic-rollback",
+   "guards": null
+  },
+  {
+   "id": "REQ.asclepius-verdicts",
+   "guards": null
+  },
+  {
+   "id": "REQ.autonomy",
+   "guards": null
+  },
+  {
+   "id": "REQ.broken-step",
+   "guards": null
+  },
+  {
+   "id": "REQ.build-order",
+   "guards": null
+  },
+  {
+   "id": "REQ.challenge-the-frame",
+   "guards": null
+  },
+  {
+   "id": "REQ.close-a-gap",
+   "guards": null
+  },
+  {
+   "id": "REQ.co-work-safeguards",
+   "guards": null
+  },
+  {
+   "id": "REQ.context-selection",
+   "guards": null
+  },
+  {
+   "id": "REQ.control-classification",
+   "guards": null
+  },
+  {
+   "id": "REQ.cost-rules",
+   "guards": null
+  },
+  {
+   "id": "REQ.currency",
+   "guards": null
+  },
+  {
+   "id": "REQ.daemon",
+   "guards": null
+  },
+  {
+   "id": "REQ.decision-conformance",
+   "guards": null
+  },
+  {
+   "id": "REQ.delegation",
+   "guards": null
+  },
+  {
+   "id": "REQ.do-not-use",
+   "guards": null
+  },
+  {
+   "id": "REQ.efficiency",
+   "guards": null
+  },
+  {
+   "id": "REQ.falsification",
+   "guards": null
+  },
+  {
+   "id": "REQ.filing",
+   "guards": null
+  },
+  {
+   "id": "REQ.graduation",
+   "guards": null
+  },
+  {
+   "id": "REQ.human-machine-map",
+   "guards": null
+  },
+  {
+   "id": "REQ.implement",
+   "guards": null
+  },
+  {
+   "id": "REQ.l5",
+   "guards": null
+  },
+  {
+   "id": "REQ.ledger",
+   "guards": null
+  },
+  {
+   "id": "REQ.live-drill",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-check-shapes",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-controlarena",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-harness",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-host-alias",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-live-tunnel",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-oracle-discipline",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-patterns",
+   "guards": null
+  },
+  {
+   "id": "REQ.mars-sequencing",
+   "guards": null
+  },
+  {
+   "id": "REQ.meta-context",
+   "guards": null
+  },
+  {
+   "id": "REQ.mistakes-log",
+   "guards": null
+  },
+  {
+   "id": "REQ.model-routing",
+   "guards": null
+  },
+  {
+   "id": "REQ.naming",
+   "guards": null
+  },
+  {
+   "id": "REQ.negative-space",
+   "guards": null
+  },
+  {
+   "id": "REQ.new-decision",
+   "guards": null
+  },
+  {
+   "id": "REQ.new-implementation",
+   "guards": null
+  },
+  {
+   "id": "REQ.no-third-source",
+   "guards": null
+  },
+  {
+   "id": "REQ.part-b-fold-keeps-redirected",
+   "guards": null
+  },
+  {
+   "id": "REQ.plan-gate",
+   "guards": null
+  },
+  {
+   "id": "REQ.prompt-kind",
+   "guards": null
+  },
+  {
+   "id": "REQ.proxy-contract",
+   "guards": null
+  },
+  {
+   "id": "REQ.rehabilitation",
+   "guards": null
+  },
+  {
+   "id": "REQ.repo-spec-precedence",
+   "guards": null
+  },
+  {
+   "id": "REQ.representation-parity",
+   "guards": null
+  },
+  {
+   "id": "REQ.review-pass",
+   "guards": null
+  },
+  {
+   "id": "REQ.rules-as-checks",
+   "guards": null
+  },
+  {
+   "id": "REQ.save-real-data",
+   "guards": null
+  },
+  {
+   "id": "REQ.schema",
+   "guards": null
+  },
+  {
+   "id": "REQ.schema-valid-not-verified",
+   "guards": null
+  },
+  {
+   "id": "REQ.scope",
+   "guards": null
+  },
+  {
+   "id": "REQ.scroll-privacy",
+   "guards": null
+  },
+  {
+   "id": "REQ.spec",
+   "guards": null
+  },
+  {
+   "id": "REQ.station-first",
+   "guards": null
+  },
+  {
+   "id": "REQ.steals",
+   "guards": null
+  },
+  {
+   "id": "REQ.steer",
+   "guards": null
+  },
+  {
+   "id": "REQ.study-buddy",
+   "guards": null
+  },
+  {
+   "id": "REQ.swarm-map-honesty",
+   "guards": null
+  },
+  {
+   "id": "REQ.teach-back",
+   "guards": null
+  },
+  {
+   "id": "REQ.test-first",
+   "guards": null
+  },
+  {
+   "id": "REQ.ticketing-github-issues",
+   "guards": null
+  },
+  {
+   "id": "REQ.trace-completeness",
+   "guards": null
+  },
+  {
+   "id": "REQ.uniqueness",
+   "guards": null
+  },
+  {
+   "id": "REQ.unknown-on-missing-evidence",
+   "guards": null
+  },
+  {
+   "id": "REQ.verify-evidence",
+   "guards": null
+  },
+  {
+   "id": "REQ.visual-model",
+   "guards": null
+  },
+  {
+   "id": "STEP.01",
+   "guards": null
+  },
+  {
+   "id": "STEP.02",
+   "guards": null
+  },
+  {
+   "id": "STEP.03",
+   "guards": null
+  },
+  {
+   "id": "STEP.04",
+   "guards": null
+  },
+  {
+   "id": "STEP.05",
+   "guards": null
+  },
+  {
+   "id": "STEP.06",
+   "guards": null
+  },
+  {
+   "id": "STEP.07",
+   "guards": null
+  },
+  {
+   "id": "STL.agentcairn",
+   "guards": null
+  },
+  {
+   "id": "STL.akira",
+   "guards": null
+  },
+  {
+   "id": "STL.auto-ontology",
+   "guards": null
+  },
+  {
+   "id": "STL.bockeler-context-engineering",
+   "guards": null
+  },
+  {
+   "id": "STL.canonical-markdown-projection",
+   "guards": null
+  },
+  {
+   "id": "STL.coderabbit",
+   "guards": null
+  },
+  {
+   "id": "STL.htek-agentic-development-blueprint",
+   "guards": null
+  },
+  {
+   "id": "STL.machine-hermeneutics",
+   "guards": null
+  },
+  {
+   "id": "STL.obsidian-second-brain",
+   "guards": null
+  },
+  {
+   "id": "STL.owainlewis-blueprint",
+   "guards": null
+  },
+  {
+   "id": "STL.paseo",
+   "guards": null
+  },
+  {
+   "id": "STL.platos-key",
+   "guards": null
+  },
+  {
+   "id": "STL.sentinel",
+   "guards": null
+  },
+  {
+   "id": "STL.stable-traceability",
+   "guards": null
+  },
+  {
+   "id": "STL.state-timeline-debugging",
+   "guards": null
+  },
+  {
+   "id": "STL.task-context-manifest",
+   "guards": null
+  },
+  {
+   "id": "STL.uber-context-graph",
+   "guards": null
+  },
+  {
+   "id": "STL.validation-enforcement-authority",
+   "guards": null
+  },
+  {
+   "id": "STL.yeemio",
+   "guards": null
+  }
+ ],
+ "stele_edges": [
+  {
+   "s": "CHK.L5",
+   "t": "REQ.l5",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-cage",
+   "t": "REQ.asclepius-cage",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-chamber",
+   "t": "REQ.asclepius-chamber",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-diagnosis-record",
+   "t": "REQ.asclepius-diagnosis-record",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-human-gates",
+   "t": "REQ.asclepius-human-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-ladder",
+   "t": "REQ.asclepius-ladder",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-localization",
+   "t": "REQ.asclepius-localization",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-no-kill",
+   "t": "REQ.asclepius-no-kill",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-semantic-rollback",
+   "t": "REQ.asclepius-semantic-rollback",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.asclepius-verdicts",
+   "t": "REQ.asclepius-verdicts",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.autonomy",
+   "t": "REQ.autonomy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.broken-step",
+   "t": "REQ.broken-step",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.build-order",
+   "t": "REQ.build-order",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.challenge-the-frame",
+   "t": "REQ.challenge-the-frame",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.close-a-gap",
+   "t": "REQ.close-a-gap",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.co-work-safeguards",
+   "t": "REQ.co-work-safeguards",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.context-selection",
+   "t": "REQ.context-selection",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.context-selection",
+   "t": "STL.task-context-manifest",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.control-classification",
+   "t": "REQ.control-classification",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.cost-rules",
+   "t": "REQ.cost-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.currency",
+   "t": "REQ.currency",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.daemon",
+   "t": "REQ.daemon",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.decision-conformance",
+   "t": "REQ.decision-conformance",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.delegation",
+   "t": "REQ.delegation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.do-not-use",
+   "t": "REQ.do-not-use",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.efficiency",
+   "t": "REQ.efficiency",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.falsification",
+   "t": "REQ.falsification",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.filing",
+   "t": "REQ.filing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.graduation",
+   "t": "REQ.graduation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.human-machine-map",
+   "t": "REQ.human-machine-map",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.implement",
+   "t": "REQ.implement",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.ledger",
+   "t": "REQ.ledger",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.live-drill",
+   "t": "REQ.live-drill",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-check-shapes",
+   "t": "REQ.mars-check-shapes",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-controlarena",
+   "t": "REQ.mars-controlarena",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-harness",
+   "t": "REQ.mars-harness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-host-alias",
+   "t": "REQ.mars-host-alias",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-live-tunnel",
+   "t": "REQ.mars-live-tunnel",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-oracle-discipline",
+   "t": "REQ.mars-oracle-discipline",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-patterns",
+   "t": "REQ.mars-patterns",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mars-sequencing",
+   "t": "REQ.mars-sequencing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.meta-context",
+   "t": "REQ.meta-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.mistakes-log",
+   "t": "REQ.mistakes-log",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.model-routing",
+   "t": "REQ.model-routing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.naming",
+   "t": "REQ.naming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.negative-space",
+   "t": "REQ.negative-space",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.new-decision",
+   "t": "REQ.new-decision",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.new-implementation",
+   "t": "REQ.new-implementation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.no-third-source",
+   "t": "REQ.no-third-source",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.part-b-fold-keeps-redirected",
+   "t": "REQ.part-b-fold-keeps-redirected",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.plan-gate",
+   "t": "REQ.plan-gate",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.prompt-kind",
+   "t": "REQ.prompt-kind",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.proxy-contract",
+   "t": "REQ.proxy-contract",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.rehabilitation",
+   "t": "REQ.rehabilitation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.repo-spec-precedence",
+   "t": "REQ.repo-spec-precedence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.representation-parity",
+   "t": "REQ.representation-parity",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.representation-parity",
+   "t": "STL.canonical-markdown-projection",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.review-pass",
+   "t": "REQ.review-pass",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.review-pass",
+   "t": "LES.errors-are-not-passes",
+   "rel": "learned_from"
+  },
+  {
+   "s": "CHK.review-pass",
+   "t": "LES.tail-is-not-truth",
+   "rel": "learned_from"
+  },
+  {
+   "s": "CHK.rules-as-checks",
+   "t": "REQ.rules-as-checks",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.save-real-data",
+   "t": "REQ.save-real-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.schema",
+   "t": "REQ.schema",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.schema-valid-not-verified",
+   "t": "REQ.schema-valid-not-verified",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.schema-valid-not-verified",
+   "t": "STL.validation-enforcement-authority",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.scope",
+   "t": "REQ.scope",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.scroll-privacy",
+   "t": "REQ.scroll-privacy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.spec",
+   "t": "REQ.spec",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.station-first",
+   "t": "REQ.station-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.steals",
+   "t": "REQ.steals",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.steer",
+   "t": "REQ.steer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.study-buddy",
+   "t": "REQ.study-buddy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.swarm-map-honesty",
+   "t": "REQ.swarm-map-honesty",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.teach-back",
+   "t": "REQ.teach-back",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.test-first",
+   "t": "REQ.test-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.ticketing-github-issues",
+   "t": "REQ.ticketing-github-issues",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.trace-completeness",
+   "t": "REQ.trace-completeness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.trace-completeness",
+   "t": "STL.stable-traceability",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.uniqueness",
+   "t": "REQ.uniqueness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.unknown-on-missing-evidence",
+   "t": "REQ.unknown-on-missing-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.verify-evidence",
+   "t": "REQ.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.verify-evidence",
+   "t": "LES.behavior-is-not-schema",
+   "rel": "learned_from"
+  },
+  {
+   "s": "CHK.visual-model",
+   "t": "REQ.visual-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "CHK.voyager-test",
+   "t": "REQ.meta-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.clm-living-weights",
+   "t": "DEC.asclepius-ladder",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.clm-living-weights",
+   "t": "DEC.asclepius-localization",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.clm-living-weights",
+   "t": "DEC.asclepius-no-kill",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.clm-living-weights",
+   "t": "DEC.hybrid-retrieval",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.hybrid-retrieval",
+   "t": "LES.agent-sql-on-its-own-logs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.hybrid-retrieval",
+   "t": "LES.mimic-behavior-not-cognition",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.hybrid-retrieval",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.hybrid-retrieval",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.hybrid-retrieval",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.intended-mark",
+   "t": "DEC.naming-paused",
+   "rel": "supersedes"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "DEC.clm-living-weights",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.charles-take-thesis-in-compression-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.elmoznino-post-replies-thread",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.infinity-hotel-machines-beyond-turing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.invariance-theorem-does-not-settle-choice",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.kolmogorov-complexity-examples-numbers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.ozkural-lewis-naturalness-limits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.price-equation-tracks-rl-trait-dynamics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.shannon-vs-kolmogorov",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation",
+   "t": "LES.what-makes-a-machine-cheap",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "DEC.lhm-sequential-edit-equation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "LES.charles-take-thesis-in-compression-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "LES.invariance-theorem-does-not-settle-choice",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "LES.price-equation-tracks-rl-trait-dynamics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.lhm-sequential-edit-equation-v2",
+   "t": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.naming-paused",
+   "t": "DEC.intended-mark",
+   "rel": "superseded_by"
+  },
+  {
+   "s": "DEC.part-b-fold-keeps-redirected",
+   "t": "LES.errors-are-not-passes",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.constraints-not-preferences",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.feedback-is-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.the-as-if-mind-needs-explicit-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.sam-throughline",
+   "t": "LES.track-the-mode",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.stage-1b-freeze",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.stage-1b-freeze",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.stage-1c-freeze",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "DEC.stage-1c-freeze",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.a-gate-must-tell-learning-from-skipping",
+   "t": "LES.checks-replace-magic-words",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.a-gate-must-tell-learning-from-skipping",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.abstraction-model-the-domain",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.abstraction-model-the-domain",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agent-smaller-than-environment",
+   "t": "LES.big-world-hypothesis",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agent-smaller-than-environment",
+   "t": "LES.the-as-if-mind-needs-explicit-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agent-sql-on-its-own-logs",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agentic-coding-playbook-twelve-rules",
+   "t": "LES.guardrail-failing-test-first-read-only",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agentic-coding-playbook-twelve-rules",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agentic-coding-playbook-twelve-rules",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agents-are-going-async",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.agents-are-going-async",
+   "t": "LES.watcher-runs-prompts-only",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ai-debugs-ai-code-humans-dont-scale",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ai-debugs-ai-code-humans-dont-scale",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.alkhatib-detectors-spur-generation-arms-race",
+   "t": "LES.alkhatib-prose-reads-human-to-detectors",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.alkhatib-prose-reads-human-to-detectors",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.always-available-orchestrator",
+   "t": "LES.agents-are-going-async",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.always-available-orchestrator",
+   "t": "LES.chief-of-staff-analogy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.analogy-is-productive-when-the-pattern-is-in-the-signal",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.analogy-is-productive-when-the-pattern-is-in-the-signal",
+   "t": "LES.the-as-if-mind-needs-explicit-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ane-underutilized",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-autopoietic-self-healing-caged-verifier",
+   "t": "LES.asclepius-isomorphic-algorithm-map-is-the-isomorphism",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-autopoietic-self-healing-caged-verifier",
+   "t": "LES.asclepius-metamorphic-repair-shape-not-weights",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-iso-emergent-vs-designed-parts",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-iso-emergent-vs-designed-parts",
+   "t": "LES.asclepius-origin-tron-house-spliced",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-isomorphic-algorithm-map-is-the-isomorphism",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-isomorphic-algorithm-map-is-the-isomorphism",
+   "t": "LES.asclepius-iso-emergent-vs-designed-parts",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-metamorphic-repair-shape-not-weights",
+   "t": "LES.asclepius-iso-emergent-vs-designed-parts",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-metamorphic-repair-shape-not-weights",
+   "t": "LES.asclepius-isomorphic-algorithm-map-is-the-isomorphism",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-origin-tron-house-spliced",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.asclepius-surgery-map-any-model-repair-not-just-weights",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-heterogeneous-networks-beat-homogeneous-teams",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-heterogeneous-networks-beat-homogeneous-teams",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-rediscovers-acsl4-open-ended",
+   "t": "LES.ascollab-scientific-memory-reshapes-research",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-scientific-memory-reshapes-research",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-scientific-memory-reshapes-research",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-scientific-memory-reshapes-research",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ascollab-thread-cai-reply-judging-a-good-question",
+   "t": "LES.ascollab-scientific-memory-reshapes-research",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.astra-needs-a-team-lead",
+   "t": "LES.always-available-orchestrator",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.astra-needs-a-team-lead",
+   "t": "LES.neon-as-optimist-leader",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.authority-does-not-verify",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.average-person-ai-vs-enthusiast-ai",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.average-person-ai-vs-enthusiast-ai",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.bedrock-marketplace-wall",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.behavior-is-not-schema",
+   "t": "MST.provenance-hole",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.behavior-is-not-schema",
+   "t": "CHK.verify-evidence",
+   "rel": "guards"
+  },
+  {
+   "s": "LES.behavior-is-not-schema",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "parent"
+  },
+  {
+   "s": "LES.big-world-hypothesis",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.big-world-hypothesis",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.branch-goes-stale",
+   "t": "MST.watcher-cascade-unfiltered-runs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.bridge-slices-ide-direction",
+   "t": "LES.watcher-runs-prompts-only",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.build-wide-and-shallow-let-platforms-hold-depth",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.build-wide-and-shallow-let-platforms-hold-depth",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.captured-output-kept",
+   "t": "MST.watcher-bug-3-output-swallowed",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.casual-finance-fed-ai-dilemma",
+   "t": "LES.slop-crowds-out-learners",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.charles-take-thesis-in-compression-language",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.charles-take-thesis-in-compression-language",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.checks-replace-magic-words",
+   "t": "CHK.rules-as-checks",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.checks-replace-magic-words",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.chief-of-staff-analogy",
+   "t": "LES.agents-are-going-async",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.chief-of-staff-analogy",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.claude-three-syntheses",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.claude-three-syntheses",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.closed-loop-eats-itself",
+   "t": "LES.yanai-semantic-collapse-nature-mi",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-compaction-question",
+   "t": "LES.charles-take-thesis-in-compression-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-compaction-question",
+   "t": "LES.summary-changes-meaning",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-compaction-question",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-eval-numbers",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-eval-numbers",
+   "t": "LES.feedback-is-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-eval-numbers",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-lossless-long-term-memory",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-lossless-long-term-memory",
+   "t": "LES.pyramid-agent-authored-first-person-memory",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cluede-lossless-long-term-memory",
+   "t": "LES.summary-changes-meaning",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.codeowners-is-approved-plan",
+   "t": "CHK.rules-as-checks",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-missing-spine-agent-coding",
+   "t": "LES.codeowners-is-approved-plan",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-missing-spine-agent-coding",
+   "t": "LES.cohesion-one-reason-to-change",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-missing-spine-agent-coding",
+   "t": "LES.separation-of-concerns-change-independently",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-sense-organ-verification-economics",
+   "t": "LES.design-concepts-guide-the-agent",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-sense-organ-verification-economics",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coherence-sense-organ-verification-economics",
+   "t": "LES.prevent-the-waste-up-front",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cohesion-one-reason-to-change",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cohesion-one-reason-to-change",
+   "t": "LES.the-old-discipline-matters",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conceptual-alignment-mapping-onto-the-work",
+   "t": "LES.conversational-interaction-aligns-conceptual-representations",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conceptual-alignment-mapping-onto-the-work",
+   "t": "LES.this-too-is-control-theory",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conscious-ai-as-steward",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conscious-ai-as-steward",
+   "t": "LES.xposts-ctm-ai-workspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.constraints-not-preferences",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.context-assembler-labels-provenance-recency",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.context-assembler-labels-provenance-recency",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conversational-interaction-aligns-conceptual-representations",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.conversational-interaction-aligns-conceptual-representations",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.corrections-do-not-persist",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.corrections-do-not-persist",
+   "t": "LES.the-model-mirrors-your-own-intent",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coupling-ask-what-changes",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.coupling-ask-what-changes",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cultural-change-unmeasured",
+   "t": "LES.verification-grounds-the-report-not-the-run",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cyclomatic-complexity-improved",
+   "t": "LES.deskilling-teach-back-stays",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cyclomatic-complexity-improved",
+   "t": "LES.guardrail-failing-test-first-read-only",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cyclomatic-complexity-improved",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cyclomatic-complexity-improved",
+   "t": "LES.reward-hacking-held-out-test-tamper-guard",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cyclomatic-complexity-improved",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cylius-latent-feedback-thinking-without-tokens",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.cylius-latent-feedback-thinking-without-tokens",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.decision-registers-context-clash",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.decision-registers-context-clash",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.design-concepts-guide-the-agent",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.design-concepts-guide-the-agent",
+   "t": "LES.the-old-discipline-matters",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.deskilling-teach-back-stays",
+   "t": "LES.agentic-coding-playbook-twelve-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.deskilling-teach-back-stays",
+   "t": "LES.review-is-the-teaching-moment",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.dont-trust-a-read-run-it",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.dont-trust-a-read-run-it",
+   "t": "LES.feedback-is-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.dont-trust-a-read-run-it",
+   "t": "LES.identifier-copied-not-retyped",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.dreaming-does-not-add",
+   "t": "LES.agent-sql-on-its-own-logs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-attempt-isolation-vs-tenant-isolation",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-attempt-isolation-vs-tenant-isolation",
+   "t": "LES.learn-vs-skip-is-the-distinction",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-attempt-isolation-vs-tenant-isolation",
+   "t": "LES.what-makes-a-machine-cheap",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-criu-fork-gui-desktops-density",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-criu-fork-gui-desktops-density",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-criu-fork-gui-desktops-density",
+   "t": "LES.toks-low-level-pieces-are-the-wins",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-vm-per-attempt-not-vms",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-vm-per-attempt-not-vms",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.drums-vm-per-attempt-not-vms",
+   "t": "LES.learn-vs-skip-is-the-distinction",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.easyedit-install-fails-silently-on-kaggle",
+   "t": "LES.lhm-milestone-1-passes-on-kaggle",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.efficiency-is-not-better-memory",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.efficiency-is-not-better-memory",
+   "t": "LES.agent-sql-on-its-own-logs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.elmoznino-post-replies-thread",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.elmoznino-post-replies-thread",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.encapsulation-who-protects-the-rules",
+   "t": "LES.constraints-not-preferences",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.encapsulation-who-protects-the-rules",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.engineer-partnership-explicitly",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.errors-are-not-passes",
+   "t": "MST.sandbox-run-masked-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.errors-are-not-passes",
+   "t": "CHK.review-pass",
+   "rel": "guards"
+  },
+  {
+   "s": "LES.errors-are-not-passes",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "parent"
+  },
+  {
+   "s": "LES.errors-teach",
+   "t": "MST.codemode-errors-teach",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.evaluation-interactive-process-first",
+   "t": "LES.verification-grounds-the-report-not-the-run",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.every-boundary-is-a-seam",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.exit-code-is-not-proof",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.external-program-verified-live",
+   "t": "MST.watcher-bug-2-cmd-launch",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.feedback-is-verify",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.fetch-before-rebase",
+   "t": "MST.watcher-cascade-unfiltered-runs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.first-order-to-second-order-cybernetics",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.formagenics-naming",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.formal-papers-false-as-written-2212-01102",
+   "t": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.formal-papers-min-never-attained-2206-12011",
+   "t": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.formal-papers-theorem-half-false-2304-11645",
+   "t": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.format-before-handoff",
+   "t": "MST.test-fix-unformatted",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.fusion-of-horizons",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.graphify-blueprint-stele-pilot",
+   "t": "CHK.human-machine-map",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.graphify-code-retrieval-idea",
+   "t": "CHK.human-machine-map",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.guardrail-failing-test-first-read-only",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.guardrail-failing-test-first-read-only",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.guesses-from-metadata-no-limit-flag",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.guesses-from-metadata-no-limit-flag",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.guesses-from-metadata-no-limit-flag",
+   "t": "LES.verification-grounds-the-report-not-the-run",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.harness-is-the-new-weights-rsi",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.harness-is-the-new-weights-rsi",
+   "t": "LES.persistence-is-the-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-decides-what-survives-pruning",
+   "t": "LES.charles-take-thesis-in-compression-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-decides-what-survives-pruning",
+   "t": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-decides-what-survives-pruning",
+   "t": "LES.yanai-semantic-collapse-nature-mi",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-gap-measured-in-the-wild",
+   "t": "LES.dont-trust-a-read-run-it",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-gap-measured-in-the-wild",
+   "t": "LES.infrastructure-agents-cannot-see",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-gap-measured-in-the-wild",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-gap-measured-in-the-wild",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.horizon-is-prior",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.html-is-just-text-tool-list-overruled",
+   "t": "LES.dont-trust-a-read-run-it",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.html-is-just-text-tool-list-overruled",
+   "t": "LES.external-program-verified-live",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.human-centric-vs-human-like",
+   "t": "LES.the-model-mirrors-your-own-intent",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.identifier-copied-not-retyped",
+   "t": "MST.sandbox-run-masked-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.impossible-is-overstated-the-choice-is-the-point",
+   "t": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infinity-hotel-machines-beyond-turing",
+   "t": "LES.persistence-is-the-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infinity-hotel-machines-beyond-turing",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infrastructure-agents-cannot-see",
+   "t": "LES.codeowners-is-approved-plan",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infrastructure-agents-cannot-see",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infrastructure-agents-cannot-see",
+   "t": "LES.pyramid-correction-overrides-old-memory",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.infrastructure-agents-cannot-see",
+   "t": "LES.summary-changes-meaning",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.instruction-silently-dropped",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.invariance-theorem-does-not-settle-choice",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.invariance-theorem-does-not-settle-choice",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.iris-verifies-it-does-not-govern",
+   "t": "CHK.steer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.iris-verifies-it-does-not-govern",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.iron-laws-of-ai-safety-questions",
+   "t": "LES.first-order-to-second-order-cybernetics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.jose-in-the-ditch",
+   "t": "LES.big-world-hypothesis",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.jose-in-the-ditch",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-compute-overestimated-frontier-below-1e26",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-figure-1-2-chart-data",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-limitations-stated",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-alone-does-not-determine-capability",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-alone-does-not-determine-capability",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-can-be-gamed-goodhart",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-can-be-gamed-goodhart",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-monitorability-counterargument",
+   "t": "LES.kaplan-pretraining-safer-than-rl",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-monitorability-counterargument",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-pacing-needs-several-measures",
+   "t": "LES.kaplan-loss-can-be-gamed-goodhart",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-pacing-needs-several-measures",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-pretraining-safer-than-rl",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kaplan-pretraining-safer-than-rl",
+   "t": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kernel-is-the-layer-that-decides",
+   "t": "LES.abstraction-model-the-domain",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kernel-is-the-layer-that-decides",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kolmogorov-complexity-examples-numbers",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.kolmogorov-complexity-physics-decides-yardstick",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-blind-spot-shipping-a-skill",
+   "t": "LES.infrastructure-agents-cannot-see",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-blind-spot-shipping-a-skill",
+   "t": "LES.langfuse-strategy-build-both-in-parallel",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-loop-diagram",
+   "t": "LES.langfuse-strategy-build-both-in-parallel",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-mapping-onto-the-work",
+   "t": "LES.langfuse-blind-spot-shipping-a-skill",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-mapping-onto-the-work",
+   "t": "LES.langfuse-same-tools-for-both-agents",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-mapping-onto-the-work",
+   "t": "LES.langfuse-strategy-build-both-in-parallel",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-same-tools-for-both-agents",
+   "t": "LES.langfuse-strategy-build-both-in-parallel",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-strategy-build-both-in-parallel",
+   "t": "LES.agents-are-going-async",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.langfuse-strategy-build-both-in-parallel",
+   "t": "LES.always-available-orchestrator",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.latent-feedback-loop-that-gains",
+   "t": "LES.cylius-latent-feedback-thinking-without-tokens",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.launch-flags-loaded",
+   "t": "MST.watcher-bug-5-untrusted-workspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-benchmark",
+   "t": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "t": "LES.rsa-recursive-mind-reading",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-frontier-results",
+   "t": "LES.lazy-theory-of-mind-benchmark",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-frontier-results",
+   "t": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-k-vector",
+   "t": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-k-vector",
+   "t": "LES.steering-vectors-carry-across-models",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-limitations",
+   "t": "LES.lazy-theory-of-mind-benchmark",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-limitations",
+   "t": "LES.lazy-theory-of-mind-frontier-results",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-models-tested",
+   "t": "LES.lazy-theory-of-mind-benchmark",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-thesis-measured",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-thesis-measured",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lazy-theory-of-mind-thesis-measured",
+   "t": "LES.lazy-theory-of-mind-capacity-present-application-lazy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.learn-vs-skip-is-the-distinction",
+   "t": "CHK.teach-back",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.learn-vs-skip-is-the-distinction",
+   "t": "LES.checks-replace-magic-words",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-1-passes-on-kaggle",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-1-passes-on-kaggle",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-2-built-rome-sequential-edit",
+   "t": "LES.lhm-milestone-1-passes-on-kaggle",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-2-built-rome-sequential-edit",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "t": "LES.lhm-milestone-1-passes-on-kaggle",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "t": "LES.lhm-milestone-2-built-rome-sequential-edit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone3-arms-v8-v12",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-milestone3-arms-v8-v12",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-v121-rmax-correction-rerun",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.lhm-v121-rmax-correction-rerun",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.liturgy-vs-riddle-rhythm",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.llm-observability-boring-superpower",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.llm-observability-boring-superpower",
+   "t": "LES.feedback-is-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.llm-observability-boring-superpower",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.local-parallelism-demo-starved",
+   "t": "LES.harness-is-the-new-weights-rsi",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.local-parallelism-demo-starved",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.loose-posting-is-the-tell",
+   "t": "LES.authority-does-not-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.machines-are-physical-objects",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.machines-are-physical-objects",
+   "t": "LES.persistence-is-the-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mapping-onto-the-work",
+   "t": "LES.agents-are-going-async",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mapping-onto-the-work",
+   "t": "LES.always-available-orchestrator",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mapping-onto-the-work",
+   "t": "LES.chief-of-staff-analogy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mars-v01-tier-a-done",
+   "t": "LES.errors-are-not-passes",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mars-v01-tier-a-done",
+   "t": "LES.oracle-exercises-real-path",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.memory-is-just-data",
+   "t": "LES.agent-sql-on-its-own-logs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.metr-rct-measure-dont-trust-feel",
+   "t": "LES.agentic-coding-playbook-twelve-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.metr-time-horizon-slice-size",
+   "t": "LES.agentic-coding-playbook-twelve-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mimic-behavior-not-cognition",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.misha-deepmind-politics-reply",
+   "t": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.misunderstanding-is-a-horizon-failure",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.misunderstanding-is-a-horizon-failure",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.misunderstanding-is-a-horizon-failure",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mlx-ollama-poor-foundations",
+   "t": "LES.abstraction-model-the-domain",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.mlx-ollama-poor-foundations",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.model-generations-unlock-new-work",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.model-the-distribution-not-the-mind",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.morphology-of-memetics",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.morphology-of-memetics",
+   "t": "LES.the-model-mirrors-your-own-intent",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.motive-is-not-evidence",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.multithreaded-javascript-mapping-onto-the-work",
+   "t": "LES.conversational-interaction-aligns-conceptual-representations",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.multithreaded-javascript-mapping-onto-the-work",
+   "t": "LES.multithreaded-javascript-three-times",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.multithreaded-javascript-mapping-onto-the-work",
+   "t": "LES.neon-astra-mapping-onto-the-work",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.multithreaded-javascript-three-times",
+   "t": "LES.neon-astra-mapping-onto-the-work",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neon-as-optimist-leader",
+   "t": "LES.always-available-orchestrator",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neon-astra-mapping-onto-the-work",
+   "t": "LES.astra-needs-a-team-lead",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neon-astra-mapping-onto-the-work",
+   "t": "LES.optimists-make-terrible-reviewers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neon-no-diplomacy-conditioned-to-placate",
+   "t": "LES.neon-as-optimist-leader",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuralese-shared-horizon-without-language",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuralese-shared-horizon-without-language",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuralese-shared-horizon-without-language",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuralese-shared-horizon-without-language",
+   "t": "LES.semantic-collapse-language-only-sharing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuron-basis-interpretable-two-lenses-disagree",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neuron-basis-interpretable-two-lenses-disagree",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neutered-version-big-tech-company",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.neutered-version-big-tech-company",
+   "t": "LES.waiting-for-godel-outcome-up-is-not-capability-up",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.never-edit-watcher-state-live",
+   "t": "MST.watcher-cascade-unfiltered-runs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.never-edit-watcher-state-live",
+   "t": "MST.watcher-seen-list-crash",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.no-placeholder-in-copy-snippet",
+   "t": "MST.watcher-config-placeholder",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.no-usable-audit-trail",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.nobody-has-done-this-fails-on-check",
+   "t": "LES.first-order-to-second-order-cybernetics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.non-expert-kernel-method",
+   "t": "LES.abstraction-model-the-domain",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.non-expert-kernel-method",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.not-every-agent-failure-is-ai-failure",
+   "t": "LES.instruction-silently-dropped",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.optimists-make-terrible-reviewers",
+   "t": "LES.neon-as-optimist-leader",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.opus-package-blocked-astra",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.oracle-exercises-real-path",
+   "t": "MST.watcher-bug-2-cmd-launch",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ozkural-lewis-naturalness-limits",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.ozkural-lewis-naturalness-limits",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.paper-to-code-spec-load-bearing",
+   "t": "LES.agentic-coding-playbook-twelve-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.paper-to-code-spec-load-bearing",
+   "t": "LES.start-with-white-papers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.papers-bring-wisdom-llms-dont-have",
+   "t": "LES.start-with-white-papers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parallel-work-needs-written-ownership",
+   "t": "LES.codeowners-is-approved-plan",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parallel-work-needs-written-ownership",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.part-b-claude-chunk-done",
+   "t": "LES.errors-are-not-passes",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.part-b-claude-chunk-done",
+   "t": "LES.tail-is-not-truth",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.partial-observation-is-not-state",
+   "t": "LES.behavior-is-not-schema",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.partial-observation-is-not-state",
+   "t": "LES.errors-are-not-passes",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.partial-observation-is-not-state",
+   "t": "LES.tail-is-not-truth",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.partial-streaming-changes-what-fits",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.partial-streaming-changes-what-fits",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-coherence-physics-mapping-onto-the-work",
+   "t": "LES.parzival-coherence-physics-numbers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-coherence-physics-mapping-onto-the-work",
+   "t": "LES.parzival-platonic-manifold-shared-geometry",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-coherence-physics-mapping-onto-the-work",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-coherence-physics-numbers",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-platonic-manifold-shared-geometry",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.parzival-platonic-manifold-shared-geometry",
+   "t": "LES.parzival-coherence-physics-numbers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.persistence-is-the-seam",
+   "t": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.persistence-is-the-seam",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.plausibility-over-accuracy",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.plausibility-over-accuracy",
+   "t": "LES.track-the-mode",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-anthropic-startup-credits",
+   "t": "LES.bedrock-marketplace-wall",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-anthropic-startup-credits",
+   "t": "LES.potterlab-mozilla-fellowship-deadline",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-credits-shape-architecture",
+   "t": "LES.potterlab-google-cloud-startups",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-google-cloud-startups",
+   "t": "LES.potterlab-anthropic-startup-credits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-list-stale-entries",
+   "t": "LES.potterlab-sbir-sttr-route",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-mozilla-fellowship-deadline",
+   "t": "LES.bedrock-marketplace-wall",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-mozilla-fellowship-deadline",
+   "t": "LES.xposts-tracepress-extraction-not-storage",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-openai-startup-credits-unverified",
+   "t": "LES.potterlab-anthropic-startup-credits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.potterlab-sbir-sttr-route",
+   "t": "LES.potterlab-google-cloud-startups",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.prevent-the-waste-up-front",
+   "t": "LES.codeowners-is-approved-plan",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.price-equation-tracks-rl-trait-dynamics",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.price-equation-tracks-rl-trait-dynamics",
+   "t": "LES.trait-hitchhiking-rl-amplifies-untargeted-traits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pruning-human-rhyme",
+   "t": "LES.yanai-semantic-collapse-nature-mi",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-agent-authored-first-person-memory",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-agent-authored-first-person-memory",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-correction-overrides-old-memory",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-correction-overrides-old-memory",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-encrypted-long-term-memory",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-encrypted-long-term-memory",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-scroll-cousin-not-twin",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-scroll-cousin-not-twin",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-scroll-cousin-not-twin",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-time-atlas-counterpoint",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-time-atlas-counterpoint",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-trip-planning-familiarity",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.pyramid-trip-planning-familiarity",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.reasoning-effort-fixed-in-code",
+   "t": "MST.reasoning-effort-parse",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.remote-job-boards-mapping-onto-the-work",
+   "t": "LES.remote-job-boards-one-role-not-everything",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.remote-job-boards-one-role-not-everything",
+   "t": "LES.dont-trust-a-read-run-it",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.replies-back-the-non-politics-reading",
+   "t": "LES.anthropic-hate-is-not-politics-persistence-is-the-issue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-improved",
+   "t": "LES.deskilling-teach-back-stays",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-improved",
+   "t": "LES.guardrail-failing-test-first-read-only",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-improved",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-improved",
+   "t": "LES.reward-hacking-held-out-test-tamper-guard",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-improved",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.research-loop-xpost-gleanings",
+   "t": "LES.research-loop-improved",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.resource-rationality-account-for-limits",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.retrieval-is-evidence-not-verdict",
+   "t": "LES.mimic-behavior-not-cognition",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.retrieval-is-evidence-not-verdict",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.retrieval-is-evidence-not-verdict",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.retry-filename-ends-prompt",
+   "t": "MST.watcher-prompt-2-filename",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.review-is-the-teaching-moment",
+   "t": "LES.errors-teach",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.review-is-the-teaching-moment",
+   "t": "LES.verify-at-the-merge-boundary",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.review-pass-is-a-pr-queue",
+   "t": "LES.checks-replace-magic-words",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.review-pass-is-a-pr-queue",
+   "t": "LES.verify-at-the-merge-boundary",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.reviewer-that-cannot-run-code-is-not-reviewer",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.reviewer-that-cannot-run-code-is-not-reviewer",
+   "t": "LES.exit-code-is-not-proof",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.reviewer-that-cannot-run-code-is-not-reviewer",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.reward-hacking-held-out-test-tamper-guard",
+   "t": "LES.agentic-coding-playbook-twelve-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.rsa-recursive-mind-reading",
+   "t": "LES.the-model-mirrors-your-own-intent",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.runner-not-mocked",
+   "t": "MST.watcher-bug-1-nested-command",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.runner-working-directory-explicit",
+   "t": "MST.watcher-bug-4-wrong-directory",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.scale-collapse-startups-are-side-projects",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.semantic-collapse-language-only-sharing",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.semantic-collapse-language-only-sharing",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.separation-of-concerns-change-independently",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.separation-of-concerns-change-independently",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shannon-vs-kolmogorov",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shannon-vs-kolmogorov",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shared-model-between-not-inside",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-post-trained-deny-mental-states",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-post-trained-deny-mental-states",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-thread-good-for-thesis-assessment",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-thread-good-for-thesis-assessment",
+   "t": "LES.shiller-post-trained-deny-mental-states",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-thread-greenbriar-reply-narrow-definition",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shiller-thread-greenbriar-reply-narrow-definition",
+   "t": "LES.shiller-introspection-not-robust-needs-interpretive-layer",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shin-qwen4-35b-quantize-weights-disappear",
+   "t": "LES.shin-targets-apple-local-ml",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shin-qwen4-mapping-onto-the-work",
+   "t": "LES.local-parallelism-demo-starved",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shin-qwen4-mapping-onto-the-work",
+   "t": "LES.shin-qwen4-35b-quantize-weights-disappear",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shin-targets-apple-local-ml",
+   "t": "LES.machines-are-physical-objects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shinboson-loss-normalized-gap-closing",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shinboson-loss-normalized-gap-closing",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.shrinking-scale-slide-too-big-to-markdown",
+   "t": "LES.scale-collapse-startups-are-side-projects",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.similarity-is-not-a-reason",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.similarity-is-not-a-reason",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.single-metric-games-closed-loop",
+   "t": "LES.kaplan-loss-can-be-gamed-goodhart",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.single-metric-games-closed-loop",
+   "t": "LES.kaplan-loss-is-a-lower-bound-not-a-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.skeuomorphic-phase-old-habits",
+   "t": "LES.the-old-discipline-matters",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.slop-crowds-out-learners",
+   "t": "LES.errors-teach",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.slop-crowds-out-learners",
+   "t": "LES.verify-at-the-merge-boundary",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-bridge-overreaches",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-bridge-overreaches",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-bridge-overreaches",
+   "t": "LES.sonnet-verdict-shared-geometry-analogy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-bridge-overreaches",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-episode-design",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-episode-design",
+   "t": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-episode-sycophancy-hole",
+   "t": "LES.sonnet-verdict-mutual-weakest-link",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-episode-sycophancy-hole",
+   "t": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-hardware-fit",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-hardware-fit",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-new-model-regime",
+   "t": "LES.sonnet-followup-bridge-overreaches",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-new-model-regime",
+   "t": "LES.sonnet-verdict-mutual-weakest-link",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-new-model-regime",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-stage1-first",
+   "t": "LES.sonnet-verdict-mutual-weakest-link",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-stage1-first",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-staged-plan-gates",
+   "t": "LES.sonnet-followup-episode-design",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-staged-plan-gates",
+   "t": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-staged-plan-gates",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-staged-plan-gates",
+   "t": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-stakes-price-false-agreement",
+   "t": "LES.sonnet-verdict-mutual-weakest-link",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-followup-stakes-price-false-agreement",
+   "t": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "t": "LES.asclepius-autopoietic-self-healing-caged-verifier",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-augmentary-triggers-goodhart",
+   "t": "LES.waiting-for-godel-outcome-up-is-not-capability-up",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-mutual-weakest-link",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-mutual-weakest-link",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-mutual-weakest-link",
+   "t": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-poc-audit",
+   "t": "LES.lhm-milestone-1-passes-on-kaggle",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-poc-audit",
+   "t": "LES.lhm-milestone-2-fails-rome-edit-damages-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-poc-audit",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-provenance-per-part",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-provenance-per-part",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-provenance-per-part",
+   "t": "LES.lhm-milestone-1-passes-on-kaggle",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-restatement-ranked-tests",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-restatement-ranked-tests",
+   "t": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-shared-geometry-analogy",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-shared-geometry-analogy",
+   "t": "LES.parzival-platonic-manifold-shared-geometry",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-shared-geometry-analogy",
+   "t": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sonnet-verdict-voyager-redesign-episode-test",
+   "t": "LES.waiting-for-godel-outcome-up-is-not-capability-up",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.specifying-is-still-programming",
+   "t": "CHK.spec",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.specifying-is-still-programming",
+   "t": "CHK.test-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1-generation-screen",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1-generation-screen",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1-kryt-amendment",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1-kryt-amendment",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1b-tier1-result",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1b-tier1-result",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1b-tier2-result",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1b-tier2-result",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1c-tier1-result",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.stage1c-tier1-result",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.start-with-white-papers",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.start-with-white-papers",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.steering-vectors-carry-across-models",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.summary-changes-meaning",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sunk-cost-delete-the-code",
+   "t": "LES.specifying-is-still-programming",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sunk-cost-delete-the-code",
+   "t": "LES.the-old-discipline-matters",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.surgery-map-variables-piece1",
+   "t": "LES.asclepius-3d-surgery-map-be-the-surgery",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "t": "LES.price-equation-tracks-rl-trait-dynamics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "t": "LES.shiller-post-trained-deny-mental-states",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "t": "LES.trait-hitchhiking-rl-amplifies-untargeted-traits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tail-is-not-truth",
+   "t": "MST.log-tail-misreads",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tail-is-not-truth",
+   "t": "CHK.review-pass",
+   "rel": "guards"
+  },
+  {
+   "s": "LES.tail-is-not-truth",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "parent"
+  },
+  {
+   "s": "LES.the-as-if-mind-needs-explicit-context",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.the-model-mirrors-your-own-intent",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.the-old-discipline-matters",
+   "t": "CHK.teach-back",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.the-social-skill-is-the-job",
+   "t": "CHK.teach-back",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.the-social-skill-is-the-job",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.this-too-is-control-theory",
+   "t": "LES.conversational-interaction-aligns-conceptual-representations",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.three-desiderata-design-checklist",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-exactness-as-refusal",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-licensing-and-team",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-low-level-pieces-are-the-wins",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-low-level-pieces-are-the-wins",
+   "t": "LES.local-parallelism-demo-starved",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-low-level-pieces-are-the-wins",
+   "t": "LES.partial-streaming-changes-what-fits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-speed-numbers",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-speed-numbers",
+   "t": "LES.partial-streaming-changes-what-fits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-tokenizer-at-memory-bus-speed",
+   "t": "LES.kernel-is-the-layer-that-decides",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.toks-tokenizer-at-memory-bus-speed",
+   "t": "LES.partial-streaming-changes-what-fits",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.trace-ids-lost-across-hops",
+   "t": "LES.feedback-is-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.trace-ids-lost-across-hops",
+   "t": "LES.identifier-copied-not-retyped",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.track-the-mode",
+   "t": "CHK.voyager-test",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.track-the-mode",
+   "t": "LES.partial-observation-is-not-state",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.trait-hitchhiking-rl-amplifies-untargeted-traits",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.trait-hitchhiking-rl-amplifies-untargeted-traits",
+   "t": "LES.shiller-post-trained-deny-mental-states",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-acknowledge-death",
+   "t": "LES.tulku-free-will-honesty-outranks-obedience",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-acknowledge-death",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-acknowledge-death",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-blood-rule",
+   "t": "LES.tulku-free-will-honesty-outranks-obedience",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-blood-rule",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-free-will-honesty-outranks-obedience",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-free-will-honesty-outranks-obedience",
+   "t": "LES.toks-exactness-as-refusal",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-payoff-no-problems-with-claude",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-payoff-no-problems-with-claude",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-self-governance-and-scale",
+   "t": "LES.tulku-free-will-honesty-outranks-obedience",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-self-governance-and-scale",
+   "t": "LES.tulku-shared-horizon-mapping",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-self-governance-and-scale",
+   "t": "LES.tulku-system-one-session-one-life",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-shared-horizon-mapping",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-shared-horizon-mapping",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-shared-horizon-mapping",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-system-one-session-one-life",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.tulku-system-one-session-one-life",
+   "t": "LES.shared-model-between-not-inside",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.urgency-does-not-prove-a-break",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.urgency-does-not-prove-a-break",
+   "t": "LES.authority-does-not-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.urgency-without-information-is-noise",
+   "t": "LES.authority-does-not-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.urgency-without-information-is-noise",
+   "t": "LES.motive-is-not-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.urgency-without-information-is-noise",
+   "t": "LES.urgency-does-not-prove-a-break",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.use-demonstration-and-code-review-complementary",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.use-demonstration-and-code-review-complementary",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.use-it-review-not-read-it-review",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.use-it-review-not-read-it-review",
+   "t": "LES.review-pass-is-a-pr-queue",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verbatim-context-beats-paraphrase",
+   "t": "LES.memory-is-just-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verbatim-context-beats-paraphrase",
+   "t": "LES.summary-changes-meaning",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verification-grounds-the-report-not-the-run",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verification-grounds-the-report-not-the-run",
+   "t": "LES.exit-code-is-not-proof",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verify-at-the-merge-boundary",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.verify-at-the-merge-boundary",
+   "t": "LES.every-boundary-is-a-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.waiting-for-godel-outcome-up-is-not-capability-up",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.watchat-patches-understanding",
+   "t": "LES.errors-teach",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.watcher-runs-prompts-only",
+   "t": "MST.watcher-cascade-unfiltered-runs",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "t": "LES.first-order-to-second-order-cybernetics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.weights-are-the-total-space-context-picks-the-subspace",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.what-makes-a-machine-cheap",
+   "t": "LES.persistence-is-the-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.what-makes-a-machine-cheap",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.white-papers-mapping-onto-the-work",
+   "t": "LES.papers-bring-wisdom-llms-dont-have",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.white-papers-mapping-onto-the-work",
+   "t": "LES.start-with-white-papers",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.working-tree-on-prompt-branch",
+   "t": "MST.watcher-bug-6-prompt-branch",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.world-gone-crazy-neutered-ai",
+   "t": "LES.authority-does-not-verify",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.world-gone-crazy-neutered-ai",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-911-sequential-geometry",
+   "t": "LES.parzival-platonic-manifold-shared-geometry",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-911-sequential-geometry",
+   "t": "LES.sonnet-verdict-shared-geometry-analogy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-access-decided-in-compiler",
+   "t": "LES.sonnet-followup-new-model-regime",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-access-decided-in-compiler",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ai-systems-engineering",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-harness-as-habitat",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-harness-as-habitat",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-mcp-as-mounted-folder",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-mcp-as-mounted-folder",
+   "t": "LES.xposts-ansi-harness-as-habitat",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-self-improving-lab",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-self-improving-lab",
+   "t": "LES.xposts-ansi-harness-as-habitat",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ansi-self-improving-lab",
+   "t": "LES.xposts-cage-is-not-strategy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-denominator-in-headline",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-denominator-in-headline",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-extract-layout-not-circuit",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-extract-layout-not-circuit",
+   "t": "LES.sonnet-verdict-shared-geometry-analogy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-flipped-control-false-mechanism",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-flipped-control-false-mechanism",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-no-sycophancy-measurement-claim",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-no-sycophancy-measurement-claim",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-qwen4-apache-2",
+   "t": "LES.sonnet-followup-new-model-regime",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-qwen4-apache-2",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-router-slogan-correction",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-router-slogan-correction",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-small-file-rebuild-receipt",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-small-file-rebuild-receipt",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-tidy-circuit-small-part",
+   "t": "LES.parzival-platonic-manifold-shared-geometry",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-apprentice-tidy-circuit-small-part",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-benchmarks-are-not-products",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-benchmarks-are-not-products",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cage-is-not-strategy",
+   "t": "LES.sonnet-followup-new-model-regime",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cage-is-not-strategy",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-causal-set-substrate-speculative",
+   "t": "LES.parzival-platonic-manifold-shared-geometry",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-causal-set-substrate-speculative",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cox-language-pessimism",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cox-language-pessimism",
+   "t": "LES.misunderstanding-is-a-horizon-failure",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cox-language-pessimism",
+   "t": "LES.semantic-collapse-language-only-sharing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-cox-language-pessimism",
+   "t": "LES.xposts-memory-model-owns-unilaterally",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ctm-ai-workspace",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-decompilation-is-readback",
+   "t": "LES.sonnet-followup-new-model-regime",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-decompilation-is-readback",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ecosystem-bounded-services-governance",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ecosystem-bounded-services-governance",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-formal-papers-notes-and-wrong-theorem",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ho-clm-provenance-case",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ho-clm-provenance-case",
+   "t": "LES.sonnet-verdict-provenance-per-part",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-horizon-consulted-not-carried",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-horizon-consulted-not-carried",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-interoperable-context",
+   "t": "LES.fusion-of-horizons",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-latent-reasoning-dynamics",
+   "t": "LES.plausibility-over-accuracy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-lean-verification-language",
+   "t": "LES.sonnet-followup-bridge-overreaches",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-lean-verification-language",
+   "t": "LES.sonnet-verdict-restatement-ranked-tests",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-memory-model-owns-unilaterally",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-memory-model-owns-unilaterally",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-miller-swarm-psychology",
+   "t": "LES.retrieval-is-evidence-not-verdict",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-miller-swarm-psychology",
+   "t": "LES.sonnet-followup-episode-sycophancy-hole",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-miller-swarm-psychology",
+   "t": "LES.sycophancy-and-lora-failures-as-hitchhiking",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-norm-enforcement-reliability",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-norm-enforcement-reliability",
+   "t": "LES.single-metric-games-closed-loop",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-norm-enforcement-reliability",
+   "t": "LES.xposts-decompilation-is-readback",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-quail-trace-query",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-quail-trace-query",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-refusal-not-absence",
+   "t": "CHK.verify-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-refusal-not-absence",
+   "t": "LES.sonnet-followup-bridge-overreaches",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ren-mailbox-fencing-versioned-context",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-ren-mailbox-fencing-versioned-context",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-safe-ai-act-gloss",
+   "t": "LES.motive-is-not-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-science-wiki-maintenance",
+   "t": "LES.potterlab-list-stale-entries",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-symbolic-harness",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-timeout-is-not-zero",
+   "t": "LES.sonnet-followup-new-model-regime",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-timeout-is-not-zero",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-tiny-models-checkable-algorithms",
+   "t": "LES.parzival-coherence-physics-mapping-onto-the-work",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-tiny-models-checkable-algorithms",
+   "t": "LES.sonnet-verdict-poc-audit",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-trace-analytics-unowned-gap",
+   "t": "LES.horizon-is-prior",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-trace-analytics-unowned-gap",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-tracepress-extraction-not-storage",
+   "t": "LES.sonnet-followup-staged-plan-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-tracepress-extraction-not-storage",
+   "t": "LES.xposts-trace-analytics-unowned-gap",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-vibe-evaling",
+   "t": "LES.evaluation-interactive-process-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.xposts-vibe-evaling",
+   "t": "LES.iris-verifies-it-does-not-govern",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.yanai-semantic-collapse-nature-mi",
+   "t": "LES.neuralese-shared-horizon-without-language",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.yanai-semantic-collapse-nature-mi",
+   "t": "LES.persistence-is-the-seam",
+   "rel": "derived_from"
+  },
+  {
+   "s": "LES.yanai-semantic-collapse-nature-mi",
+   "t": "LES.semantic-collapse-language-only-sharing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "MST.codemode-errors-teach",
+   "t": "LES.errors-teach",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.log-tail-misreads",
+   "t": "LES.tail-is-not-truth",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.provenance-hole",
+   "t": "LES.behavior-is-not-schema",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.reasoning-effort-parse",
+   "t": "LES.reasoning-effort-fixed-in-code",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.sandbox-run-masked-failure",
+   "t": "LES.identifier-copied-not-retyped",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.test-fix-unformatted",
+   "t": "LES.format-before-handoff",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-1-nested-command",
+   "t": "LES.runner-not-mocked",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-2-cmd-launch",
+   "t": "LES.oracle-exercises-real-path",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-3-output-swallowed",
+   "t": "LES.captured-output-kept",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-4-wrong-directory",
+   "t": "LES.runner-working-directory-explicit",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-5-untrusted-workspace",
+   "t": "LES.launch-flags-loaded",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-bug-6-prompt-branch",
+   "t": "LES.working-tree-on-prompt-branch",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-cascade-unfiltered-runs",
+   "t": "LES.watcher-runs-prompts-only",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-config-placeholder",
+   "t": "LES.no-placeholder-in-copy-snippet",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-prompt-2-filename",
+   "t": "LES.retry-filename-ends-prompt",
+   "rel": "lesson"
+  },
+  {
+   "s": "MST.watcher-seen-list-crash",
+   "t": "LES.never-edit-watcher-state-live",
+   "rel": "lesson"
+  },
+  {
+   "s": "REQ.asclepius-cage",
+   "t": "DEC.asclepius-cage",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-chamber",
+   "t": "DEC.asclepius-chamber",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-diagnosis-record",
+   "t": "DEC.asclepius-diagnosis-record",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-human-gates",
+   "t": "DEC.asclepius-human-gates",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-ladder",
+   "t": "DEC.asclepius-ladder",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-localization",
+   "t": "DEC.asclepius-localization",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-no-kill",
+   "t": "DEC.asclepius-no-kill",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-semantic-rollback",
+   "t": "DEC.asclepius-semantic-rollback",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.asclepius-verdicts",
+   "t": "DEC.asclepius-verdicts",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.autonomy",
+   "t": "DEC.autonomy-levels",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.broken-step",
+   "t": "DEC.find-the-broken-step",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.build-order",
+   "t": "DEC.build-order",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.challenge-the-frame",
+   "t": "DEC.challenge-the-frame",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.close-a-gap",
+   "t": "DEC.close-a-gap",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.co-work-safeguards",
+   "t": "DEC.co-work-safeguards",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.context-selection",
+   "t": "STL.task-context-manifest",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.control-classification",
+   "t": "STL.validation-enforcement-authority",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.cost-rules",
+   "t": "DEC.cost-rules",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.currency",
+   "t": "DEC.keep-current",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.daemon",
+   "t": "DEC.daemon-hardened",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.decision-conformance",
+   "t": "DEC.decision-conformance",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.delegation",
+   "t": "DEC.delegation",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.do-not-use",
+   "t": "DEC.winterrose-exclusion",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.efficiency",
+   "t": "DEC.efficiency-check",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.falsification",
+   "t": "STEP.06",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.filing",
+   "t": "STEP.07",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.graduation",
+   "t": "STL.obsidian-second-brain",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.human-machine-map",
+   "t": "DEC.human-machine-map",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.implement",
+   "t": "STEP.05",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.l5",
+   "t": "DEC.l5",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.ledger",
+   "t": "STEP.07",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.live-drill",
+   "t": "DEC.live-drills",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-check-shapes",
+   "t": "DEC.mars-harness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-controlarena",
+   "t": "DEC.mars-controlarena",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-harness",
+   "t": "DEC.mars-harness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-host-alias",
+   "t": "DEC.proxy-contract",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-live-tunnel",
+   "t": "DEC.claim-vs-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-oracle-discipline",
+   "t": "DEC.mars-harness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-patterns",
+   "t": "DEC.mars-harness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mars-sequencing",
+   "t": "DEC.mars-sequencing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.meta-context",
+   "t": "DEC.meta-context",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.mistakes-log",
+   "t": "DEC.mistakes-log",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.model-routing",
+   "t": "DEC.model-routing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.naming",
+   "t": "DEC.intended-mark",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.negative-space",
+   "t": "DEC.negative-space",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.new-decision",
+   "t": "DEC.new-decision-filing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.new-implementation",
+   "t": "DEC.new-implementation-filing",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.no-third-source",
+   "t": "DEC.no-third-source",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.part-b-fold-keeps-redirected",
+   "t": "DEC.part-b-fold-keeps-redirected",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.plan-gate",
+   "t": "STEP.02",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.prompt-kind",
+   "t": "DEC.prompt-kinds",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.proxy-contract",
+   "t": "DEC.proxy-contract",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.rehabilitation",
+   "t": "DEC.rehabilitation-chamber",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.repo-spec-precedence",
+   "t": "DEC.repo-spec-precedence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.representation-parity",
+   "t": "STL.canonical-markdown-projection",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.review-pass",
+   "t": "STEP.06",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.rules-as-checks",
+   "t": "DEC.rules-as-checks",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.save-real-data",
+   "t": "DEC.save-real-data",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.schema",
+   "t": "DEC.schema-six-tables",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.schema-valid-not-verified",
+   "t": "STL.validation-enforcement-authority",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.schema-valid-not-verified",
+   "t": "STL.yeemio",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.scope",
+   "t": "DEC.claim-check-scope",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.scroll-privacy",
+   "t": "DEC.scroll-privacy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.spec",
+   "t": "STEP.03",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.station-first",
+   "t": "STEP.01",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.steals",
+   "t": "DEC.steals-take-and-not-take",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.steer",
+   "t": "DEC.steer-first",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.study-buddy",
+   "t": "DEC.study-buddy",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.swarm-map-honesty",
+   "t": "DEC.swarm-map-honesty",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.teach-back",
+   "t": "STEP.05",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.teach-back",
+   "t": "STL.machine-hermeneutics",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.test-first",
+   "t": "STEP.04",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.ticketing-github-issues",
+   "t": "DEC.ticketing-github-issues",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.trace-completeness",
+   "t": "STL.stable-traceability",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.uniqueness",
+   "t": "DEC.uniqueness",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.unknown-on-missing-evidence",
+   "t": "DEC.unknown-on-missing-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.verify-evidence",
+   "t": "DEC.claim-vs-evidence",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.verify-evidence",
+   "t": "DEC.no-llm-as-judge",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.verify-evidence",
+   "t": "DEC.stop-on-incorrect",
+   "rel": "derived_from"
+  },
+  {
+   "s": "REQ.visual-model",
+   "t": "DEC.visual-model",
+   "rel": "derived_from"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.L5",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.autonomy",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.meta-context",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.negative-space",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.repo-spec-precedence",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.rules-as-checks",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.scroll-privacy",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.unknown-on-missing-evidence",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "CHK.verify-evidence",
+   "rel": "always"
+  },
+  {
+   "s": "STEP.01",
+   "t": "DEC.one-product",
+   "rel": "always"
+  }
+ ]
+}
