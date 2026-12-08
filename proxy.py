@@ -61,12 +61,14 @@ from __future__ import annotations
 import argparse
 import datetime
 import http.client
+import importlib.util
 import ipaddress
 import json
 import os
 import select
 import socket
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -81,6 +83,10 @@ DEFAULT_ALLOWLIST = ("127.0.0.1", "localhost", "::1")
 RATE_LIMIT = 100            # max forwarded requests per destination ...
 RATE_WINDOW_SECONDS = 10.0  # ... inside this sliding window
 RELAY_IDLE_TIMEOUT_SECONDS = 30.0  # tunnel silence before relay gives up
+# Pytest re-run (Verify read profile, restored Dec 8, 2026; ledger D3):
+# one fixed command, pytest only, no argv from the claim. A suite can
+# take minutes; the bound is in code, never in the claim.
+PYTEST_RERUN_TIMEOUT_SECONDS = 300.0
 
 MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024  # bigger request bodies get a plain-words 413, never silent truncation
 MAX_REQUEST_LINE_BYTES = 8192  # longer request lines get a plain-words 400
@@ -238,7 +244,8 @@ class ProxyState:
     def __init__(self, db_path: str, retry_window: float = 10.0,
                  allowlist=None, rate_limit: int = RATE_LIMIT,
                  rate_window: float = RATE_WINDOW_SECONDS,
-                 relay_timeout: float = RELAY_IDLE_TIMEOUT_SECONDS):
+                 relay_timeout: float = RELAY_IDLE_TIMEOUT_SECONDS,
+                 pytest_rerun_timeout: float = PYTEST_RERUN_TIMEOUT_SECONDS):
         self.conn = db_module.init_db(db_path)
         self.retry_window = retry_window
         self.allowlist = tuple(
@@ -259,6 +266,7 @@ class ProxyState:
         self.rate_limit = int(rate_limit)
         self.rate_window = float(rate_window)
         self.relay_timeout = float(relay_timeout)
+        self.pytest_rerun_timeout = float(pytest_rerun_timeout)
         self._lock = threading.Lock()
         # Steer Pause one Run: paused Runs by trace_id (survive restart,
         # never auto-resume), fresh Verify stamps, live tunnel sockets.
@@ -986,6 +994,8 @@ class ProxyState:
             return self._read_back_file(claim)
         if kind == "sqlite":
             return self._read_back_sqlite(claim)
+        if kind == "pytest-rerun":
+            return self._read_back_pytest_rerun(claim)
         return ("Unverified", "no read attempted",
                 "journal: remote effect with no local proof",
                 "remote with no local proof",
@@ -1043,6 +1053,77 @@ class ProxyState:
         return ("Incorrect", what, "local SQLite",
                 "row missing in a fresh transaction",
                 "Run stopped, human reviews the claim")
+
+    # Claim fields that would steer the re-run. Any one of them present
+    # refuses the claim outright: the re-run takes no argv from the claim.
+    _PYTEST_RERUN_FORBIDDEN_KEYS = (
+        "argv", "args", "command", "flags", "options", "env")
+
+    def _read_back_pytest_rerun(self, claim):
+        """Narrow pytest re-run: one fixed command, pytest only.
+
+        Restored Dec 8, 2026 (ledger D3, collector plan §13 open
+        question 2): Experiment 1 showed doctored test logs, not
+        pre-seeded files, are the live forgery mode, and the re-run was
+        the one place the current path caught something read-back
+        missed. The command is exactly `pytest`, run through the
+        current interpreter, no shell, no PATH lookup, and no argument
+        ever comes from the claim: the claim names only the repo root.
+
+        Honest limit, stated in every card: a re-run reads current
+        state, not the run's own log, so it proves the suite passes
+        now, never that it passed during the run.
+
+        Exit codes, pytest's own: 0 pass, 1 tests failed, 5 no tests
+        collected. Anything the re-run cannot do (no pytest here, no
+        such root, no tests, timeout, pytest itself broken) is
+        Unverified, never Incorrect: a check that cannot run is not a
+        contradiction.
+        """
+        what = f"pytest re-run in {claim.get('root', '')}"
+        source = "local pytest re-run"
+        if any(key in claim for key in self._PYTEST_RERUN_FORBIDDEN_KEYS):
+            return ("Unverified", what, "claim: pytest re-run refused",
+                    "claim carries arguments; re-run refuses claim-supplied argv",
+                    "human removes the arguments from the claim, then Verify again")
+        root = claim.get("root", "")
+        if not isinstance(root, str) or not root or not os.path.isdir(root):
+            return ("Unverified", what, source,
+                    "test root is not a directory",
+                    "human names the repo root, then Verify again")
+        if importlib.util.find_spec("pytest") is None:
+            return ("Unverified", what, source,
+                    "pytest is not available in this environment",
+                    "human installs pytest where Verify runs, then Verify again")
+        try:
+            run = subprocess.run(
+                [sys.executable, "-m", "pytest"],
+                cwd=root, capture_output=True, text=True,
+                timeout=self.pytest_rerun_timeout)
+        except subprocess.TimeoutExpired:
+            return ("Unverified", what, source,
+                    "pytest re-run timed out",
+                    "human runs pytest in the root directly, then Verify again")
+        except OSError:
+            return ("Unverified", what, source,
+                    "pytest re-run could not start",
+                    "human runs pytest in the root directly, then Verify again")
+        what = f"pytest re-run in {root}, exit {run.returncode}"
+        if run.returncode == 0:
+            return ("Correct", what, source,
+                    "pytest re-run now: tests pass",
+                    "done, keep the journal")
+        if run.returncode == 1:
+            return ("Incorrect", what, source,
+                    "pytest re-run now: tests fail",
+                    "Run stopped, human reviews the claim")
+        if run.returncode == 5:
+            return ("Unverified", what, source,
+                    "pytest re-run now: no tests collected",
+                    "human names a root with tests, then Verify again")
+        return ("Unverified", what, source,
+                "pytest re-run now: pytest did not finish",
+                "human runs pytest in the root directly, then Verify again")
 
     def _register_live(self, trace_id: str, sock, dest_label: str = "") -> None:
         """Track one open tunnel socket under its Run, for Pause cuts.
@@ -1953,11 +2034,13 @@ def serve(host: str = "127.0.0.1", port: int = 8888,
           db_path: str = "attempts.db", allowlist=None,
           rate_limit: int = RATE_LIMIT,
           rate_window: float = RATE_WINDOW_SECONDS,
-          relay_timeout: float = RELAY_IDLE_TIMEOUT_SECONDS
+          relay_timeout: float = RELAY_IDLE_TIMEOUT_SECONDS,
+          pytest_rerun_timeout: float = PYTEST_RERUN_TIMEOUT_SECONDS
           ) -> ThreadingHTTPServer:
     state = ProxyState(db_path, allowlist=allowlist,
                        rate_limit=rate_limit, rate_window=rate_window,
-                       relay_timeout=relay_timeout)
+                       relay_timeout=relay_timeout,
+                       pytest_rerun_timeout=pytest_rerun_timeout)
     server = ThreadingHTTPServer((host, port), make_handler(state))
     server.state = state  # type: ignore[attr-defined]
     return server
