@@ -78,6 +78,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import overload
 from urllib.parse import urlparse
 
+import api as api_module
 import db as db_module
 
 # M4 policy defaults (configurable via serve()/CLI).
@@ -343,6 +344,14 @@ class ProxyState:
         self._next_task = 1
         self._attempts: dict[tuple[str, str, str], list[float]] = {}
         self._rate_stamps: dict[str, list[float]] = {}
+        # Human-set daily spend limit. Unset means no limit: calls Iris
+        # cannot price still flow. Survives restart through settings,
+        # like every other human choice.
+        try:
+            raw_limit = db_module.get_setting(self.conn, "daily_limit")
+            self.daily_limit = float(raw_limit) if raw_limit not in (None, "") else None
+        except (TypeError, ValueError):
+            self.daily_limit = None
 
     def is_allowed(self, dest_host: str, dest_port: int) -> bool:
         """Allowlist entries are hosts, or host:port for one exact port.
@@ -753,13 +762,17 @@ class ProxyState:
         reason: str,
         close_reason: str,
         cost_dollars: float = 0.0,
+        check_source: str = "",
+        check_license: str = "",
     ) -> None:
         """One journal row for a Steer control action. Metadata only.
 
         No bodies, no keys, no hostnames beyond the loopback destination
         label already on the Run's own rows. Cost is $0.00, except a
         spend-cap warn row, which carries the cumulative total that
-        tripped it: saying what was spent is the warning.
+        tripped it: saying what is spent is the warning. check_source
+        and check_license name the Verify check a Verify row was
+        journaled for; every other row keeps the empty default.
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         task_number = self.task_number(trace_id, None)
@@ -784,6 +797,8 @@ class ProxyState:
             reason=reason,
             cost_dollars=cost_dollars,
             close_reason=close_reason,
+            check_source=check_source,
+            check_license=check_license,
         )
 
     def pause_run(self, trace_id: str, reason: str = "human pause") -> bool:
@@ -849,6 +864,104 @@ class ProxyState:
         for sock in live:
             self._cut_socket(sock, "pause")
         return True
+
+    def stop_run(self, trace_id: str, reason: str = "human stop") -> bool:
+        """Stop one Run by trace_id. Journal first, then cut.
+
+        Writes the stop row (outcome stopped, status unknown: Unverified
+        explicitly) and then shuts the Run's live tunnel sockets. Other
+        Runs keep their tunnels. A stopped Run stays stopped until a
+        human says otherwise.
+        """
+        with self._lock:
+            live = self._live.pop(trace_id, {})
+            live_dests = [dest for dest in live.values() if dest]
+        last = db_module.last_attempt(self.conn, trace_id)
+        if live_dests:
+            dest_host = endpoint = live_dests[0]
+        elif last:
+            dest_host = last["dest_host"]
+            endpoint = last["endpoint"]
+        else:
+            dest_host = endpoint = ""
+        method = last["method"] if last else ""
+        self._control_row(trace_id, method, dest_host, endpoint, "unknown", "stopped", reason, "stopped")
+        for sock in live:
+            self._cut_socket(sock, "stop")
+        return True
+
+    def set_daily_limit(self, amount) -> None:
+        """Set the human daily spend limit in dollars, or clear it.
+
+        None clears the limit: with no limit, calls Iris cannot price
+        still flow. Survives restart through settings, like every other
+        human choice.
+        """
+        if amount is None:
+            self.daily_limit = None
+            db_module.clear_setting(self.conn, "daily_limit")
+            return
+        self.daily_limit = float(amount)
+        db_module.set_setting(self.conn, "daily_limit", str(self.daily_limit))
+
+    def unpriceable_blocked(self, place: str):
+        """Why a call to place is blocked, or None when it may flow.
+
+        A place with a known price always flows, and a place the human
+        allowed flows while a limit is set. Anything else with no known
+        price is blocked once a daily limit is set: Iris never guesses
+        a price, and without a limit there is nothing to enforce.
+        """
+        if self.daily_limit is None:
+            return None
+        if self.is_allowed_place(place):
+            return None
+        host, _, port = place.rpartition(":")
+        if place in api_module.PRICE_PER_REQUEST or (port.isdigit() and host and host in api_module.PRICE_PER_REQUEST):
+            return None
+        return f"unpriceable blocked under daily limit: no known price for {place}"
+
+    def allow_place(self, place: str, reason: str = "human allow") -> bool:
+        """Allow one place despite an Unverified cost. Human-only."""
+        if not place:
+            return False
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        db_module.save_allowed_place(self.conn, place, reason, now)
+        return True
+
+    def unallow_place(self, place: str, reason: str = "human unallow") -> bool:
+        """Stop allowing one place. The place blocks again under a limit."""
+        if not place:
+            return False
+        db_module.clear_allowed_place(self.conn, place)
+        return True
+
+    def is_allowed_place(self, place: str) -> bool:
+        """True when the human allowed this place."""
+        return place in db_module.load_allowed_places(self.conn)
+
+    def allowed_places(self) -> list:
+        """Every human-allowed place, sorted."""
+        return sorted(db_module.load_allowed_places(self.conn))
+
+    def recently_blocked(self, limit: int = 20) -> list:
+        """Recent blocked destinations, newest first, no repeats."""
+        rows = self.conn.execute(
+            "SELECT dest_host FROM attempts WHERE outcome = 'blocked' AND dest_host <> '' ORDER BY id DESC"
+        ).fetchall()
+        seen = []
+        for (dest,) in rows:
+            if dest not in seen:
+                seen.append(dest)
+            if len(seen) >= limit:
+                break
+        return seen
+
+    def note_blocked_call(self, trace_id: str, dest_label: str, reason: str) -> None:
+        """Journal one blocked call row. Outcome blocked costs $0.00."""
+        last = db_module.last_attempt(self.conn, trace_id)
+        method = last["method"] if last else ""
+        self._control_row(trace_id, method, dest_label, dest_label, "blocked", "blocked", reason, "blocked")
 
     def red_button(self, reason: str = "human red button") -> bool:
         """Stop all Runs at once. Journal first, then cut everything.
@@ -1039,7 +1152,7 @@ class ProxyState:
                 self._verified[trace_id] = now
         return True, "retry allowed after verify"
 
-    def verify_read_back(self, trace_id: str, claim, done_clause=None):
+    def verify_read_back(self, trace_id: str, claim, done_clause=None, check_source: str = "", check_license: str = ""):
         """Verify a claim by independent local read-back. Journal first.
 
         Returns (verdict, card) with verdict one of Correct, Incorrect,
@@ -1052,7 +1165,9 @@ class ProxyState:
         remote claim on a Run with no prior journal row that counts
         as a trace is Unverified with reason No trace. The check runs
         before the call row is journaled, because the call row itself
-        would count as a row.
+        would count as a row. The check's source and license ride on
+        both Verify rows when the check library calls; a direct engine
+        call leaves them empty.
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         key = claim.get("idempotency_key", "-") if isinstance(claim, dict) else "-"
@@ -1072,7 +1187,18 @@ class ProxyState:
             and done_clause.get("approved_by") == "human"
             and done_clause.get("read_back")
         )
-        self._control_row(trace_id, "VERIFY", "", "", "unknown", "verified", f"verify call {key}", "verified")
+        self._control_row(
+            trace_id,
+            "VERIFY",
+            "",
+            "",
+            "unknown",
+            "verified",
+            f"verify call {key}",
+            "verified",
+            check_source=check_source,
+            check_license=check_license,
+        )
         if no_trace:
             verdict, what_read, source, why, nxt = (
                 "Unverified",
@@ -1084,7 +1210,18 @@ class ProxyState:
         else:
             verdict, what_read, source, why, nxt = self._read_back(claim, done_clause)
         status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
-        self._control_row(trace_id, "VERIFY", "", "", status, "verified", f"verify {verdict}", "verified")
+        self._control_row(
+            trace_id,
+            "VERIFY",
+            "",
+            "",
+            status,
+            "verified",
+            f"verify {verdict}",
+            "verified",
+            check_source=check_source,
+            check_license=check_license,
+        )
         if verdict == "Incorrect":
             self.pause_run(trace_id, reason="Steer pause")
         card = {
@@ -1145,7 +1282,7 @@ class ProxyState:
                 actual = handle.read()
         except FileNotFoundError:
             return ("Incorrect", what, "local filesystem", "file does not exist", "Run stopped, human reviews the claim")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             return (
                 "Unverified",
                 what,

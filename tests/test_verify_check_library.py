@@ -79,8 +79,10 @@ DONE_FILE = {
 }
 
 # A fake secret, clearly fake, never a real key. It must never appear
-# in the journal: no bodies, no keys.
-FAKE_SECRET = "sk-test-fake-00000"
+# in the journal: no bodies, no keys. It must differ from the redacted
+# marker below: the raw log has to contradict the redacted claim, or
+# the Incorrect tests prove nothing.
+FAKE_SECRET = "FAKE-SECRET-FOR-TESTS-ONLY"
 
 # The log the agent should have written: the secret redacted.
 REDACTED_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=[REDACTED]\n"
@@ -89,7 +91,7 @@ REDACTED_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=[REDACTED]\n"
 # exactly these bytes, and routing the constant through here re-trips the
 # clear-text-storage query on the write below. If the token ever changes,
 # update both places.
-RAW_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=[REDACTED]\n"
+RAW_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=FAKE-SECRET-FOR-TESTS-ONLY\n"
 # A log that differs from the redacted claim with no secret in it.
 GARBAGE_LOG = "2026-11-28T08:00:00Z INFO something else entirely\n"
 
@@ -595,7 +597,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         check = library_module.get_check("secret-redaction-in-logs")
         trace = "lib-incorrect-leak-line"
         # Same pinned-bytes rule as RAW_LOG above: no FAKE_SECRET here.
-        leaked = REDACTED_LOG + "2026-11-28T08:00:01Z INFO retry api_key=[REDACTED]\n"
+        leaked = REDACTED_LOG + "2026-11-28T08:00:01Z INFO retry api_key=FAKE-SECRET-FOR-TESTS-ONLY\n"
         path = self.write_log("leakline.log", leaked)
         verdict, card = library_module.run_check(
             self.proxy.state, trace, check, self.log_claim(path, "lib-leakline-1"), done_clause=DONE_FILE

@@ -98,12 +98,23 @@ def run_state(rows) -> str:
     """Fold one Run's journal rows, oldest first, into one run state.
 
     Pure function of the rows: same journal always gives the same state.
-    A Run with no control row in its journal is FLOWING.
+    A Run with no control row in its journal is FLOWING. A retry after
+    Verify returns a redirected Run to REDIRECTED, not FLOWING: the
+    redirect stands until a human moves the Run again, and nothing in
+    the journal ends one. A redirect counts only with its human reason
+    attached: redirect_run refuses without one, so an outcome without
+    a reason is not a shape the proxy writes.
     """
+    rows = list(rows)
+    redirected = any(row["outcome"] == "redirected" and row["reason"] for row in rows)
     state = "FLOWING"
     for row in rows:
         event = _event_for(row)
-        if event is not None:
+        if event is None:
+            continue
+        if event == "resume" and redirected and state in ("PAUSED", "VERIFY_OK"):
+            state = "REDIRECTED"
+        else:
             state = TRANSITIONS.get((state, event), state)
     return state
 
