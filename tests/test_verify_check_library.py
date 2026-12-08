@@ -260,7 +260,9 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         """
         path = os.path.join(self.tmp.name, name)
         with open(path, "w", encoding="utf-8", newline="\n") as proof:
-            proof.write(text)
+            # Fixture only: FAKE_SECRET is synthetic (see lines 81-88) and a
+            # raw-secret log must exist so the checker can prove it flags it.
+            proof.write(text)  # codeql-suppress py/clear-text-storage-sensitive-data
             proof.flush()
             os.fsync(proof.fileno())
         return path

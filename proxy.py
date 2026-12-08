@@ -21,9 +21,10 @@ after the window passes, requests pass again. Blocked and
 rate-limited attempts still log trace, destination, method, status,
 and latency, with zero forwarded bytes. No TLS decryption (as M2).
 
-Trace ID: an incoming X-Trace-Id is forwarded unchanged; if absent one
-is generated, added to the upstream request, and returned to the client
-in the X-Trace-Id response header.
+Trace ID: an incoming X-Trace-Id is forwarded once it is CR/LF-clean;
+a value with a carriage return or newline is replaced, never echoed;
+if absent one is generated, added to the upstream request, and returned
+to the client in the X-Trace-Id response header.
 
 Never logged: Authorization / API-key headers and request/response
 bodies. Token counts are recorded only when the upstream JSON response
@@ -194,6 +195,19 @@ def _format_label(host: str, port: int | None) -> str:
     if ":" in host and not host.startswith("["):
         return f"[{host}]:{port}"
     return f"{host}:{port}"
+
+
+def _clean_trace_id(value: str | None) -> str:
+    """One safe trace id: the incoming value, or a fresh one.
+
+    The proxy echoes X-Trace-Id on every refusal and forwards it
+    upstream, so raw CR/LF in it would split a response. Clean once
+    here and every send site below is covered. A value with a
+    carriage return or newline is replaced, never echoed.
+    """
+    if value and "\r" not in value and "\n" not in value:
+        return value
+    return str(uuid.uuid4())
 
 
 def _normalize_host(text: str) -> str:
@@ -1300,7 +1314,7 @@ def make_handler(state: ProxyState):
         # -- M2: CONNECT tunnelling, bytes only, never decrypted. -----
         def do_CONNECT(self):
             start = time.perf_counter()
-            trace_id = self.headers.get("X-Trace-Id") or str(uuid.uuid4())
+            trace_id = _clean_trace_id(self.headers.get("X-Trace-Id"))
             try:
                 dest_host, dest_port = _split_authority(self.path, 443)
             except ValueError:
@@ -1607,7 +1621,7 @@ def make_handler(state: ProxyState):
                     self._refused_start = time.perf_counter()
                 headers = getattr(self, "headers", None) or {}
                 get = headers.get if hasattr(headers, "get") else (lambda k, d=None: d)
-                trace_id = get("X-Trace-Id") or str(uuid.uuid4())
+                trace_id = _clean_trace_id(get("X-Trace-Id"))
                 body = (f"{self.command} is not supported by this proxy, request not forwarded by proxy\n").encode()
                 self._refused(
                     501, "failure", "unimplemented_method", get("Host") or "", self.path or "", body, trace_id=trace_id
@@ -1625,7 +1639,7 @@ def make_handler(state: ProxyState):
             reconciles under paused instead of failure.
             """
             if trace_id is None:
-                trace_id = self.headers.get("X-Trace-Id") or str(uuid.uuid4())
+                trace_id = _clean_trace_id(self.headers.get("X-Trace-Id"))
             task_number = state.task_number(trace_id, self.headers.get("X-Task-Number"))
             attempt = state.peek_attempt(trace_id, endpoint, self.command if hasattr(self, "command") else "")
             strategy = self.headers.get("X-Strategy") or "proxy"
@@ -1756,7 +1770,7 @@ def make_handler(state: ProxyState):
         def _handle(self):
             start = time.perf_counter()
             self._refused_start = start
-            trace_id = self.headers.get("X-Trace-Id") or str(uuid.uuid4())
+            trace_id = _clean_trace_id(self.headers.get("X-Trace-Id"))
             if len(self.requestline) > MAX_REQUEST_LINE_BYTES:
                 self._refused(
                     400,
@@ -1847,6 +1861,9 @@ def make_handler(state: ProxyState):
                 else:
                     dest_host, dest_port = new_host, new_port
                     dest_label = target
+                    if not state.is_allowed(dest_host, dest_port):
+                        reject(403, "blocked", "not_allowlisted", close_reason="blocked_allowlist")
+                        return
             cap = state.cap_rule(dest_label)
             if cap is not None:
                 total = state.capped_total(dest_label)

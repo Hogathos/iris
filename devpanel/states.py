@@ -123,6 +123,43 @@ def verdict_for(rows) -> str:
     return "Unverified"
 
 
+def claims_rollup(claims) -> str:
+    """One verdict for a Run from its checked claims, oldest first.
+
+    Any claim Incorrect: Incorrect. None Incorrect, any Unverified:
+    Unverified. All claims Correct: Correct. No claim checked yet:
+    Not checked yet, in plain gray text, with no mark.
+    """
+    verdicts = [claim.get("verdict", "") for claim in claims or []]
+    if not verdicts:
+        return "Not checked yet"
+    if "Incorrect" in verdicts:
+        return "Incorrect"
+    if "Unverified" in verdicts:
+        return "Unverified"
+    if all(verdict == "Correct" for verdict in verdicts):
+        return "Correct"
+    return "Unverified"
+
+
+def status_word(state: str, finished: bool = False) -> str:
+    """The Status cell word for a run state: plain words only.
+
+    Running, Paused, Stopped, Finished. A redirected Run still works,
+    so it reads Running. A checked-clean Run held for a human reads
+    Paused. Cap-blocked and red-button Runs read Stopped.
+    """
+    if state == "STOPPED" or state == "BLOCKED":
+        return "Stopped"
+    if state == "PAUSED":
+        return "Paused"
+    if state == "VERIFY_OK":
+        return "Finished" if finished else "Paused"
+    if finished:
+        return "Finished"
+    return "Running"
+
+
 def next_step(state: str, verdict: str) -> str:
     """One plain-words next step for a Run, from its state and verdict."""
     if state == "FLOWING" and verdict == "Unverified":
