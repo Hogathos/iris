@@ -1436,6 +1436,8 @@ def make_handler(state: ProxyState):
                 attempt = state.peek_attempt(trace_id, endpoint, "CONNECT")
                 log_connect("unknown", "paused", rule["reason"], 503, 0, 0, "paused")
                 self.send_response(503)
+                # trace_id is the _clean_trace_id return, CR/LF stripped.
+                # codeql[py/http-response-splitting]
                 self.send_header("X-Trace-Id", trace_id)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
