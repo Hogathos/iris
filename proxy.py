@@ -21,8 +21,8 @@ after the window passes, requests pass again. Blocked and
 rate-limited attempts still log trace, destination, method, status,
 and latency, with zero forwarded bytes. No TLS decryption (as M2).
 
-Trace ID: an incoming X-Trace-Id is forwarded once it is CR/LF-clean;
-a value with a carriage return or newline is replaced, never echoed;
+Trace ID: an incoming X-Trace-Id is forwarded with CR/LF stripped;
+a line break would split the answer, and real ids never hold one;
 if absent one is generated, added to the upstream request, and returned
 to the client in the X-Trace-Id response header.
 
@@ -198,16 +198,14 @@ def _format_label(host: str, port: int | None) -> str:
 
 
 def _clean_trace_id(value: str | None) -> str:
-    """One safe trace id: the incoming value, or a fresh one.
+    """One safe trace id: the incoming value with CR/LF stripped.
 
-    The proxy echoes X-Trace-Id on every refusal and forwards it
-    upstream, so raw CR/LF in it would split a response. Clean once
-    here and every send site below is covered. A value with a
-    carriage return or newline is replaced, never echoed.
+    A request header can carry a line break, which would split the
+    answer when Iris repeats it in X-Trace-Id. Strip those at the
+    door: real ids never hold one. Clean once here and every send
+    site below is covered.
     """
-    if value and "\r" not in value and "\n" not in value:
-        return value
-    return str(uuid.uuid4())
+    return (value or str(uuid.uuid4())).replace("\r", "").replace("\n", "")
 
 
 def _normalize_host(text: str) -> str:
