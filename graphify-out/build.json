@@ -1,7 +1,7 @@
 {
- "built_at_commit": "67e89f0c842a5fd515d0627a02ef179ae7305e7b",
- "built_at": "2026-12-07T21:19:47.408187Z",
+ "built_at_commit": "d67b0fff610ae7c37610201775e6fbda55435149",
+ "built_at": "2026-12-08T14:21:24.325197Z",
  "graphify_version": "0.9.124",
  "code_only": false,
- "graph_sha256": "2fedef83dbffe4f5f1750a4833206c1162b0aa85d5b2ca434a8b200c51e087c3"
+ "graph_sha256": "25c085e22c6fa38de4c4a8a8c8cef40000a92edb14ae42225eb9d5c109840920"
 }
