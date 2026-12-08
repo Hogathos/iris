@@ -532,7 +532,9 @@ class PlainHttpBenchTest(unittest.TestCase):
         band_proxy, db_path = self._band_proxy("band_plain")
         port = band_proxy.server_address[1]
         with mock.patch.dict(api_module.PRICE_PER_REQUEST, {"127.0.0.1": BAND_PRICE}):
-            self.assertTrue(band_proxy.state.set_cap(self.dest_b, BAND_CAP, reason="human cap"), "harness: the cap did not land")
+            self.assertTrue(
+                band_proxy.state.set_cap(self.dest_b, BAND_CAP, reason="human cap"), "harness: the cap did not land"
+            )
             for _ in range(BAND_ALLOWED_BEFORE_WARN + 2):
                 self.assertEqual(self.call(self.base_b, port, trace), 200)
             self.assertEqual(self.call(self.base_b, port, trace), 503, "the request at the cap must be blocked")

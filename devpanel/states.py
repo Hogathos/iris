@@ -10,12 +10,12 @@ States are Pause, Redirect, Red button, Verify, spend cap warn, spend
 cap block, Unverified, Correct, Incorrect: named states, plain words,
 no scores, no percentages.
 """
+
 from __future__ import annotations
 
 # Run states. FLOWING means traffic may move for this Run. VERIFY_OK
 # means checked clean and waiting on a human to let it go again.
-STATES = ("FLOWING", "PAUSED", "REDIRECTED", "STOPPED", "VERIFY_OK",
-          "WARNED", "BLOCKED")
+STATES = ("FLOWING", "PAUSED", "REDIRECTED", "STOPPED", "VERIFY_OK", "WARNED", "BLOCKED")
 
 # Verdicts. Unverified is the honest default: a claim without a
 # read back was never checked, so it is never Correct.
@@ -89,8 +89,7 @@ def _event_for(row) -> str | None:
     # did resume old Runs; new lifts write no per-Run row.
     if outcome == "" and reason.startswith("verify ok"):
         return "verify_ok"
-    if outcome == "" and reason in ("retry allowed after verify",
-                                    "cap lifted"):
+    if outcome == "" and reason in ("retry allowed after verify", "cap lifted"):
         return "resume"
     return None
 
@@ -139,11 +138,9 @@ def next_step(state: str, verdict: str) -> str:
     if state == "STOPPED":
         return "Run is stopped. It stays stopped until a human says otherwise."
     if state == "WARNED":
-        return ("Money spent at 80% of cap. Run continues. "
-                "Watch spend and prepare to pause if it reaches the cap.")
+        return "Money spent at 80% of cap. Run continues. Watch spend and prepare to pause if it reaches the cap."
     if state == "BLOCKED":
-        return ("Run blocked at 100% of cap. "
-                "Verify it, then a human must unblock it before it flows again.")
+        return "Run blocked at 100% of cap. Verify it, then a human must unblock it before it flows again."
     return "Run state unknown. Ask a human before it moves again."
 
 
@@ -157,9 +154,7 @@ def pause_button_live(state: str) -> tuple:
     if state == "REDIRECTED":
         return True, "Redirected Run is still running. Pause it now."
     if state == "BLOCKED":
-        return (False,
-                "Blocked at 100% of cap, a human must check it again, "
-                "then unblock after Verify")
+        return (False, "Blocked at 100% of cap, a human must check it again, then unblock after Verify")
     if state == "VERIFY_OK":
         return False, "Run is checked clean, waiting for a human to let it go."
     if state in STATES:

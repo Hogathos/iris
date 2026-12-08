@@ -168,7 +168,9 @@ class VerifyFoldTest(unittest.TestCase):
             "pause then redirect then Verify must also read VERIFY_OK",
         )
         self.assertEqual(
-            states_module.run_state([pause, redirect, verify, resume]), "REDIRECTED", "after the retry the redirected Run stays REDIRECTED"
+            states_module.run_state([pause, redirect, verify, resume]),
+            "REDIRECTED",
+            "after the retry the redirected Run stays REDIRECTED",
         )
         self.assertEqual(
             states_module.run_state([pause, redirect, verify, held_attempt]),

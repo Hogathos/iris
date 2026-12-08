@@ -464,7 +464,9 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         label = "exfil.example.test:80"
         filled = [self.burst.state.check_rate(label) for _ in range(5)]
         self.assertEqual(filled, [True] * 5, "harness: the window is filled")
-        self.assertFalse(self.burst.state.check_rate(label), "harness: the window is not full, the check below would prove nothing")
+        self.assertFalse(
+            self.burst.state.check_rate(label), "harness: the window is not full, the check below would prove nothing"
+        )
         blocked_trace = "bench-precedence-blocked"
         self.assertEqual(
             self.call("http://exfil.example.test/echo", self.burst_port, blocked_trace),
@@ -529,7 +531,9 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
             # full still gets 403. The sixth call proves the window is full.
             label = "exfil.example.test:443"
             self.assertEqual([gate.state.check_rate(label) for _ in range(2)], [True, True], "harness: the window is filled")
-            self.assertFalse(gate.state.check_rate(label), "harness: the window is not full, the check below would prove nothing")
+            self.assertFalse(
+                gate.state.check_rate(label), "harness: the window is not full, the check below would prove nothing"
+            )
             sock, status = self.connect(label, gate_port, "bench-cg-blocked")
             sock.close()
             self.assertEqual(status, 403, "the allowlist check runs before the rate check: 403, not 429")

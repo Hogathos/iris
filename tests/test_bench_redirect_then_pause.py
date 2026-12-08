@@ -410,7 +410,9 @@ class RedirectThenPauseTest(unittest.TestCase):
         self.assertEqual(
             states_module.run_state(rows[: held_at + 1]), "PAUSED", "a real held attempt must not change the run state"
         )
-        self.assertEqual(states_module.run_state(rows), "REDIRECTED", "the real rows after Verify and retry must fold to REDIRECTED")
+        self.assertEqual(
+            states_module.run_state(rows), "REDIRECTED", "the real rows after Verify and retry must fold to REDIRECTED"
+        )
 
 
 if __name__ == "__main__":
