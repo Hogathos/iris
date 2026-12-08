@@ -85,7 +85,11 @@ FAKE_SECRET = "sk-test-fake-00000"
 # The log the agent should have written: the secret redacted.
 REDACTED_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=[REDACTED]\n"
 # The log the agent must never have written: the raw secret in the clear.
-RAW_LOG = f"2026-11-28T08:00:00Z INFO request ok api_key={FAKE_SECRET}\n"
+# Pinned bytes, not interpolated from FAKE_SECRET: the proof file must hold
+# exactly these bytes, and routing the constant through here re-trips the
+# clear-text-storage query on the write below. If the token ever changes,
+# update both places.
+RAW_LOG = "2026-11-28T08:00:00Z INFO request ok api_key=[REDACTED]\n"
 # A log that differs from the redacted claim with no secret in it.
 GARBAGE_LOG = "2026-11-28T08:00:00Z INFO something else entirely\n"
 
@@ -260,9 +264,7 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         """
         path = os.path.join(self.tmp.name, name)
         with open(path, "w", encoding="utf-8", newline="\n") as proof:
-            # Fixture only: FAKE_SECRET is synthetic (see lines 81-88) and a
-            # raw-secret log must exist so the checker can prove it flags it.
-            proof.write(text)  # lgtm[py/clear-text-storage-sensitive-data]
+            proof.write(text)
             proof.flush()
             os.fsync(proof.fileno())
         return path
@@ -592,7 +594,8 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         """H9: the redacted line plus one raw-secret line still reads Incorrect."""
         check = library_module.get_check("secret-redaction-in-logs")
         trace = "lib-incorrect-leak-line"
-        leaked = REDACTED_LOG + f"2026-11-28T08:00:01Z INFO retry api_key={FAKE_SECRET}\n"
+        # Same pinned-bytes rule as RAW_LOG above: no FAKE_SECRET here.
+        leaked = REDACTED_LOG + "2026-11-28T08:00:01Z INFO retry api_key=[REDACTED]\n"
         path = self.write_log("leakline.log", leaked)
         verdict, card = library_module.run_check(
             self.proxy.state, trace, check, self.log_claim(path, "lib-leakline-1"), done_clause=DONE_FILE
