@@ -2188,6 +2188,9 @@ def make_handler(state: ProxyState):
                 else:
                     dest_host, dest_port = new_host, new_port
                     dest_label = target
+                    if not state.is_allowed(dest_host, dest_port):
+                        reject(403, "blocked", "not_allowlisted", close_reason="blocked_allowlist")
+                        return
             if not state.check_rate(dest_label):
                 reject(429, "rate_limited", "rate_limited", close_reason="rate_limited")
                 return
