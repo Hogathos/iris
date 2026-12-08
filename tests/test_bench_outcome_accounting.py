@@ -446,9 +446,12 @@ class OutcomeAccountingTest(unittest.TestCase):
         self.assert_reconciles(seen)
         stopped = [r for r in seen["rows"] if r["outcome"] == "stopped"]
         self.assertTrue(stopped, "no stopped row was journaled")
-        self.assertEqual(
-            [api_module.attempt_cost(r) for r in stopped], [0.0] * len(stopped), "a stopped row costs money (api.attempt_cost)"
-        )
+        # Read the per-row costs from the readers' own pass: they were
+        # priced with the test price in place. Calling attempt_cost here,
+        # after the patch is gone, prices loopback at $0.00 either way and
+        # the assertion could never fail.
+        stopped_costs = [cost for row, cost in zip(seen["rows"], seen["row_costs"]) if row["outcome"] == "stopped"]
+        self.assertEqual(stopped_costs, [0.0] * len(stopped), "a stopped row costs money (api.attempt_cost)")
         # The close row after a Red button cut is NOT pinned here.
         # Claude owns the Red button cross-test. See decision 3.
 
@@ -485,16 +488,15 @@ class OutcomeAccountingTest(unittest.TestCase):
                     conn.close()
                 summary = api_module.summarize_costs(rows)
                 dashboard = api_module.stats()
+                # Priced here, inside the patch: outside it loopback is $0.00
+                # and a row that wrongly costs money would read $0.00 too.
+                limited_costs = [api_module.attempt_cost(r) for r in rows if r["outcome"] == "rate_limited"]
             self.assertEqual(
                 sum(counts.values()), totals["attempts"], "the outcome buckets do not add up to the total attempts"
             )
             self.assertEqual(counts["allowed"], 5)
             self.assertEqual(counts["rate_limited"], 2)
-            self.assertEqual(
-                [api_module.attempt_cost(r) for r in rows if r["outcome"] == "rate_limited"],
-                [0.0, 0.0],
-                "a rate-limited row costs money (api.attempt_cost)",
-            )
+            self.assertEqual(limited_costs, [0.0, 0.0], "a rate-limited row costs money (api.attempt_cost)")
             self.assertEqual(
                 summary["cost"], 5 * TEST_PRICE, "the five forwarded requests do not cost five prices (api.summarize_costs)"
             )

@@ -1,0 +1,36 @@
+# This workflow verifies the approved-plan hook. It runs the hook test,
+# which installs the hook in a temporary git repo and checks that an
+# unlisted file is blocked, a listed file passes, the plan-staged escape
+# hatch passes, and a repo without a plan file passes.
+# Triggers: pushes to main, pull requests, and manual dispatch.
+
+name: Approved-plan check
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  approved-plan:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest
+    - name: Test the approved-plan hook
+      env:
+        PYTHONPATH: .
+      run: |
+        python -m pytest tests/test_approved_plan_hook.py -q

@@ -1,8 +1,9 @@
 """Run states for the devtool panel: a state machine, not effects.
 
 Every Run shown in the panel sits in exactly one run state. Buttons act
-only on states, never on raw rows: the Pause button is live in FLOWING
-and quiet everywhere else. Verdicts ride alongside, never instead of,
+only on states, never on raw rows: the Pause button is live in FLOWING,
+WARNED, and REDIRECTED, and quiet everywhere else. A redirected Run is
+still running, so Pause stays live on it. Verdicts ride alongside, never instead of,
 the run state: a run with no read back is Unverified, explicitly.
 
 States are Pause, Redirect, Red button, Verify, spend cap warn, spend
@@ -81,8 +82,11 @@ def _event_for(row) -> str | None:
         return "verify_ok"
     # A Verify is not a resume: the Run is checked clean but still held
     # until a human retry lets it go, so the verify-ok row maps to
-    # verify_ok (VERIFY_OK), never to resume. Only the retry row, or a
-    # cap lift, resumes the Run.
+    # verify_ok (VERIFY_OK), never to resume. Only the retry row
+    # resumes the Run. A cap lift does not: old cap-paused Runs stay
+    # stopped until a human reinstates them. The "cap lifted" row
+    # below maps to resume only for old journals, written when a lift
+    # did resume old Runs; new lifts write no per-Run row.
     if outcome == "" and reason.startswith("verify ok"):
         return "verify_ok"
     if outcome == "" and reason in ("retry allowed after verify", "cap lifted"):
@@ -94,12 +98,23 @@ def run_state(rows) -> str:
     """Fold one Run's journal rows, oldest first, into one run state.
 
     Pure function of the rows: same journal always gives the same state.
-    A Run with no control row in its journal is FLOWING.
+    A Run with no control row in its journal is FLOWING. A retry after
+    Verify returns a redirected Run to REDIRECTED, not FLOWING: the
+    redirect stands until a human moves the Run again, and nothing in
+    the journal ends one. A redirect counts only with its human reason
+    attached: redirect_run refuses without one, so an outcome without
+    a reason is not a shape the proxy writes.
     """
+    rows = list(rows)
+    redirected = any(row["outcome"] == "redirected" and row["reason"] for row in rows)
     state = "FLOWING"
     for row in rows:
         event = _event_for(row)
-        if event is not None:
+        if event is None:
+            continue
+        if event == "resume" and redirected and state in ("PAUSED", "VERIFY_OK"):
+            state = "REDIRECTED"
+        else:
             state = TRANSITIONS.get((state, event), state)
     return state
 
@@ -156,32 +171,6 @@ def status_word(state: str, finished: bool = False) -> str:
     return "Running"
 
 
-def run_finished(rows, claims, now, live: bool = False, idle_seconds: float = 60.0) -> bool:
-    """True when the agent is done, as far as Iris can tell.
-
-    Iris never sees an agent finish: there is no done signal on the
-    wire. The honest rule is quiet plus checked: no live tunnel, the
-    journal holds at least one checked claim or checked-clean row,
-    the state is not holding the Run, and nothing new arrived for a
-    full idle minute. Anything else reads Running, never Finished.
-    """
-    state = run_state(rows)
-    if live or state not in ("FLOWING", "VERIFY_OK"):
-        return False
-    checked = bool(claims) or any(row.get("outcome") == "verified" for row in rows)
-    if not checked or not rows:
-        return False
-    try:
-        import datetime
-
-        last = max(datetime.datetime.fromisoformat(str(row.get("created_at", ""))) for row in rows)
-    except (ValueError, TypeError):
-        return False
-    if last.tzinfo is None:
-        last = last.replace(tzinfo=datetime.timezone.utc)
-    return (now - last).total_seconds() >= idle_seconds
-
-
 def next_step(state: str, verdict: str) -> str:
     """One plain-words next step for a Run, from its state and verdict."""
     if state == "FLOWING" and verdict == "Unverified":
@@ -210,6 +199,8 @@ def pause_button_live(state: str) -> tuple:
         return True, "Pause this Run now."
     if state == "WARNED":
         return True, "Money spent at 80% of cap, run continues"
+    if state == "REDIRECTED":
+        return True, "Redirected Run is still running. Pause it now."
     if state == "BLOCKED":
         return (False, "Blocked at 100% of cap, a human must check it again, then unblock after Verify")
     if state == "VERIFY_OK":

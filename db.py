@@ -1,11 +1,15 @@
 """M1 attempts database: one SQLite row per proxy attempt, metadata only.
 
-Table `attempts` (v0.3 columns plus M1 proxy columns):
+Table `attempts` (v0.3 columns plus M1 proxy columns, plus the
+Verify check library provenance columns):
   id, trace_id, task_number, attempt, strategy, status,
   latency_seconds, input_tokens, cost_dollars, retry_reason, created_at,
   dest_host, endpoint, method, bytes_in, bytes_out, http_status,
   outcome, reason, bytes_tx, bytes_rx, close_reason, connect_ms,
-  duration_ms
+  duration_ms, check_source, check_license
+
+check_source and check_license name the Verify check a Verify row was
+journaled for. Rows not written by the library carry empty provenance.
 
 bytes_tx counts what the proxy sent toward the destination, bytes_rx
 what came back from it (bodies for plain HTTP, relayed bytes for a
@@ -52,7 +56,9 @@ CREATE TABLE IF NOT EXISTS attempts (
     bytes_rx INTEGER NOT NULL DEFAULT 0,
     close_reason TEXT NOT NULL DEFAULT '',
     connect_ms REAL,
-    duration_ms REAL
+    duration_ms REAL,
+    check_source TEXT NOT NULL DEFAULT '',
+    check_license TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -90,6 +96,12 @@ def init_db(path: str) -> sqlite3.Connection:
         ("close_reason", "TEXT NOT NULL DEFAULT ''"),
         ("connect_ms", "REAL"),
         ("duration_ms", "REAL"),
+        # Verify check library provenance (criterion 4): CREATE TABLE
+        # IF NOT EXISTS alone does not add columns to an existing
+        # journal, so an old database gains them here, in place, with
+        # empty provenance on its old rows.
+        ("check_source", "TEXT NOT NULL DEFAULT ''"),
+        ("check_license", "TEXT NOT NULL DEFAULT ''"),
     ):
         if name not in existing:
             try:
@@ -153,8 +165,15 @@ def log_attempt(
     close_reason: str = "",
     connect_ms: float | None = None,
     duration_ms: float | None = None,
+    check_source: str = "",
+    check_license: str = "",
 ) -> None:
-    """Insert one metadata-only attempt row and commit it."""
+    """Insert one metadata-only attempt row and commit it.
+
+    check_source and check_license name the Verify check the row was
+    journaled for. Only Verify rows written through the check library
+    carry them; every other row keeps the empty default.
+    """
     with _write_lock:
         if created_at is None:
             created_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
@@ -165,8 +184,8 @@ def log_attempt(
              latency_seconds, input_tokens, cost_dollars, retry_reason, created_at,
              dest_host, endpoint, method, bytes_in, bytes_out, http_status,
              outcome, reason, bytes_tx, bytes_rx, close_reason, connect_ms,
-             duration_ms)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             duration_ms, check_source, check_license)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 trace_id,
@@ -192,6 +211,8 @@ def log_attempt(
                 close_reason,
                 connect_ms,
                 duration_ms,
+                check_source,
+                check_license,
             ),
         )
         conn.commit()

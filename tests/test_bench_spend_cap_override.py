@@ -33,8 +33,11 @@ The test never sends on a cut tunnel: a post-cut ping is what
 flips the relay from a clean EOF to a broken one, so these checks
 prove the cut with a fresh 503 instead of a ping. That keeps the
 failure deterministic: allowed, every run.
-Checks 3, 4, and 5 pin behavior that already works: warn once,
-cap plus override together, and real flow after unblock.
+Checks 3 and 4 pin behavior that already works: warn once, and cap
+plus override together. Check 5 pins the lift contract: later Runs
+flow after unblock, and the old cap-paused Run stays stopped until a
+human reinstates it. A cap-first gate order pins that a request both
+over-cap and over-rate gets 503 capped, not 429.
 
 Done clause for this test (human-approved, once per task type, as
 a named read-back, before the Run starts):
@@ -315,8 +318,14 @@ class SpendCapOverrideTest(unittest.TestCase):
             sockC.close()
 
     def test_unblock_flows_again(self):
-        """After Verify + unblock, a new tunnel really flows, not just retry."""
+        """After Verify + unblock, a later Run really flows, not just retry.
+
+        The lift forgets the cap, so a Run that was never paused starts
+        clean and flows. The old cap-paused Run stays stopped; that is
+        pinned in test_cap_lift_old_run_stays_stopped, not here.
+        """
         traceA = "bench-cap-unblock-flow-run-A"
+        traceB = "bench-cap-unblock-flow-run-B"
         done = HUMAN_APPROVED_DONE
         self.assertTrue(self.proxy.state.set_cap(self.destA, 1.00, reason="human cap"))
         sockA, statusA = self.open_tunnel(self.destA, traceA)
@@ -346,16 +355,166 @@ class SpendCapOverrideTest(unittest.TestCase):
             self.assertEqual(verdict, "Correct")
             self.assertTrue(self.proxy.state.verify_run(traceA, done_clause=done), "fresh Verify must pass")
             self.assertTrue(self.proxy.state.unblock_cap(self.destA, reason="human unblock"), "human unblock must be accepted")
+            # Later Runs start clean: a new trace, never paused, flows.
+            sockB, statusB = self.open_tunnel(self.destA, traceB)
+            try:
+                self.assertEqual(statusB, 200, "later Run flows after unblock")
+                self.assertEqual(self.echo_roundtrip(sockB, b"again"), b"again")
+            finally:
+                sockB.close()
+        finally:
+            sockA.close()
+
+    def test_cap_lift_old_run_stays_stopped(self):
+        """After a cap lift, the old cap-paused Run stays stopped.
+
+        The human stopped it for a reason. The lift forgets the cap
+        and journals, but it does not resume the old Run. Only a
+        manual reinstatement, a fresh Verify plus a retry, brings it
+        back, and the retry clears the cap-paused mark.
+        """
+        traceA = "bench-cap-lift-stays-stopped-run-A"
+        done = HUMAN_APPROVED_DONE
+        self.assertTrue(self.proxy.state.set_cap(self.destA, 1.00, reason="human cap"))
+        sockA, statusA = self.open_tunnel(self.destA, traceA)
+        self.assertEqual(statusA, 200)
+        try:
+            self.assertEqual(self.echo_roundtrip(sockA, b"hello"), b"hello")
+            for _ in range(5):
+                self.record_cost(traceA, self.destA, 0.20)
+            probe, probe_status = self.open_tunnel(self.destA, traceA)
+            probe.close()
+            self.assertEqual(probe_status, 503, "capped network stays cut")
+            self.assertEqual(panel_states.run_state(self.rows_for(traceA)), "BLOCKED")
+            proof_path = os.path.join(self.tmp.name, "cap-proof.txt")
+            with open(proof_path, "w") as proof:
+                proof.write("row exists after close/fsync")
+                proof.flush()
+                os.fsync(proof.fileno())
+            verdict, _ = self.proxy.state.verify_read_back(
+                traceA,
+                {
+                    "kind": "local-file",
+                    "path": proof_path,
+                    "expected_text": "row exists after close/fsync",
+                    "idempotency_key": "cap-lift-stays-stopped-verify-1",
+                },
+                done_clause=done,
+            )
+            self.assertEqual(verdict, "Correct")
+            self.assertTrue(self.proxy.state.verify_run(traceA, done_clause=done), "fresh Verify must pass")
+            self.assertTrue(self.proxy.state.unblock_cap(self.destA, reason="human unblock"), "human unblock must be accepted")
+            # The old Run stays stopped after the lift: a new tunnel
+            # with the same trace is still refused, and the fold still
+            # reads BLOCKED. No per-Run "cap lifted" row resumes it.
+            probe2, probe_status2 = self.open_tunnel(self.destA, traceA)
+            probe2.close()
+            self.assertEqual(probe_status2, 503, "old Run stays stopped after the lift")
+            self.assertEqual(
+                panel_states.run_state(self.rows_for(traceA)), "BLOCKED", "the fold still reads BLOCKED after the lift"
+            )
+            self.assertIn(traceA, self.proxy.state._paused, "the old Run is still paused in proxy state")
+            self.assertIn(traceA, self.proxy.state._cap_paused, "the old Run is still cap-paused in proxy state")
+            # Manual reinstatement: a fresh Verify plus a retry brings
+            # it back, and only then does it flow. The retry clears
+            # the cap-paused mark, so the Run is not stuck in it.
+            allowed, _ = self.proxy.state.retry_run(traceA)
+            self.assertTrue(allowed, "manual retry after Verify must be allowed")
+            self.assertNotIn(traceA, self.proxy.state._cap_paused, "retry must clear the cap-paused mark")
+            self.assertNotIn(traceA, self.proxy.state._paused, "retry must clear the paused mark")
             sockA2, statusA2 = self.open_tunnel(self.destA, traceA)
             try:
-                self.assertEqual(statusA2, 200, "unblocked network flows")
+                self.assertEqual(statusA2, 200, "reinstated Run flows")
                 self.assertEqual(self.echo_roundtrip(sockA2, b"again"), b"again")
             finally:
                 sockA2.close()
-            allowed, _ = self.proxy.state.retry_run(traceA)
-            self.assertTrue(allowed, "retry after unblock must be allowed")
         finally:
             sockA.close()
+
+    def test_cap_first_over_rate(self):
+        """A request both over-cap and over-rate gets 503 capped, not 429.
+
+        The cap is checked before the rate limit, so money wins over
+        volume. A private proxy (limit 2, wide window, own journal)
+        proves it: two tunnels fill the window, costs hit the cap, and
+        the next tunnel is refused as capped. The control proves the
+        window really is full, so the 503 means the cap won.
+        """
+        import db as db_module
+
+        cap_db = os.path.join(self.tmp.name, "cap-first.db")
+        gate = proxy_module.serve("127.0.0.1", 0, cap_db, rate_limit=2, rate_window=60.0)
+        gate_port = gate.server_address[1]
+        threading.Thread(target=gate.serve_forever, daemon=True).start()
+        traceA = "bench-cap-first-rate-A"
+        traceB = "bench-cap-first-rate-B"
+        traceP = "bench-cap-first-rate-probe"
+        sockets = []
+        try:
+            self.assertTrue(gate.state.set_cap(self.destA, 1.00, reason="human cap"), "set_cap refused net A")
+            # Two tunnels fill the rate window (limit 2).
+            for trace in (traceA, traceB):
+                sock, status = self.open_tunnel_to(self.destA, trace, gate_port)
+                sockets.append(sock)
+                self.assertEqual(status, 200, "fill tunnel must open")
+            # Costs hit the cap, written to the private proxy's journal.
+            conn = sqlite3.connect(cap_db)
+            try:
+                for _ in range(5):
+                    db_module.log_attempt(
+                        conn,
+                        trace_id=traceA,
+                        task_number=1,
+                        attempt=1,
+                        status="success",
+                        dest_host=self.destA,
+                        endpoint=self.destA,
+                        method="CONNECT",
+                        http_status=200,
+                        outcome="allowed",
+                        cost_dollars=0.20,
+                    )
+            finally:
+                conn.close()
+            # The next tunnel is both over-cap and over-rate. Cap wins.
+            probe, probe_status = self.open_tunnel_to(self.destA, traceP, gate_port)
+            probe.close()
+            self.assertEqual(probe_status, 503, "over-cap and over-rate must be refused as capped, not 429")
+            rows = self.rows_for_db(cap_db, traceP)
+            capped = [r for r in rows if r["reason"] == "cap block 100%"]
+            self.assertTrue(capped, "the probe row must read cap block 100%")
+            self.assertFalse([r for r in rows if r["outcome"] == "rate_limited"], "no probe row may read rate_limited")
+            # Control: the window really is full, so the 503 proves
+            # the cap won, not that the rate check never ran.
+            self.assertFalse(gate.state.check_rate(self.destA), "harness: the rate window must be full")
+        finally:
+            for sock in sockets:
+                sock.close()
+            gate.shutdown()
+            gate.server_close()
+            gate.state.conn.close()
+
+    def open_tunnel_to(self, dest, trace_id, proxy_port):
+        """Open one raw CONNECT tunnel on a given proxy port."""
+        sock = socket.create_connection(("127.0.0.1", proxy_port), timeout=5)
+        sock.settimeout(5)
+        sock.sendall((f"CONNECT {dest} HTTP/1.1\r\nHost: {dest}\r\nX-Trace-Id: {trace_id}\r\n\r\n").encode())
+        raw = b""
+        while b"\r\n\r\n" not in raw:
+            chunk = sock.recv(65536)
+            self.assertTrue(chunk, "proxy never answered CONNECT")
+            raw += chunk
+        head = raw.split(b"\r\n\r\n", 1)[0].decode(errors="replace")
+        return sock, int(head.split()[1])
+
+    def rows_for_db(self, db_path, trace_id):
+        """All journal rows for one trace_id in a given DB, oldest first."""
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.row_factory = sqlite3.Row
+            return conn.execute("SELECT * FROM attempts WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

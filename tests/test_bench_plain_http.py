@@ -38,8 +38,9 @@ only.
 What this test does not pin, on purpose: the allowlist 403 on plain
 HTTP (the allowlist bench test owns it), a redirect changing the
 plain HTTP destination (that interaction needs its own cross-test),
-the 413 body_too_big refusal (it needs a 10 MB body), a chunked POST
-body, and HEAD, PUT, PATCH, DELETE, OPTIONS (they share the same
+a chunked POST body that overruns the limit in flight (it needs 10 MB
+of real bytes; the declared-length 413 needs none and is pinned below),
+and HEAD, PUT, PATCH, DELETE, OPTIONS (they share the same
 _handle path as GET and POST).
 
 The checks run in alphabetical order, on shared fixtures, so the
@@ -54,6 +55,7 @@ import io
 import os
 import re
 import socket
+import socketserver
 import sqlite3
 import sys
 import tempfile
@@ -82,7 +84,9 @@ TEST_PRICE = 0.20  # twenty cents per request, patched in for the cap
 TEST_CAP = 1.00  # five priced requests, then the cap blocks
 FLOAT_PRICE = 0.01  # one cent per request, patched in for the float cap
 FLOAT_CAP = 0.05  # five priced requests reach 80%, then the cap blocks
-BIG_SIZE = 1024 * 1024 + 65536  # past MAX_BUFFERED_RESPONSE_BYTES
+# Past MAX_BUFFERED_RESPONSE_BYTES, derived from it: a hard-coded size would
+# quietly stop exercising the streaming branch the day the limit is raised.
+BIG_SIZE = proxy_module.MAX_BUFFERED_RESPONSE_BYTES + 65536
 BIG_BODY = (bytes(range(256)) * (BIG_SIZE // 256 + 1))[:BIG_SIZE]
 POST_BODY = b'{"hello": "plain-http"}'
 
@@ -137,6 +141,26 @@ class _HttpEchoHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+class _TcpEchoHandler(socketserver.BaseRequestHandler):
+    """Loopback echo upstream for CONNECT tunnels. Test helper only."""
+
+    def handle(self):
+        while True:
+            data = self.request.recv(65536)
+            if not data:
+                return
+            self.request.sendall(data)
+
+
+# Warn-band geometry. With 20 cents on a $1.00 cap only ONE request ever
+# lands between 80% and 100%, so a warn that fires on every call in the band
+# is indistinguishable from warn-once. One cent on a 10-cent cap puts two
+# requests in the band (at 8 and 9 cents): the second must not warn.
+BAND_PRICE = 0.01
+BAND_CAP = 0.10
+BAND_ALLOWED_BEFORE_WARN = 8  # totals 0 to 7 cents: below the 8-cent threshold
 
 
 def _free_port():
@@ -478,6 +502,130 @@ class PlainHttpBenchTest(unittest.TestCase):
                 float_proxy.server_close()
                 float_proxy.state.conn.close()
             tmp.cleanup()
+
+    def _band_proxy(self, name):
+        """A private proxy and journal for one warn-band check."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = os.path.join(tmp.name, f"{name}.db")
+        db_module.init_db(db_path).close()
+        band_proxy = proxy_module.serve("127.0.0.1", 0, db_path, rate_limit=10000)
+        threading.Thread(target=band_proxy.serve_forever, daemon=True).start()
+
+        def stop():
+            band_proxy.shutdown()
+            band_proxy.server_close()
+            band_proxy.state.conn.close()
+
+        self.addCleanup(stop)
+        return band_proxy, db_path
+
+    def test_cap_warns_once_across_the_band_plain_http(self):
+        """Two requests land in the 80-100% band: only the first warns.
+
+        The 20-cent checks above put one request in the band, so they
+        cannot tell warn-once from warn-every-time. Here the 9th request
+        (total 8 cents) warns, the 10th (9 cents) must not, and the 11th
+        (10 cents, the cap) is blocked.
+        """
+        trace = "bench-plain-band"
+        band_proxy, db_path = self._band_proxy("band_plain")
+        port = band_proxy.server_address[1]
+        with mock.patch.dict(api_module.PRICE_PER_REQUEST, {"127.0.0.1": BAND_PRICE}):
+            self.assertTrue(
+                band_proxy.state.set_cap(self.dest_b, BAND_CAP, reason="human cap"), "harness: the cap did not land"
+            )
+            for _ in range(BAND_ALLOWED_BEFORE_WARN + 2):
+                self.assertEqual(self.call(self.base_b, port, trace), 200)
+            self.assertEqual(self.call(self.base_b, port, trace), 503, "the request at the cap must be blocked")
+            rows = self.wait_for_rows(db_path, trace, BAND_ALLOWED_BEFORE_WARN + 4)
+        self.assertEqual(
+            [r["outcome"] for r in rows],
+            ["allowed"] * BAND_ALLOWED_BEFORE_WARN + ["warned", "allowed", "allowed", "blocked"],
+            "the band rows must read allowed, one warned, allowed, allowed, blocked",
+        )
+        warns = [r for r in rows if r["outcome"] == "warned"]
+        self.assertEqual(warns[0]["cost_dollars"], 0.08, "the warn row carries the spent total")
+
+    def test_cap_warn_and_block_on_connect(self):
+        """The CONNECT path: warn at 8 cents, once, then block at the cap.
+
+        Same band geometry as the plain HTTP check, on tunnels. This is the
+        CONNECT leg of the rounding check: 0.8 times 10 cents is a hair above
+        8 cents in float, so an unrounded threshold warns one tunnel late.
+        A tunnel's cost lands when it closes, so each tunnel is closed and
+        its row awaited before the next one opens.
+        """
+        trace = "bench-connect-band"
+        tcp = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _TcpEchoHandler)
+        threading.Thread(target=tcp.serve_forever, daemon=True).start()
+
+        def stop_tcp():
+            tcp.shutdown()
+            tcp.server_close()
+
+        self.addCleanup(stop_tcp)
+        tcp_dest = f"127.0.0.1:{tcp.server_address[1]}"
+        band_proxy, db_path = self._band_proxy("band_connect")
+        port = band_proxy.server_address[1]
+
+        def tunnel(expected_rows):
+            sock = socket.create_connection(("127.0.0.1", port), timeout=STEP_TIMEOUT)
+            sock.settimeout(STEP_TIMEOUT)
+            sock.sendall(f"CONNECT {tcp_dest} HTTP/1.1\r\nHost: {tcp_dest}\r\nX-Trace-Id: {trace}\r\n\r\n".encode())
+            raw = b""
+            while b"\r\n\r\n" not in raw:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                raw += chunk
+            sock.close()
+            status = int(raw.split(b" ", 2)[1]) if raw else None
+            self.wait_for_rows(db_path, trace, expected_rows)
+            return status
+
+        with mock.patch.dict(api_module.PRICE_PER_REQUEST, {"127.0.0.1": BAND_PRICE}):
+            self.assertTrue(band_proxy.state.set_cap(tcp_dest, BAND_CAP, reason="human cap"), "harness: the cap did not land")
+            expected = 0
+            for n in range(1, BAND_ALLOWED_BEFORE_WARN + 3):
+                expected += 2 if n == BAND_ALLOWED_BEFORE_WARN + 1 else 1  # the warn row rides with its tunnel
+                self.assertEqual(tunnel(expected), 200, f"tunnel {n} must open")
+            self.assertEqual(tunnel(expected + 1), 503, "the tunnel at the cap must be blocked")
+            rows = self.rows(db_path, trace)
+        self.assertEqual(
+            [r["outcome"] for r in rows],
+            ["allowed"] * BAND_ALLOWED_BEFORE_WARN + ["warned", "allowed", "allowed", "blocked"],
+            "the CONNECT band rows must read allowed, one warned, allowed, allowed, blocked",
+        )
+        warns = [r for r in rows if r["outcome"] == "warned"]
+        self.assertEqual(warns[0]["cost_dollars"], 0.08, "the warn row carries the spent total")
+
+    def test_oversized_declared_length_gets_413(self):
+        """A declared body past the limit is refused 413, before any body.
+
+        The refusal reads the Content-Length header alone, so the test
+        sends no body at all: no 10 MB of bytes, and nothing for the
+        upstream to receive. The row says failure with the reason.
+        """
+        trace = "bench-plain-413"
+        proxy413, db_path = self._band_proxy("too_big")
+        port = proxy413.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            conn.putrequest("POST", f"{self.base}/post-echo", skip_host=True)
+            conn.putheader("Host", f"127.0.0.1:{self.main_port}")
+            conn.putheader("Content-Length", str(proxy_module.MAX_REQUEST_BODY_BYTES + 1))
+            conn.putheader("X-Trace-Id", trace)
+            conn.endheaders()
+            resp = conn.getresponse()
+            resp.read()
+            status = resp.status
+        finally:
+            conn.close()
+        self.assertEqual(status, 413, "a declared body past the limit must be refused")
+        row = self.wait_for_rows(db_path, trace, 1)[0]
+        self.assertEqual((row["outcome"], row["reason"], row["http_status"]), ("failure", "body_too_big", 413))
+        self.assertEqual(row["bytes_out"], 0, "nothing came back from the upstream")
 
     def test_post_body_forwards_intact(self):
         """A POST body crosses the proxy byte for byte, both ways.

@@ -244,24 +244,34 @@ class DevtoolStatesWarnBlockTest(unittest.TestCase):
                 "still-blocked retry must be journaled",
             )
 
-            # Step 5: human unblock after Verify. The lift is journaled,
-            # the state machine reads FLOWING again, and a new tunnel
-            # flows. No new outcome was invented for any of this.
+            # Step 5: human unblock after Verify. The lift is journaled
+            # for the destination, but the old Run stays stopped: the
+            # human stopped it for a reason, and only a manual
+            # reinstatement brings it back. After a fresh Verify plus
+            # a retry, the Run resumes and a new tunnel flows, and the
+            # state machine reads FLOWING again. No new outcome was
+            # invented for any of this.
             self.assertTrue(self.proxy.state.verify_run(traceA, done_clause=done), "fresh Verify must pass")
             self.assertTrue(self.proxy.state.unblock_cap(self.destA, reason="human unblock"), "human unblock must be accepted")
             self.assertTrue([r for r in self.rows_all() if r["reason"] == "cap lifted"], "unblock must be journaled")
-            # The lift is journaled for the Run it unpauses, not only
-            # for the destination: the panel folds one Run's rows, so
-            # a lift row with no trace id cannot return it to FLOWING.
-            self.assertTrue(
+            # The lift is journaled for the destination only, not for
+            # the Run: the old Run stays stopped until a human
+            # reinstates it, so no per-Run "cap lifted" row resumes it.
+            self.assertFalse(
                 [r for r in self.rows_for(traceA) if r["reason"] == "cap lifted"],
-                "unblock must be journaled for the Run it unpauses",
+                "no per-Run cap-lifted row may resume the old Run",
             )
+            self.assertEqual(
+                states_module.run_state(self.rows_for(traceA)), "BLOCKED", "the old Run still reads BLOCKED after the lift"
+            )
+            probe, probe_status = self.open_tunnel(self.destA, traceA)
+            probe.close()
+            self.assertEqual(probe_status, 503, "old Run stays stopped after the lift")
             allowed, _ = self.proxy.state.retry_run(traceA)
             self.assertTrue(allowed, "retry after unblock must be allowed")
             sockA3, statusA3 = self.open_tunnel(self.destA, traceA)
             try:
-                self.assertEqual(statusA3, 200, "unblocked run flows")
+                self.assertEqual(statusA3, 200, "reinstated run flows")
             finally:
                 sockA3.close()
             self.assertEqual(states_module.run_state(self.rows_for(traceA)), "FLOWING")
@@ -313,6 +323,32 @@ class DevtoolStatesWarnBlockTest(unittest.TestCase):
             return [dict(r) for r in conn.execute("SELECT * FROM attempts ORDER BY id").fetchall()]
         finally:
             conn.close()
+
+
+class PauseButtonLiveRedirectedTest(unittest.TestCase):
+    """Pause button is live on a REDIRECTED run: it is still running.
+
+    A redirected Run is still running, and the state machine already
+    has the (REDIRECTED, pause) -> PAUSED transition, so the button
+    must be live on it. This pins the Dec 5 decision: the Pause button
+    IS live on a REDIRECTED run. Pure function test, no proxy needed.
+    """
+
+    def test_pause_button_live_on_redirected(self):
+        """REDIRECTED reads live, with plain words saying why."""
+        live, why = states_module.pause_button_live("REDIRECTED")
+        self.assertTrue(live, "Pause must stay live on a REDIRECTED run")
+        self.assertEqual(why, "Redirected Run is still running. Pause it now.")
+
+    def test_pause_button_live_table(self):
+        """The full live/rest table, so no state drifts silently."""
+        self.assertTrue(states_module.pause_button_live("FLOWING")[0])
+        self.assertTrue(states_module.pause_button_live("WARNED")[0])
+        self.assertTrue(states_module.pause_button_live("REDIRECTED")[0])
+        self.assertFalse(states_module.pause_button_live("PAUSED")[0])
+        self.assertFalse(states_module.pause_button_live("STOPPED")[0])
+        self.assertFalse(states_module.pause_button_live("VERIFY_OK")[0])
+        self.assertFalse(states_module.pause_button_live("BLOCKED")[0])
 
 
 if __name__ == "__main__":

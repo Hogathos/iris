@@ -81,6 +81,18 @@ class _FrozenClock:
         self.now_seconds += seconds
 
 
+class _CountingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that counts accepted TCP connections."""
+
+    def __init__(self, *args, **kwargs):
+        self.connections = 0
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        self.connections += 1
+        super().process_request(request, client_address)
+
+
 class _HttpEchoHandler(BaseHTTPRequestHandler):
     """Loopback HTTP upstream. Counts hits, so a blocked request that
     reached the upstream would show up. Test helper only."""
@@ -122,8 +134,8 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         _HttpEchoHandler.hits = 0
         _EchoHandler.connections = 0
-        cls.http_a = ThreadingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
-        cls.http_b = ThreadingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
+        cls.http_a = _CountingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
+        cls.http_b = _CountingHTTPServer(("127.0.0.1", 0), _HttpEchoHandler)
         for server in (cls.http_a, cls.http_b):
             threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.tcp = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _EchoHandler)
@@ -312,7 +324,7 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         """
         trace = "bench-host-port"
         hits_before = _HttpEchoHandler.hits
-        conns_before = _EchoHandler.connections
+        http_b_conns_before = self.http_b.connections
         # The exact port forwards, on both paths.
         self.assertEqual(self.call(self.base_a, self.port_proxy_port, trace), 200)
         sock, status = self.connect(f"127.0.0.1:{self.port_a}", self.port_proxy_port, trace)
@@ -325,7 +337,7 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         self.assertEqual(status, 403, "the other port must not tunnel")
         sock.close()
         self.assertEqual(_HttpEchoHandler.hits, hits_before + 1)
-        self.assertEqual(_EchoHandler.connections, conns_before)
+        self.assertEqual(self.http_b.connections, http_b_conns_before)
         rows = self.wait_for_rows(self.port_db, trace, 4)
         self.assertEqual(
             [r["outcome"] for r in rows],
@@ -444,17 +456,24 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         # A non-allowlisted name over the limit still gets 403. Real
         # traffic cannot fill its window, because a blocked request
         # never reaches the rate check, so the window is filled here
-        # with direct calls instead.
+        # with direct calls instead. It must be filled on the BURST
+        # proxy (limit 5, frozen clock): the default proxy's limit is
+        # 10000, so five stamps there leave the window nearly empty and
+        # the 403 would come back whatever the gate order. The sixth
+        # call proves the window is really full.
         label = "exfil.example.test:80"
-        filled = [self.proxy.state.check_rate(label) for _ in range(5)]
-        self.assertEqual(filled, [True] * 5, "harness: the window is full")
+        filled = [self.burst.state.check_rate(label) for _ in range(5)]
+        self.assertEqual(filled, [True] * 5, "harness: the window is filled")
+        self.assertFalse(
+            self.burst.state.check_rate(label), "harness: the window is not full, the check below would prove nothing"
+        )
         blocked_trace = "bench-precedence-blocked"
         self.assertEqual(
-            self.call("http://exfil.example.test/echo", self.proxy_port, blocked_trace),
+            self.call("http://exfil.example.test/echo", self.burst_port, blocked_trace),
             403,
             "the allowlist check runs before the rate check: 403, not 429",
         )
-        blocked_rows = self.wait_for_rows(self.db_path, blocked_trace, 1)
+        blocked_rows = self.wait_for_rows(self.burst_db, blocked_trace, 1)
         self.assertEqual(blocked_rows[0]["outcome"], "blocked")
 
         # A rate-limited arrival takes no attempt number: the next
@@ -476,6 +495,68 @@ class AllowlistRateLimitBenchTest(unittest.TestCase):
         self.assertEqual(allowed["status"], "success")
         self.assertEqual(limited["attempt"], allowed["attempt"], "the rate-limited arrival must not consume an attempt number")
         self.assertEqual([r["status"] for r in retry_rows[5:]], ["rate_limited", "success"])
+
+    def test_zz_connect_gate_order_and_per_destination(self):
+        """The CONNECT path: per-destination window, and the gate order.
+
+        The plain HTTP checks above pin these on plain HTTP only, and
+        the CONNECT path has its own copy of every gate. This check runs
+        on a private proxy (limit 2, frozen clock, its own journal), so
+        it touches no shared fixture and the readers check is unmoved.
+        It pins: a burst to one upstream does not slow another; the
+        allowlist check runs before the rate check (403, not 429); the
+        rate check runs before the pause check (429, not 503), with a
+        control that the same paused Run gets 503 once the window clears.
+        """
+        clock = _FrozenClock()
+        gate_db = os.path.join(self.tmp.name, "connect_gates.db")
+        gate = proxy_module.serve("127.0.0.1", 0, gate_db, rate_limit=2, rate_window=1.0, rate_clock=clock.now)
+        gate_port = gate.server_address[1]
+        threading.Thread(target=gate.serve_forever, daemon=True).start()
+        other_dest = f"127.0.0.1:{self.port_b}"
+        sockets = []
+        try:
+            # Per destination: two tunnels fill A's window, B still opens,
+            # and the third tunnel to A is the one that gets 429.
+            for _ in range(2):
+                sockets.append(self.connect_and_exchange(self.tcp_dest, gate_port, "bench-cg-a"))
+            sock, status = self.connect(other_dest, gate_port, "bench-cg-b")
+            sockets.append(sock)
+            self.assertEqual(status, 200, "the burst to A must not slow B")
+            sock, status = self.connect(self.tcp_dest, gate_port, "bench-cg-a")
+            sock.close()
+            self.assertEqual(status, 429, "the 3rd tunnel to A must be rate limited")
+
+            # Allowlist before rate: a non-allowlisted name whose window is
+            # full still gets 403. The sixth call proves the window is full.
+            label = "exfil.example.test:443"
+            self.assertEqual([gate.state.check_rate(label) for _ in range(2)], [True, True], "harness: the window is filled")
+            self.assertFalse(
+                gate.state.check_rate(label), "harness: the window is not full, the check below would prove nothing"
+            )
+            sock, status = self.connect(label, gate_port, "bench-cg-blocked")
+            sock.close()
+            self.assertEqual(status, 403, "the allowlist check runs before the rate check: 403, not 429")
+
+            # Rate before pause: A's window is still full, so a paused Run
+            # asking for A gets 429, not 503.
+            self.assertTrue(gate.state.pause_run("bench-cg-paused"), "harness: the pause did not land")
+            sock, status = self.connect(self.tcp_dest, gate_port, "bench-cg-paused")
+            sock.close()
+            self.assertEqual(status, 429, "the rate check runs before the pause check: 429, not 503")
+
+            # Control: past the window, the same paused Run gets 503. Without
+            # this the 429 above could mean the pause never held.
+            clock.advance(WINDOW_SLEEP)
+            sock, status = self.connect(self.tcp_dest, gate_port, "bench-cg-paused")
+            sock.close()
+            self.assertEqual(status, 503, "control: the paused Run must get 503 once the window clears")
+        finally:
+            for sock in sockets:
+                sock.close()
+            gate.shutdown()
+            gate.server_close()
+            gate.state.conn.close()
 
 
 if __name__ == "__main__":

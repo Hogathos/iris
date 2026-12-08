@@ -28,7 +28,8 @@ What the tests pin, in plain words:
      The old destination received nothing after the redirect. (Passes
      today.)
   4. The panel. Redirect then pause folds to PAUSED, never REDIRECTED,
-     because the Run is held. After Verify and retry it folds to FLOWING.
+     because the Run is held. After Verify and retry it folds to REDIRECTED,
+     because the redirect is still held.
      One variant uses hand-built rows, one uses the real rows of the real
      sequence. (Expected to FAIL today. See below.)
 
@@ -382,8 +383,8 @@ class RedirectThenPauseTest(unittest.TestCase):
         )
         self.assertEqual(
             states_module.run_state([redirect, redirect_cut, pause, pause_cut, held_attempt, verify, resume]),
-            "FLOWING",
-            "after Verify and retry the Run flows",
+            "REDIRECTED",
+            "after Verify and retry the redirected Run stays REDIRECTED",
         )
 
     def test_panel_folds_the_real_rows_of_redirect_then_pause(self):
@@ -409,7 +410,9 @@ class RedirectThenPauseTest(unittest.TestCase):
         self.assertEqual(
             states_module.run_state(rows[: held_at + 1]), "PAUSED", "a real held attempt must not change the run state"
         )
-        self.assertEqual(states_module.run_state(rows), "FLOWING", "the real rows after Verify and retry must fold to FLOWING")
+        self.assertEqual(
+            states_module.run_state(rows), "REDIRECTED", "the real rows after Verify and retry must fold to REDIRECTED"
+        )
 
 
 if __name__ == "__main__":

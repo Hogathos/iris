@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iris · The Athanor</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Source+Serif+4:wght@400;600;700&display=swap");
+
+    :root {
+      --charcoal: #242724;
+      --paper: #F4F0E6;
+      --brass: #B08D57;
+      --measurement: #2DE1C2;
+      --oxide: #803F31;
+      --pine: #345746;
+      --copper: #D5A780;
+      --serif: "Source Serif 4", Georgia, serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+      --rule: color-mix(in srgb, currentColor 30%, transparent);
+      --metal-edge: color-mix(in srgb, var(--brass) 45%, var(--charcoal));
+      --wood-edge: color-mix(in srgb, var(--oxide) 30%, var(--charcoal));
+      --paper-shadow: .25rem .375rem 0 color-mix(in srgb, var(--charcoal) 12%, transparent);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--charcoal);
+      color: var(--charcoal);
+      font: 1.125rem/1.65 var(--serif);
+      overflow-wrap: break-word;
+    }
+    p, h1, h2, h3, figure, pre, ul, ol { margin: 0; }
+    h1, h2 { font-weight: 600; line-height: 1.12; }
+    h1 { font-size: 1.625rem; }
+    h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); line-height: 1.2; }
+    h3 { font-size: inherit; }
+    h2 + p, .prose p + p { margin-block-start: 1rem; }
+    a { color: var(--pine); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .dark .prose a, .dark .intro a { color: var(--copper); }
+    code, pre, figcaption, .annotation { font-family: var(--mono); }
+    code { font-size: .9em; }
+    pre, figcaption, .annotation { font-size: .875rem; }
+    pre { white-space: pre-wrap; }
+    pre code { font-size: inherit; }
+    .list { list-style: none; padding: 0; }
+    .wrap {
+      width: min(70rem, calc(100% - 2 * clamp(1.25rem, 6vw, 5rem)));
+      margin-inline: auto;
+    }
+    .dark { background: var(--charcoal); color: var(--paper); }
+    .paper { background: var(--paper); }
+    .paper + .paper { border-block-start: 1px solid var(--rule); }
+    .section { padding-block: clamp(2rem, 6vw, 4.5rem); }
+    .prose { max-width: 62ch; }
+
+    .masthead { padding-block-start: clamp(1.25rem, 4vw, 2.5rem); }
+    .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+    .nameplate {
+      position: relative;
+      padding: .875rem 2rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      color: var(--charcoal);
+      box-shadow: inset 0 0 0 .1875rem var(--brass), inset 0 0 0 .25rem var(--metal-edge),
+        .1875rem .25rem 0 var(--wood-edge);
+    }
+    .nameplate::before, .nameplate::after {
+      position: absolute;
+      inset-block-start: 50%;
+      width: .4375rem;
+      height: .4375rem;
+      border-radius: 50%;
+      background: var(--charcoal);
+      box-shadow: inset 0 1px var(--copper), 0 1px var(--metal-edge);
+      content: "";
+    }
+    .nameplate::before { inset-inline-start: .625rem; }
+    .nameplate::after { inset-inline-end: .625rem; }
+    .site-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+    .masthead nav {
+      padding: .625rem 1rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--paper);
+    }
+    [aria-current="page"] { font-weight: 700; }
+    .ruler {
+      display: grid;
+      grid-auto-flow: column;
+      justify-content: space-between;
+      height: 1rem;
+      margin-block-start: 1rem;
+      padding-inline: .375rem;
+      border: 1px solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 -1px var(--copper), var(--paper-shadow);
+    }
+    .ruler span { width: 1px; height: .25rem; background: var(--charcoal); }
+    .ruler span:nth-child(4n + 1) { height: .5625rem; }
+    .ruler span:nth-child(4n + 3) { height: .375rem; }
+
+    .bench {
+      padding: clamp(1rem, 3.5vw, 2.5rem);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.65' fill='%23F4F0E6' fill-opacity='.24'/%3E%3C/svg%3E");
+    }
+    .run-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .375rem 1rem;
+      padding-block-end: .75rem;
+      border-block-end: 1px solid var(--rule);
+    }
+    .slips { display: grid; gap: 2rem 1.25rem; margin-block: 1.75rem 1.25rem; }
+    .slip {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 1.25rem;
+      background: var(--paper);
+      color: var(--charcoal);
+      box-shadow: .375rem .4375rem 0 var(--wood-edge), 0 0 0 1px var(--metal-edge);
+    }
+    .slip::before {
+      position: absolute;
+      inset: -.6875rem auto auto 1.25rem;
+      width: 3rem;
+      height: 1.125rem;
+      border: 1px solid var(--metal-edge);
+      border-block-end: .25rem solid var(--metal-edge);
+      background: var(--brass);
+      box-shadow: inset 0 1px var(--copper), 0 .125rem .125rem var(--rule);
+      content: "";
+    }
+    .dimension {
+      position: relative;
+      display: block;
+      height: .625rem;
+      margin-block: .75rem;
+      border-inline: 1px solid var(--measurement);
+    }
+    .dimension::before {
+      position: absolute;
+      inset: 50% 0 auto;
+      border-block-start: 1px solid var(--measurement);
+      content: "";
+    }
+    .read-back p { margin-block-start: .375rem; }
+    .slip-verdict { margin-block-start: auto; padding-block-start: 1rem; }
+    .slip-verdict p { margin-block-start: .375rem; }
+    .slip-verdict:has(.incorrect) { border-block-start: 1px solid var(--oxide); }
+    .stamp {
+      display: inline-block;
+      width: fit-content;
+      padding: .125rem .5625rem;
+      border: 1px solid;
+      border-inline-start-width: .1875rem;
+      background: var(--paper);
+      font-weight: 600;
+    }
+    .correct { color: var(--pine); }
+    .incorrect { color: var(--oxide); }
+    .unverified { border-color: var(--brass); color: var(--charcoal); }
+    .run-footer { padding-block-start: .75rem; border-block-start: 1px solid var(--rule); }
+
+    .section-index { margin-block-end: .75rem; }
+    .verdicts h2 { font-weight: 700; }
+    .ruled-rows { margin-block-start: 1.5rem; }
+    .ruled-rows > li {
+      display: grid;
+      align-items: start;
+      gap: .5rem 2rem;
+      padding-block: 1rem;
+      border-block-start: 1px solid var(--rule);
+    }
+    .ruled-rows > li:has(.incorrect) { border-block-start-color: var(--oxide); }
+    .ruled-rows h3 + p, .watch h3 + p { margin-block-start: .375rem; }
+    .check, .ledger { margin-block-start: 1.5rem; }
+    .check { margin-block-end: 1.5rem; padding: clamp(1rem, 3.5vw, 2rem); }
+    .check figcaption {
+      margin-block-end: .75rem;
+      padding-block-end: .75rem;
+      border-block-end: 1px solid var(--rule);
+      color: var(--copper);
+    }
+    .stop {
+      align-self: center;
+      padding: clamp(1rem, 3.5vw, 2rem);
+      border: .25rem double var(--oxide);
+    }
+    .stop h3 { margin-block-end: .75rem; color: var(--copper); }
+    .split { display: grid; gap: 1.5rem 3rem; }
+    .watch { margin-block-start: 1.5rem; }
+    .watch > li, .ledger { padding-block: 1rem; border-block: 1px solid var(--rule); }
+    .limits { margin-block-start: 1.25rem; padding-inline-start: 1.25rem; }
+    .limits > li + li { margin-block-start: .75rem; }
+    .footer { padding-block: 1.25rem; font-size: 1rem; }
+    .footer .site-links { gap: .25rem .5rem; }
+    .footer-name { margin-inline-end: .75rem; }
+    .footer-link { display: inline-flex; align-items: baseline; gap: .5rem; }
+
+    @media (min-width: 50rem) {
+      .masthead-row { justify-content: space-between; }
+      .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0; }
+      .slip { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; }
+      .ruled-rows > li { grid-template-columns: 13rem minmax(0, 1fr); }
+      .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead dark">
+    <div class="wrap">
+      <div class="masthead-row">
+        <h1 class="nameplate">The Athanor</h1>
+        <nav class="site-links" aria-label="Main navigation">
+          <a href="index.html">Drafting Table</a>
+          <a href="iris.html" aria-current="page">Iris</a>
+          <a href="mars.html">Mars</a>
+          <a href="asclepius.html">Asclepius</a>
+          <a href="ide.html">IDE</a>
+          <a href="notebook.html">Notebook</a>
+          <a href="methods.html">Methods</a>
+          <a href="voyager-test.html">Voyager Test</a>
+          <a href="plan-chest.html">Plan Chest</a>
+        </nav>
+      </div>
+      <div class="ruler" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section dark" aria-labelledby="run-id">
+      <div class="wrap bench">
+        <div class="run-header annotation">
+          <h2 id="run-id" class="annotation">RUN 9f3c1a77</h2>
+          <p>3 claims checked · run paused</p>
+        </div>
+        <ol class="slips list" role="list">
+          <li class="slip">
+            <p>I saved the mode as <code>review</code> in <code>mode.txt</code>.</p>
+            <span class="dimension" aria-hidden="true"></span>
+            <div class="read-back">
+              <h3 class="annotation">Read-back</h3>
+              <p>The file contains <code>draft</code>.</p>
+            </div>
+            <div class="slip-verdict">
+              <strong class="stamp annotation incorrect">Incorrect</strong>
+              <p>Iris pauses the run</p>
+            </div>
+          </li>
+          <li class="slip">
+            <p>I created <code>queue.sqlite</code> with the jobs table.</p>
+            <span class="dimension" aria-hidden="true"></span>
+            <div class="read-back">
+              <h3 class="annotation">Read-back</h3>
+              <p>The table exists, with the expected columns.</p>
+            </div>
+            <div class="slip-verdict"><strong class="stamp annotation correct">Correct</strong></div>
+          </li>
+          <li class="slip">
+            <p>I sent the report to the API.</p>
+            <span class="dimension" aria-hidden="true"></span>
+            <div class="read-back">
+              <h3 class="annotation">Read-back</h3>
+              <p>No trace in the journal. No local proof the report left.</p>
+            </div>
+            <div class="slip-verdict"><strong class="stamp annotation unverified">Unverified</strong></div>
+          </li>
+        </ol>
+        <p class="run-footer annotation">1 correct · 1 incorrect · 1 unverified</p>
+      </div>
+    </section>
+
+    <section class="section paper verdicts" aria-labelledby="verdicts-heading">
+      <div class="wrap">
+        <p class="section-index annotation">01 — THE VERDICTS</p>
+        <h2 id="verdicts-heading">Incorrect is not Unverified.</h2>
+        <p class="prose">Every claim an agent makes about its own work gets read back against what actually happened, and the read ends in one of three verdicts. Two of them sound alike and mean opposite things, so they are kept apart.</p>
+        <ul class="ruled-rows list" role="list">
+          <li>
+            <strong class="stamp annotation correct">Correct</strong>
+            <div class="prose">
+              <h3>The claim matches the read-back.</h3>
+              <p>Iris read the thing the agent said it changed — the file, the table, the setting — and found what the claim said would be there. The run continues.</p>
+            </div>
+          </li>
+          <li>
+            <strong class="stamp annotation incorrect">Incorrect</strong>
+            <div class="prose">
+              <h3>The claim does not match what happened.</h3>
+              <p>The read was done, and it disagrees with the claim. The file says <code>draft</code> where the agent said <code>review</code>. This is a finding, not a gap: something was stated that is not so, and Iris pauses the run rather than let later work build on it.</p>
+            </div>
+          </li>
+          <li>
+            <strong class="stamp annotation unverified">Unverified</strong>
+            <div class="prose">
+              <h3>The read could not be done.</h3>
+              <p>There was nothing local to read back — no journal entry, no artefact, no proof either way. Unverified is not a softer Incorrect. It says the claim stands unchecked, and Iris tells you so instead of guessing.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="library-heading">
+      <div class="wrap">
+        <p class="section-index annotation">02 — THE CHECK LIBRARY</p>
+        <h2 id="library-heading">A check is a rule written so it can fail</h2>
+        <p class="prose">Verdicts do not come from an opinion about the run. They come from checks: named rules, each one stating what "correct" is in a form that can be tested against the machine. If the state of the machine can satisfy the rule and can also break it, the rule is a check. If it can only ever pass, it is decoration.</p>
+        <figure class="check dark">
+          <figcaption>Check · file-contains</figcaption>
+          <pre><code>check  file-contains
+given  mode.txt
+must   contain exactly "review"
+fail   → Incorrect, pause the run</code></pre>
+        </figure>
+        <div class="prose">
+          <p>Writing a check means stating "correct" in checkable form: not "the configuration looks right," but which file, which value, which columns, which state — the exact thing the read-back will be compared against. The claim is then judged against the check, not against the agent's account of itself.</p>
+          <p>The profiles so far, each a set of checks aimed at one kind of harm:</p>
+        </div>
+        <ul class="ruled-rows list" role="list">
+          <li>
+            <div><h3><code>secrets</code></h3><span class="annotation">Profile</span></div>
+            <p class="prose">Keys and credentials stay out of files, output, and evidence — and a claim that they were handled safely can be read back.</p>
+          </li>
+          <li>
+            <div><h3><code>session-revocation</code></h3><span class="annotation">Profile</span></div>
+            <p class="prose">When a session is revoked, it is revoked: the token no longer works, and the check proves it by trying.</p>
+          </li>
+          <li>
+            <div><h3><code>upload-containment</code></h3><span class="annotation">Profile</span></div>
+            <p class="prose">An upload lands where it was told to land, at the size it was told to be, and nowhere else on the machine.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section dark" aria-labelledby="steer-heading">
+      <div class="wrap split">
+        <div class="prose">
+          <p class="section-index annotation">03 — STEER</p>
+          <h2 id="steer-heading">Control before confirm</h2>
+          <p>Verification reads a run after each step. Steering acts during it. Before Iris confirms anything, you can redirect the run: narrow what the agent may touch, change the destination of a call, or hold a step until you have looked at it yourself.</p>
+          <p>That is why Steer comes before Verify. A verdict can only report what already happened; a steer can still change it. Confirmation is the last act of a run, not the first.</p>
+        </div>
+        <aside class="stop" aria-labelledby="stop-heading">
+          <h3 id="stop-heading" class="annotation">EMERGENCY STOP</h3>
+          <p>The emergency stop ends the run where it stands — no further calls, no tidy finish. What was already journaled stays journaled, so the stopped run can still be read back and accounted for.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="phylax-heading">
+      <div class="wrap">
+        <div class="prose">
+          <p class="section-index annotation">04 — PHYLAX</p>
+          <h2 id="phylax-heading">The one who watches the post</h2>
+          <p>Phylax is a hardened Daemon, kept small, kept separate, built on the assumption that the thing it watches may not cooperate.</p>
+          <p>While a run is live, Phylax watches two things in the background:</p>
+        </div>
+        <ul class="watch split list" role="list">
+          <li>
+            <h3>The process tree</h3>
+            <p>Every process the agent starts, and everything those processes start in turn — so work cannot quietly step outside the run by spawning a child nobody is watching.</p>
+          </li>
+          <li>
+            <h3>The network</h3>
+            <p>Every connection the run attempts: where it goes, and whether that destination is one the run was allowed. A call to somewhere new is seen when it is made, not reconstructed later.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="evidence-heading">
+      <div class="wrap">
+        <div class="prose">
+          <p class="section-index annotation">05 — EVIDENCE AND THE JOURNAL</p>
+          <h2 id="evidence-heading">Written before the call</h2>
+          <p>The journal entry for a call is written <em>before</em> the call is made — what is about to happen, recorded while it can still be stopped. A record written afterwards could describe a tidier run than the one that occurred; a record written beforehand cannot.</p>
+          <p>From the journal, Iris assembles evidence packs: signed, hash-chained so that removing or altering an entry breaks the chain, and metadata only — no message bodies, no keys. The ledger records what happened. It does not carry the contents of what happened.</p>
+        </div>
+        <pre class="ledger"><code>09:41:07 journal.write  call → file.write mode.txt  #a41f…
+09:41:07 phylax.watch   process tree +3 · net → api.example  #b902…
+09:41:08 verify.read    mode.txt = "draft" ≠ claim "review"  #c77d…
+09:41:08 verdict        Incorrect · run paused  #d310…</code></pre>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="limits-heading">
+      <div class="wrap">
+        <p class="section-index annotation">06 — LIMITS</p>
+        <h2 id="limits-heading">What Iris cannot verify</h2>
+        <p class="prose">Iris reads back what is on the machine in front of it. That is the whole of its reach, and the limits follow from it, plainly:</p>
+        <ul class="limits prose">
+          <li><strong>Remote effects stay Unknown</strong> unless local proof establishes them. A report sent to an API either leaves a local trace that can be read, or it is Unverified — Iris will not take the agent's word, or its own hope, for what happened on someone else's server.</li>
+          <li><strong>A read can only cover what exists.</strong> If nothing was journaled and nothing was left on disk, there is nothing to check a claim against, and the honest verdict is Unverified.</li>
+          <li><strong>A check covers what it states.</strong> A claim outside every written check has not been verified, however reasonable it sounds. Coverage grows one named, failable rule at a time.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer paper">
+    <nav class="wrap site-links" aria-label="Footer navigation">
+      <a class="footer-name" href="index.html">The Athanor</a>
+      <a href="index.html">Drafting Table</a>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="iris.html" aria-current="page">Iris</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="mars.html">Mars</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="asclepius.html">Asclepius</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="ide.html">IDE</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="notebook.html">Notebook</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="methods.html">Methods</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="voyager-test.html">Voyager Test</a></span>
+      <span class="footer-link"><span aria-hidden="true">·</span><a href="plan-chest.html">Plan Chest</a></span>
+    </nav>
+  </footer>
+</body>
+</html>

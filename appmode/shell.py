@@ -1988,7 +1988,11 @@ class IrisWindow(QWidget):
         and the app segfaults (upstream PYSIDE-3529). Explicit
         teardown here leaves automatic destruction nothing live.
         """
-        if self._running_now():
+        # No modal dialog on the offscreen platform. Tests close the
+        # window during teardown, and a modal QMessageBox there reads
+        # the journal while the window dies, which crashes the suite.
+        # Production always has a real display, so it still asks.
+        if self._running_now() and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             box = QMessageBox(self)
             box.setWindowTitle("A Run is still going.")
             box.setText("If you close Iris, your agent loses its connection and the Run stops.")

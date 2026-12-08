@@ -1,0 +1,1 @@
+Reply with the single line: bridge filing smoke test OK. Do nothing else.

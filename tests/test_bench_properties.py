@@ -58,6 +58,7 @@ class AccountingPropertyTest(unittest.TestCase):
                     "redirected",
                     "stopped",
                     "verified",
+                    "warned",
                     "",
                     "legacy-outcome",
                     "OTHER",
@@ -95,6 +96,7 @@ class AccountingPropertyTest(unittest.TestCase):
             + counts["redirected"]
             + counts["stopped"]
             + counts["verified"]
+            + counts["warned"]
             + counts["other"],
             total,
         )
@@ -108,7 +110,7 @@ class CostPropertyTest(unittest.TestCase):
     @_no_db_cache
     @given(
         outcome=st.sampled_from(
-            ["allowed", "blocked", "rate_limited", "paused", "redirected", "stopped", "verified", "", "legacy"]
+            ["allowed", "blocked", "rate_limited", "paused", "redirected", "stopped", "verified", "warned", "", "legacy"]
         ),
         dest=st.sampled_from(
             ["127.0.0.1", "127.0.0.1:8888", "localhost", "::1", "[::1]:9000", "pay.example.com", "exfil.example.test"]
@@ -118,7 +120,7 @@ class CostPropertyTest(unittest.TestCase):
     def test_priced_cost_rules(self, outcome, dest, cost):
         row = {"outcome": outcome, "status": "success", "dest_host": dest, "cost_dollars": cost}
         got = api_module.attempt_cost(row)
-        if outcome in ("blocked", "rate_limited", "paused", "redirected", "stopped", "verified"):
+        if outcome in ("blocked", "rate_limited", "paused", "redirected", "stopped", "verified", "warned"):
             self.assertEqual(got, 0.0)
         elif cost:
             self.assertEqual(got, cost)
@@ -274,7 +276,7 @@ class TunnelDeadPropertyTest(LiveProxyPropertyBase):
                 self.fail("tunnel recv timed out: cut did not take effect")
             except OSError:
                 return
-            self.assertNotEqual(data, payload, "cut tunnel echoed")
+            self.assertEqual(data, b"", "cut tunnel echoed")
         finally:
             sock.close()
 

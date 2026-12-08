@@ -238,6 +238,18 @@ class PauseRowNamesSweptTunnelTest(unittest.TestCase):
                 ["paused", "paused", "paused"],
                 "all three paused rows must have close reason paused",
             )
+            # Rows 2 and 3 name the same destination, so the dest check
+            # cannot tell the sweep row from the close row. A control row
+            # has no connect time and the close row of a tunnel that was
+            # connected has one, so this pins the order the header claims:
+            # the sweep row is journaled before the cut, the close row
+            # after it. It does not pin any reason string.
+            self.assertEqual(
+                [r["connect_ms"] is None for r in pause_rows],
+                [True, True, False],
+                "the sweep row (a control row, no connect time) must come before the cut "
+                "tunnel's own close row (it has a connect time): journal first, then cut",
+            )
         finally:
             if tunnel_sock is not None:
                 tunnel_sock.close()
