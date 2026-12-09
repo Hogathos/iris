@@ -730,6 +730,20 @@ class _RunStatus:
                 publisher.join()
 
 
+def _log_started(log_path, now, branch, name, agent):
+    """One started line: time, branch, file, agent. No exit code yet.
+
+    The panel reads the log while a run is in progress, so the
+    started line must land before the runner is called. It has no
+    exit=, so the launch-log test that counts completion lines
+    keeps passing.
+    """
+    parent = os.path.dirname(os.path.abspath(log_path))
+    os.makedirs(parent, exist_ok=True)
+    with open(log_path, "a", encoding="utf-8") as handle:
+        handle.write(f"{now} branch={branch} file={name} agent={agent} started\n")
+
+
 def _log_skip(log_path, now, branch, name, reason):
     """One plain-words skip line: time, branch, file, reason."""
     parent = os.path.dirname(os.path.abspath(log_path))
@@ -933,6 +947,10 @@ def run_once(config, lister, downloader, runner, now, branch_lister=None, *, cod
             except Exception:
                 failed_downloads.append(name)
                 continue
+            # The run is starting. Log it now, before the runner is
+            # called, so the panel shows the run in progress instead
+            # of looking stale until it finishes.
+            _log_started(config["log_file"], now, branch, name, agent)
             status = None
             if runner is None:
                 # The built-in runners share status reporting. Keep the
