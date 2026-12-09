@@ -40,3 +40,8 @@ appmode/shell.py
 tools/bridge_watcher.py
 tests/test_bridge_watcher.py
 prompts/bridge-refresh-fix-report.md
+CHANGELOG.md
+proxy.py
+specs/verify-pytest-rerun/requirements.md
+tests/test_verify_pytest_rerun.py
+tests/test_refactor_characterisation_c.py
