@@ -31,10 +31,9 @@ import api as api_module
 import proxy as proxy_module
 from appmode import connect as connect_module
 from appmode import restart as restart_module
-from devpanel import panel as panel_module
-from devpanel import pause_run as seam_pause_run
-from devpanel import states as states_module
-from devpanel import verify_run as seam_verify_run
+from appmode import dashboard as dashboard_module
+from human_seams import pause_run as seam_pause_run
+from human_seams import verify_run as seam_verify_run
 from PySide6.QtCore import QUrl
 from PySide6.QtWebView import QtWebView, QWebView
 from PySide6.QtWidgets import (
@@ -91,16 +90,16 @@ FIRST_RUN_FLAG = "first-run-done"
 # Where Check for updates opens.
 DOWNLOADS_URL = "https://github.com/Hogathos/iris/releases"
 
-VERIFY_TOOLTIP = panel_module.VERIFY_TOOLTIP
-PAUSE_TOOLTIP = panel_module.PAUSE_TOOLTIP
-RESUME_TOOLTIP = panel_module.RESUME_TOOLTIP
-EMERGENCY_TOOLTIP = panel_module.EMERGENCY_TOOLTIP
-MORE_TOOLTIP = panel_module.MORE_TOOLTIP
+VERIFY_TOOLTIP = dashboard_module.VERIFY_TOOLTIP
+PAUSE_TOOLTIP = dashboard_module.PAUSE_TOOLTIP
+RESUME_TOOLTIP = dashboard_module.RESUME_TOOLTIP
+EMERGENCY_TOOLTIP = dashboard_module.EMERGENCY_TOOLTIP
+MORE_TOOLTIP = dashboard_module.MORE_TOOLTIP
 
 
 def short_run_name(trace_id: str) -> str:
     """A Run is labelled Run plus the first 8 of its trace id."""
-    return panel_module._short(trace_id)
+    return dashboard_module._short(trace_id)
 
 
 def panel_url(panel_port: int, tier: str = "simple") -> str:
@@ -286,9 +285,8 @@ class AppController:
         self._proxy_thread = threading.Thread(target=self._proxy.serve_forever, daemon=True, name="iris-proxy")
         self._proxy_thread.start()
         api_module.DB_PATH = self.db_path
-        panel_module.app.state.proxy_state = self._proxy.state
-        panel_module.install_identity(panel_port)
-        panel_module.set_consumer_build(True)
+        dashboard_module.app.state.proxy_state = self._proxy.state
+        dashboard_module.install_identity(panel_port)
         try:
             self._start_panel(panel_port)
         except Exception as exc:
@@ -305,8 +303,7 @@ class AppController:
             return
         self._stopped = True
         self._beacon_stop.set()
-        panel_module.clear_identity()
-        panel_module.set_consumer_build(False)
+        dashboard_module.clear_identity()
         if self._panel_server is not None:
             self._panel_server.should_exit = True
         if self._proxy is not None:
@@ -401,7 +398,7 @@ class AppController:
         """Run the panel server on its worker thread."""
         import uvicorn
 
-        config = uvicorn.Config(panel_module.app, host="127.0.0.1", port=panel_port, log_level="warning")
+        config = uvicorn.Config(dashboard_module.app, host="127.0.0.1", port=panel_port, log_level="warning")
         self._panel_server = uvicorn.Server(config)
         self._panel_thread = threading.Thread(target=self._panel_server.run, daemon=True, name="iris-panel")
         self._panel_thread.start()
@@ -420,7 +417,7 @@ class _LiveSeams:
     """Human-only seams wired to the live proxy state.
 
     The window calls these, never the proxy directly: pause and
-    Verify go through the dev panel seams, Watching and the demo go
+    Verify go through the core human seams, Watching and the demo go
     through the state, the stop through the proxy's own red button.
     Same hand, same journal, same words.
     """
@@ -440,7 +437,7 @@ class _LiveSeams:
         state = self._state_getter()
         if state is None:
             return False
-        return panel_module.devpanel_verify(state, trace_id, read_back)
+        return seam_verify_run(state, trace_id, read_back)
 
     def red_button(self):
         """Stop every Run at once. Nothing when there is no proxy."""
@@ -633,7 +630,7 @@ class IrisWindow(QWidget):
         self.view.setUrl(QUrl(controller.panel_url("simple")))
         self.watching_check = QCheckBox("Watching: On")
         self.watching_check.setChecked(True)
-        self.watching_check.setToolTip(panel_module.WATCHING_ON_TOOLTIP)
+        self.watching_check.setToolTip(dashboard_module.WATCHING_ON_TOOLTIP)
         self.verify_button = QPushButton("Verify")
         self.verify_button.setToolTip(VERIFY_TOOLTIP)
         self.pause_button = QPushButton("Pause")
@@ -677,7 +674,7 @@ class IrisWindow(QWidget):
         self._status_bar = QStatusBar()
         self._status_text = QLabel("")
         self._status_cost = QLabel("")
-        self._status_cost.setToolTip(panel_module.COST_TOOLTIP)
+        self._status_cost.setToolTip(dashboard_module.COST_TOOLTIP)
         self._status_bar.addWidget(self._status_text, 1)
         self._status_bar.addPermanentWidget(self._status_cost)
         layout = QVBoxLayout(self)
@@ -736,9 +733,6 @@ class IrisWindow(QWidget):
         limits.triggered.connect(self._on_limits)
         settings = iris.addAction("Settings…")
         settings.triggered.connect(self._on_settings)
-        if self._advanced:
-            developer = iris.addAction("Developer page")
-            developer.triggered.connect(self._on_developer_page)
         iris.addSeparator()
         close = iris.addAction("Close Iris")
         close.triggered.connect(self.close)
@@ -753,8 +747,6 @@ class IrisWindow(QWidget):
     def _iris_menu_names(self, advanced=False):
         """The Iris menu action texts, with or without More detail."""
         names = ["Run the demo", "Copy the address for your agent", "Save a copy of the journal…", "Limits…", "Settings…"]
-        if advanced:
-            names.append("Developer page")
         names.append("Close Iris")
         return names
 
@@ -762,10 +754,10 @@ class IrisWindow(QWidget):
         """The loading state: Starting Iris, with a slow path."""
         page = _LoadingPage()
         layout = QVBoxLayout(page)
-        label = QLabel(panel_module.LOADING_STARTING)
+        label = QLabel(dashboard_module.LOADING_STARTING)
         bar = QProgressBar()
         bar.setRange(0, 0)
-        retry = QPushButton(panel_module.LOADING_RETRY)
+        retry = QPushButton(dashboard_module.LOADING_RETRY)
         retry.setVisible(False)
         layout.addStretch(1)
         layout.addWidget(label)
@@ -791,23 +783,23 @@ class IrisWindow(QWidget):
         inner.setSpacing(24)
         labels = []
         for words in (
-            panel_module.FIRST_RUN_ONE,
-            panel_module.FIRST_RUN_TWO,
-            panel_module.FIRST_RUN_THREE,
-            panel_module.FIRST_RUN_FOUR,
+            dashboard_module.FIRST_RUN_ONE,
+            dashboard_module.FIRST_RUN_TWO,
+            dashboard_module.FIRST_RUN_THREE,
+            dashboard_module.FIRST_RUN_FOUR,
         ):
             label = QLabel(words)
             label.setWordWrap(True)
             inner.addWidget(label)
             labels.append(label)
-        demo_button = QPushButton(panel_module.FIRST_RUN_DEMO)
-        demo_line = QLabel(panel_module.FIRST_RUN_DEMO_LINE)
+        demo_button = QPushButton(dashboard_module.FIRST_RUN_DEMO)
+        demo_line = QLabel(dashboard_module.FIRST_RUN_DEMO_LINE)
         row = QHBoxLayout()
         row.addWidget(demo_button)
         row.addWidget(demo_line)
         row.addStretch(1)
         inner.addLayout(row)
-        skip_link = QPushButton(panel_module.FIRST_RUN_SKIP)
+        skip_link = QPushButton(dashboard_module.FIRST_RUN_SKIP)
         skip_link.setFlat(True)
         skip_link.setStyleSheet("text-align: left; color: palette(link); text-decoration: underline;")
         inner.addWidget(skip_link, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -866,7 +858,7 @@ class IrisWindow(QWidget):
 
     def _show_loading(self):
         """The loading state fills the window while the panel starts."""
-        self._loading_page._label.setText(panel_module.LOADING_STARTING)
+        self._loading_page._label.setText(dashboard_module.LOADING_STARTING)
         self._loading_page._retry.setVisible(False)
         self.view_host.setVisible(False)
         self._first_run_page.setVisible(False)
@@ -881,7 +873,7 @@ class IrisWindow(QWidget):
     def _on_loading_slow(self):
         """After 10 seconds still loading: offer Try again."""
         if self._loading_page.isVisible() and not self._port_error:
-            self._loading_page._label.setText(panel_module.LOADING_SLOW)
+            self._loading_page._label.setText(dashboard_module.LOADING_SLOW)
             self._loading_page._retry.setVisible(True)
 
     def _show_first_run(self):
@@ -957,7 +949,7 @@ class IrisWindow(QWidget):
     def _runs_now(self):
         """Fresh run summaries, or empty when the journal is quiet."""
         try:
-            return panel_module._collect_runs()
+            return dashboard_module._collect_runs()
         except Exception:
             return []
 
@@ -1000,10 +992,10 @@ class IrisWindow(QWidget):
         trace_id = self._current_run()
         if trace_id is None:
             self.verify_button.setEnabled(False)
-            self.verify_button.setToolTip(panel_module.PICK_FIRST_APP_TOOLTIP)
+            self.verify_button.setToolTip(dashboard_module.PICK_FIRST_APP_TOOLTIP)
             self.pause_button.setEnabled(False)
             self.pause_button.setText("Pause")
-            self.pause_button.setToolTip(panel_module.PICK_FIRST_APP_TOOLTIP)
+            self.pause_button.setToolTip(dashboard_module.PICK_FIRST_APP_TOOLTIP)
             self.send_button.setVisible(self._advanced)
             self.send_button.setEnabled(False)
             return
@@ -1083,7 +1075,7 @@ class IrisWindow(QWidget):
     def _cost_text(self):
         """The status bar cost, right side."""
         try:
-            return f"Cost: {panel_module._top_cost(self._runs_now())}"
+            return f"Cost: {dashboard_module._top_cost(self._runs_now())}"
         except Exception:
             return "Cost: $0.00"
 
@@ -1104,15 +1096,19 @@ class IrisWindow(QWidget):
         the human already allowed it.
         """
         if emergency:
-            return ("emergency", panel_module.STRIP_ESTOP, ["Turn off Emergency stop…"])
+            return ("emergency", dashboard_module.STRIP_ESTOP, ["Turn off Emergency stop…"])
         if waiting:
-            return ("waiting", panel_module.STRIP_WAITING.format(prefix=waiting), ["Let it go on", "Keep it stopped"])
+            return ("waiting", dashboard_module.STRIP_WAITING.format(prefix=waiting), ["Let it go on", "Keep it stopped"])
         if blocked_place is not None:
             if self._place_allowed(blocked_place):
-                return ("allowed", panel_module.STRIP_ALLOWED.format(place=blocked_place), ["Undo"])
-            return ("blocked", panel_module.STRIP_BLOCKED.format(place=blocked_place), [f"Allow {blocked_place}", "Dismiss"])
+                return ("allowed", dashboard_module.STRIP_ALLOWED.format(place=blocked_place), ["Undo"])
+            return (
+                "blocked",
+                dashboard_module.STRIP_BLOCKED.format(place=blocked_place),
+                [f"Allow {blocked_place}", "Dismiss"],
+            )
         if port:
-            return ("port", panel_module.STRIP_PORT, ["Try another spot", "Close Iris"])
+            return ("port", dashboard_module.STRIP_PORT, ["Try another spot", "Close Iris"])
         return ("none", "", [])
 
     def _place_allowed(self, place):
@@ -1332,7 +1328,7 @@ class IrisWindow(QWidget):
     def _on_watching(self, on):
         """Watching off stops new calls; on lets them through again."""
         self.watching_check.setText(f"Watching: {'On' if on else 'Off'}")
-        self.watching_check.setToolTip(panel_module.WATCHING_ON_TOOLTIP if on else panel_module.WATCHING_OFF_TOOLTIP)
+        self.watching_check.setToolTip(dashboard_module.WATCHING_ON_TOOLTIP if on else dashboard_module.WATCHING_OFF_TOOLTIP)
         func = getattr(self._seams, "set_watching", None)
         if func is not None:
             func(bool(on))
@@ -1507,7 +1503,7 @@ class IrisWindow(QWidget):
 
     def _save_note_text(self):
         """The note under the journal save dialog."""
-        return panel_module.SAVE_NOTE
+        return dashboard_module.SAVE_NOTE
 
     def _on_save_journal(self):
         """Save a copy of the journal: runs, claims, no bodies."""
@@ -1529,7 +1525,7 @@ class IrisWindow(QWidget):
         except OSError as exc:
             self._show_message(f"Iris could not save the journal: {exc}.")
             return
-        self._status_text.setText(panel_module.SAVED_WORD)
+        self._status_text.setText(dashboard_module.SAVED_WORD)
 
     def _journal_dict(self):
         """The journal as data: runs, claims, costs. No bodies, no keys."""
@@ -1538,7 +1534,7 @@ class IrisWindow(QWidget):
         day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         runs = []
         for run in self._runs_now():
-            if panel_module._is_sample(run["rows"]):
+            if dashboard_module._is_sample(run["rows"]):
                 continue
             runs.append(
                 {
@@ -1600,14 +1596,8 @@ class IrisWindow(QWidget):
         """About Iris: the name and the version, nothing else."""
         box = QMessageBox(self)
         box.setWindowTitle("About Iris")
-        box.setText(f"Iris {panel_module._version()}")
+        box.setText(f"Iris {dashboard_module._version()}")
         box.exec()
-
-    def _on_developer_page(self):
-        """Open the devpanel in the browser. More detail only."""
-        from PySide6.QtGui import QDesktopServices
-
-        QDesktopServices.openUrl(QUrl(f"http://127.0.0.1:{self._controller.panel_port}/"))
 
     def _limits_dialog(self):
         """The Limits dialog: spending, allowed, blocked, save."""
@@ -1615,7 +1605,7 @@ class IrisWindow(QWidget):
         dialog.setWindowTitle("Limits")
         layout = QVBoxLayout(dialog)
         layout.addWidget(QLabel("Spending."))
-        layout.addWidget(QLabel(panel_module.LIMITS_WARN_LINE))
+        layout.addWidget(QLabel(dashboard_module.LIMITS_WARN_LINE))
         limit_row = QHBoxLayout()
         limit_row.addWidget(QLabel("Daily limit:"))
         state = self._controller.proxy_state
@@ -1629,7 +1619,7 @@ class IrisWindow(QWidget):
         limit_row.addWidget(field)
         limit_row.addWidget(no_limit)
         layout.addLayout(limit_row)
-        layout.addWidget(QLabel(panel_module.LIMITS_COUNT_LINE))
+        layout.addWidget(QLabel(dashboard_module.LIMITS_COUNT_LINE))
         layout.addWidget(QLabel("Allowed places."))
         allowed_list = QComboBox()
         try:
@@ -1811,9 +1801,9 @@ class IrisWindow(QWidget):
         open_folder = QPushButton("Open folder")
         folder_row.addWidget(open_folder)
         layout.addLayout(folder_row)
-        layout.addWidget(QLabel(panel_module.SETTINGS_JOURNAL_LINE))
+        layout.addWidget(QLabel(dashboard_module.SETTINGS_JOURNAL_LINE))
         layout.addWidget(QLabel("Updates:"))
-        layout.addWidget(QLabel(panel_module.SETTINGS_UPDATES))
+        layout.addWidget(QLabel(dashboard_module.SETTINGS_UPDATES))
         open_folder.clicked.connect(lambda: self._open_folder(self._journal_folder()))
         if self._advanced:
             layout.addWidget(QLabel("The spot Iris listens on:"))
@@ -1823,7 +1813,7 @@ class IrisWindow(QWidget):
             spot_row.addWidget(spot_field)
             spot_row.addWidget(change)
             layout.addLayout(spot_row)
-            layout.addWidget(QLabel(panel_module.SETTINGS_SPOT_LINE))
+            layout.addWidget(QLabel(dashboard_module.SETTINGS_SPOT_LINE))
             layout.addWidget(QLabel("How long to keep the journal:"))
             keep = QComboBox()
             keep.addItems(["30 days", "1 year", "Until I delete them"])
