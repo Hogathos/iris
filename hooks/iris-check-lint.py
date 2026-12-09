@@ -32,6 +32,32 @@ def _resolve_repo_root() -> str:
     return os.getcwd()
 
 
+def _resolve_venv_python(repo_root: str) -> str:
+    """Return the repo venv Python for pyright, else sys.executable.
+
+    VIRTUAL_ENV wins when set. Then look for a venv dir under repo_root
+    in order (.venv314, .venv, venv), using Scripts/python.exe on Windows
+    and bin/python elsewhere. Fall back to sys.executable.
+    """
+    virtual_env = os.environ.get("VIRTUAL_ENV")
+    if virtual_env:
+        if os.name == "nt":
+            candidate = os.path.join(virtual_env, "Scripts", "python.exe")
+        else:
+            candidate = os.path.join(virtual_env, "bin", "python")
+        if os.path.isfile(candidate):
+            return candidate
+    if os.name == "nt":
+        relative = os.path.join("Scripts", "python.exe")
+    else:
+        relative = os.path.join("bin", "python")
+    for name in (".venv314", ".venv", "venv"):
+        candidate = os.path.join(repo_root, name, relative)
+        if os.path.isfile(candidate):
+            return candidate
+    return sys.executable
+
+
 def _resolve_tool_cmd(module_name: str, exe_name: str) -> list[str] | None:
     """Find how to invoke ``module_name`` / ``exe_name``.
 
@@ -131,12 +157,14 @@ def main() -> int:
         sys.stderr.write("Commit blocked by iris-check-lint: pyright is not installed.\n")
         return 1
 
-    # Pass --pythonpath so pyright resolves packages from the active venv even
-    # when VIRTUAL_ENV is not exported in the hook's shell environment.
+    # Point pyright at the repo venv Python (VIRTUAL_ENV first, then
+    # .venv314, .venv, or venv under the repo root, else this interpreter)
+    # so it resolves the same packages the repo runs with.
+    venv_python = _resolve_venv_python(repo_root)
     checks: list[tuple[str, list[str]]] = [
         ("ruff check", ruff_cmd + ["check", "--force-exclude", "--"] + staged_py),
         ("ruff format --check", ruff_cmd + ["format", "--check", "--force-exclude", "--"] + staged_py),
-        ("pyright", pyright_cmd + ["--pythonpath", sys.executable] + [f"./{path}" for path in staged_py]),
+        ("pyright", pyright_cmd + ["--pythonpath", venv_python] + [f"./{path}" for path in staged_py]),
     ]
 
     try:
