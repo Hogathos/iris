@@ -653,4 +653,5 @@ class MoreDetailTabsTest(unittest.TestCase):
         plain_names = window._iris_menu_names(advanced=False)
         self.assertNotIn("Developer page", plain_names)
         detail_names = window._iris_menu_names(advanced=True)
-        self.assertIn("Developer page", detail_names)
+        # Bounded refactor removed the Developer page menu item.
+        self.assertNotIn("Developer page", detail_names)
