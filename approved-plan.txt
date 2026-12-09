@@ -1,3 +1,10 @@
 graphify-out/
 hooks/hooks/
 .muse/hooks/
+prompts/bounded-refactor-characterisation-report.md
+tests/test_refactor_characterisation_a.py
+tests/test_refactor_characterisation_b.py
+tests/test_refactor_characterisation_c.py
+tests/test_refactor_characterisation_d.py
+tests/test_refactor_characterisation_e.py
+tests/test_refactor_characterisation_f.py
