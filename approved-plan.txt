@@ -26,3 +26,12 @@ prompts/bounded-refactor-implementation-report.md
 tests/test_appmode_prescriptive.py
 tools/one-click-start.ps1
 graphify-out/stele-graph.json
+approved-plan.txt
+prompts/bounded-refactor-characterisation-prompt.md
+prompts/bounded-refactor-characterisation-status.md
+prompts/bounded-refactor-implementation-prompt.md
+prompts/bounded-refactor-implementation-status.md
+prompts/menu-test-fix-prompt.md
+prompts/menu-test-fix-status.md
+specs/bounded-refactor/characterisation.md
+specs/bounded-refactor/plan.md
