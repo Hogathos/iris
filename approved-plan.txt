@@ -37,3 +37,6 @@ specs/bounded-refactor/characterisation.md
 specs/bounded-refactor/plan.md
 tests/test_appmode_connect_ui.py
 appmode/shell.py
+tools/bridge_watcher.py
+tests/test_bridge_watcher.py
+prompts/bridge-refresh-fix-report.md
