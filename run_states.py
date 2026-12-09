@@ -1,4 +1,4 @@
-""" ""Run states: a state machine, not effects.
+"""Run states: a state machine, not effects.
 
 Every Run shown in the panel sits in exactly one run state. Buttons act
 only on states, never on raw rows: the Pause button is live in FLOWING,

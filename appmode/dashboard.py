@@ -42,19 +42,11 @@ consumer_router = APIRouter()
 #: It is the proxy port. 8888.
 SPOT = 8888
 
-#: Consumer build: the app sets this True at startup, so the panel
-#: serves no Developer pages or routes at all. Hiding them with CSS
-#: is not enough: the routes answer 404. The dev server leaves this
-#: False.
-
 
 #: Per-launch token, in memory only. Made fresh at every startup,
 #: never written to disk, never logged, never shown on screen. Every
 #: post the panel makes carries it; a post without it is refused.
 _server_token: str | None = None
-#: The panel's own port, recorded at startup for the Host check.
-
-
 #: The panel's own port, recorded at startup for the Host check.
 _server_port: int | None = None
 
@@ -157,10 +149,6 @@ def _version() -> str:
             return handle.read().strip() or "0.1.0"
     except OSError:
         return "0.1.0"
-
-
-# Shared strings: the app shell uses these same objects, so the two
-# faces can never drift apart where the same thing appears.
 
 
 # Shared strings: the app shell uses these same objects, so the two
@@ -730,10 +718,17 @@ def _running_sentence(runs, state) -> str:
     return f"Watching · No Runs running · Cost {_top_cost(runs)}"
 
 
-def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "") -> str:
-    """The alert strip: one strip at a time, hidden unless needed."""
+def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "", estop_control: bool = True) -> str:
+    """The alert strip: one strip at a time, hidden unless needed.
+
+    estop_control False hides the "Turn off Emergency stop" form:
+    the consumer app never registers /controls/emergency-stop, so the
+    button would 404 there. The dev panel keeps it (its route exists)
+    and the shell is the consumer way to lift the stop."""
     tierq = _tier_query(tier)
     if state is not None and getattr(state, "_stopped", None):
+        if not estop_control:
+            return '<div class="alert-red"><p>' + _esc(STRIP_ESTOP) + "</p></div>"
         return (
             '<div class="alert-red"><p>' + _esc(STRIP_ESTOP) + "</p>"
             '<form method="get" action="/controls/emergency-stop">'
@@ -1055,7 +1050,8 @@ def allow_place_button(request: Request, dest: str = Form(""), tier: str = Form(
     if state is None:
         return _watch_only(request, tier)
     state.allow_place(dest or "")
-    return RedirectResponse(_local_target("/limits" + _tier_query(tier)), status_code=303)
+    # No /limits page in the consumer app: land back on the runs list.
+    return RedirectResponse(_local_target("/" + _tier_query(tier)), status_code=303)
 
 
 @consumer_router.post("/settings/unallow-place")
@@ -1071,7 +1067,8 @@ def unallow_place_button(request: Request, dest: str = Form(""), tier: str = For
     if state is None:
         return _watch_only(request, tier)
     state.unallow_place(dest or "")
-    return RedirectResponse(_local_target("/limits" + _tier_query(tier)), status_code=303)
+    # No /limits page in the consumer app: land back on the runs list.
+    return RedirectResponse(_local_target("/" + _tier_query(tier)), status_code=303)
 
 
 @consumer_router.post("/runs/send")
@@ -1096,7 +1093,7 @@ def send_run_button(
         + f'<input type="hidden" name="new_dest" value="{_esc(new_dest)}">'
         + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
         + '<button type="submit">Send them there</button></form>'
-        f'<p><a href="/limits{tierq}">Cancel</a></p>'
+        f'<p><a href="/runs/{_esc(trace_id)}{tierq}">Cancel</a></p>'
         "</body></html>"
     )
 
@@ -1333,7 +1330,7 @@ def index(
     runs = _collect_runs(show=clean, run=run, dest=dest, verdict=verdict, blocked=blocked)[:100]
     state = _state_of(request)
     top = _running_sentence(runs, state)
-    alert = _alert_strip(runs, state, tier, selected="", dismiss=dismiss)
+    alert = _alert_strip(runs, state, tier, selected="", dismiss=dismiss, estop_control=False)
     body = _runs_list(runs, tier, clean)
     return _frame("Runs", tier, "runs", top, alert, body)
 

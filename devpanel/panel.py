@@ -141,7 +141,6 @@ from appmode.dashboard import (
 
 
 app = FastAPI(title="Iris devtool panel (dev only)", docs_url=None, redoc_url=None, openapi_url=None)
-app.include_router(dashboard_module.consumer_router)
 
 
 #: Consumer build: the app sets this True at startup, so the panel
@@ -1452,6 +1451,24 @@ def save_journal(request: Request, include: str = ""):
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="iris-journal-{day}"'},
     )
+
+
+# The shared consumer routes go on LAST, after every dev route above.
+# Starlette matches routes in registration order, first match wins:
+# including the consumer router at the top let its GET / and
+# GET /runs/{trace_id} shadow the dev variants, so the dev Runs list
+# lost its Save-journal link and the dev detail lost its Pause form.
+# Dev routes first, shared routes after; the consumer app is untouched
+# (it builds its own app from the consumer router alone).
+app.include_router(dashboard_module.consumer_router)
+
+# The shared routes call dashboard._tier_gone, which 404s the
+# developer tier unconditionally. In the dev app the developer tier
+# is a real tier, so point the shared routes at the dev tier check
+# instead: it 404s only in the consumer build (CONSUMER_BUILD).
+# The consumer app never imports this module, so its own _tier_gone
+# (unconditional 404) stays in force there.
+dashboard_module._tier_gone = _tier_gone
 
 
 def serve_dev(host: str = "127.0.0.1", panel_port: int = 8000, proxy_port: int = 8888, db_path=None):
