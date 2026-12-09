@@ -1915,12 +1915,15 @@ class IrisWindow(QWidget):
     def _pick_agent_dialog(self):
         """Pick one known agent, in a native dialog, never the view.
 
-        Returns the agent id, or None when the picker is closed
-        without picking. Nothing is connected then.
+        The list comes from the connect module, so every agent the
+        connect code supports is offered, with no second list to
+        keep in step. Returns the agent id, or None when the picker
+        is closed without picking. Nothing is connected then.
         """
         from PySide6.QtWidgets import QInputDialog
 
-        names = [connect_module.AGENT_NAMES[agent_id] for agent_id in ("claude-code", "cursor", "continue")]
+        agent_ids = list(connect_module.AGENT_NAMES)
+        names = [connect_module.AGENT_NAMES[agent_id] for agent_id in agent_ids]
         picked, ok = QInputDialog.getItem(self, "Connect agent", "Pick an agent:", names, editable=False)
         if not ok:
             return None
@@ -1940,10 +1943,11 @@ class IrisWindow(QWidget):
     def _ask_restart_dialog(self, name):
         """Warn before restarting, in a native dialog, never the view.
 
-        Exact words from the spec. "I'll save first" only closes
-        the dialog: Iris cannot save the agent's work from
-        outside, so the button never promises a save. Returns
-        "restart", "save", or "cancel".
+        The spec does not cover Connect or restart words, so
+        these are the plainest words, not spec words. "I'll save
+        first" only closes the dialog: Iris cannot save the
+        agent's work from outside, so the button never promises
+        a save. Returns "restart", "save", or "cancel".
         """
         box = QMessageBox(self)
         box.setWindowTitle(f"Restart {name}?")

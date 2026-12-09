@@ -37,6 +37,7 @@ Qt notes, read before touching this file:
 
 import os
 import sys
+import tempfile
 import unittest
 
 from hypothesis import given, strategies as st
@@ -52,8 +53,12 @@ for _proxy_key in ("NO_PROXY", "no_proxy"):
             _seen.append(_host)
     os.environ[_proxy_key] = ",".join(_seen)
 
+import api as api_module
+import db as db_module
+import proxy as proxy_module
 from appmode import shell as shell_module
 from appmode.connect import Refused
+from devpanel import panel as panel_module
 
 
 def _app():
@@ -401,3 +406,159 @@ class RestartTest(unittest.TestCase):
         else:
             self.assertEqual(calls, [])
             self.assertTrue(result)
+
+
+class _DemoSeams(_Seams):
+    """Seams plus a recording demo entry, for the fallback check."""
+
+    def __init__(self):
+        super().__init__()
+        self.demo_calls = []
+
+    def run_demo(self):
+        self.demo_calls.append("demo")
+        return "demo-trace-id"
+
+
+class RealAgentPathTest(unittest.TestCase):
+    """The real path: every known agent, restart before live, demo intact.
+
+    Falsification first: a connect must not pretend the agent is live
+    before restart, the restart step must not be skipped, and adding
+    the real path must not break the demo fallback.
+    """
+
+    def setUp(self):
+        self.app = _app()
+        self.controller = _StubController(proxy_port=8888)
+        self.seams = _DemoSeams()
+        self.stubs = _ConnectStubs()
+        self.window = None
+
+    def tearDown(self):
+        if self.window is not None:
+            _delete_window(self.window)
+            self.window = None
+
+    def _window(self, stubs=None):
+        stubs = stubs if stubs is not None else self.stubs
+        self.window = shell_module.IrisWindow(
+            self.controller,
+            seams=self.seams,
+            pick_agent=stubs.pick_agent,
+            show_message=stubs.show_message,
+            ask_restart=stubs.ask_restart,
+            connect_fn=stubs.connect_fn,
+            restart_fn=stubs.restart_fn,
+        )
+        return self.window
+
+    def test_picker_offers_every_agent_the_connect_code_supports(self):
+        """The picker offers all four known agents, not a shorter list."""
+        from appmode import connect as connect_module
+        from PySide6.QtWidgets import QInputDialog
+
+        seen = {}
+        original = QInputDialog.getItem
+
+        def _capture(*args, **kwargs):
+            if len(args) > 3:
+                seen["items"] = list(args[3])
+            else:
+                seen["items"] = list(kwargs.get("items", []))
+            return ("", False)
+
+        QInputDialog.getItem = _capture
+        try:
+            win = self._window()
+            self.assertIsNone(win._pick_agent_dialog())
+        finally:
+            QInputDialog.getItem = original
+        self.assertEqual(set(seen["items"]), set(connect_module.AGENT_NAMES.values()))
+
+    def test_connect_wiring_uses_the_existing_modules(self):
+        """No duplicate logic: the defaults are the existing modules."""
+        from appmode import connect as connect_module
+
+        win = shell_module.IrisWindow(
+            self.controller,
+            seams=self.seams,
+            pick_agent=self.stubs.pick_agent,
+            show_message=self.stubs.show_message,
+            ask_restart=self.stubs.ask_restart,
+        )
+        self.addCleanup(_delete_window, win)
+        self.assertIs(win._connect_fn, connect_module.connect_agent)
+        # The default restart path delegates to restart_agent: a CLI
+        # agent returns its manual instruction with no process call.
+        self.assertIn("terminal", win._restart_fn("claude-code").lower())
+
+    def test_connected_agent_shows_no_run_until_traffic_flows(self):
+        """Connect alone pretends nothing: no rows, no Runs, no live."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = os.path.join(tmp.name, "attempts.db")
+        init_conn = db_module.init_db(db_path)
+        self.addCleanup(init_conn.close)
+        old = api_module.DB_PATH
+        api_module.DB_PATH = db_path
+        self.addCleanup(setattr, api_module, "DB_PATH", old)
+        win = self._window()
+        win.connect_button.click()
+        self.assertEqual(len(self.stubs.connect_calls), 1)
+        self.assertEqual(panel_module._collect_runs(), [])
+        self.assertIn("restart", " ".join(self.stubs.messages).lower())
+
+    def test_real_run_appears_like_a_demo_run(self):
+        """A real Run reads like a demo Run, minus the Demo marker."""
+        from appmode import demo as demo_module
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state = proxy_module.ProxyState(os.path.join(tmp.name, "attempts.db"))
+        self.addCleanup(state.conn.close)
+        db_path = os.path.join(tmp.name, "attempts.db")
+        real_trace = "abcdef1234567890"
+        db_module.log_attempt(
+            state.conn,
+            trace_id=real_trace,
+            task_number=1,
+            attempt=1,
+            status="success",
+            outcome="allowed",
+            dest_host="127.0.0.1",
+            method="GET",
+        )
+        notebook = os.path.join(tmp.name, "demo-notebook.json")
+        demo_trace = demo_module.run_demo(state, notebook, interval_seconds=0)
+        old = api_module.DB_PATH
+        api_module.DB_PATH = db_path
+        self.addCleanup(setattr, api_module, "DB_PATH", old)
+        runs = {run["trace_id"]: run for run in panel_module._collect_runs()}
+        real = runs[real_trace]
+        demo = runs[demo_trace]
+        self.assertEqual(real["label"], "Run abcdef12")
+        self.assertNotIn("Demo", real["label"])
+        self.assertEqual(demo["label"], f"Run {demo_trace[:8]} · Demo")
+        self.assertEqual(set(real.keys()), set(demo.keys()))
+        for key in ("state_word", "verdict", "cost", "claims"):
+            self.assertIn(key, real)
+
+    def test_demo_still_runs_after_connect(self):
+        """The fallback survives the real path: demo runs after connect."""
+        win = self._window()
+        win.connect_button.click()
+        self.assertEqual(self.seams.demo_calls, [])
+        win._start_demo()
+        win._demo_worker.join(timeout=5)
+        self.assertEqual(self.seams.demo_calls, ["demo"])
+
+    def test_demo_still_runs_after_a_refused_connect(self):
+        """A refusal breaks nothing: the demo still runs on demand."""
+        self.stubs.connect_error = Refused("Cursor already routes through http://127.0.0.1:9999. Iris changed nothing.")
+        win = self._window()
+        win.connect_button.click()
+        self.assertEqual(self.seams.demo_calls, [])
+        win._start_demo()
+        win._demo_worker.join(timeout=5)
+        self.assertEqual(self.seams.demo_calls, ["demo"])
