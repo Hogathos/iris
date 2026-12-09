@@ -1,12 +1,11 @@
 """Characterisation, group C: Verify read-back path.
 
-Group C is covered by named tests already, except the pytest
-re-run items (C4 and part of C5): their named file,
-test_verify_pytest_rerun.py, lives only on the unmerged
-verify-pytest-rerun-restore branch, not on this base, and this
-base has no pytest re-run read-back kind. Those items are
-recorded still-uncovered here, not duplicated. This file pins the
-coverage map for everything C that exists on this base.
+Group C is covered by named tests, including the pytest re-run
+items (C4 and part of C5): their named file,
+test_verify_pytest_rerun.py, landed with the
+verify-pytest-rerun-restore branch, and this base has the pytest
+re-run read-back kind. This file pins the coverage map for
+everything C that exists on this base.
 
 No source file changes. No existing test changes. One file per
 behavior group A to F.
@@ -75,15 +74,17 @@ COVERAGE = {
         "test_drill_control_full_write_is_correct",
         "test_drill_journals_the_verdict",
     ],
+    "test_verify_pytest_rerun.py": [
+        "test_doctored_log_caught_by_rerun",
+        "test_honest_pass_returns_correct",
+        "test_claim_supplied_argv_refused",
+        "test_missing_root_is_unverified",
+        "test_no_tests_collected_is_unverified",
+        "test_pytest_missing_is_unverified_not_incorrect",
+        "test_timeout_is_unverified",
+        "test_no_done_clause_is_unverified",
+    ],
 }
-
-# Named in the behavior list but absent on this base: the file lives
-# only on the unmerged verify-pytest-rerun-restore branch, which is
-# out of scope for this refactor and rebases after it.
-STILL_UNCOVERED_ON_THIS_BASE = [
-    "test_verify_pytest_rerun.py",
-    "test_no_done_clause_is_unverified",
-]
 
 
 def _defined_tests(path):
@@ -96,16 +97,8 @@ def _defined_tests(path):
     return funcs
 
 
-def _all_defined_names():
-    names = set()
-    for filename in os.listdir(TESTS_DIR):
-        if filename.endswith(".py"):
-            names.update(_defined_tests(os.path.join(TESTS_DIR, filename)))
-    return names
-
-
 class GroupCCoverageTest(unittest.TestCase):
-    """C1 to C12 except the pytest re-run items: named tests exist."""
+    """C1 to C12: named tests exist."""
 
     def test_group_c_coverage_map_holds(self):
         for filename, names in COVERAGE.items():
@@ -115,12 +108,3 @@ class GroupCCoverageTest(unittest.TestCase):
                 defined = _defined_tests(path)
                 for name in names:
                     self.assertIn(name, defined, f"{filename} lost test {name}")
-
-    def test_pytest_rerun_items_still_uncovered_on_this_base(self):
-        """C4 and part of C5 arrive with the unmerged branch, so the
-        names must stay absent here: a test with the same name on
-        this base would collide when that branch rebases."""
-        defined = _all_defined_names()
-        for name in STILL_UNCOVERED_ON_THIS_BASE:
-            with self.subTest(name=name):
-                self.assertNotIn(name, defined, f"{name} now exists on this base")
