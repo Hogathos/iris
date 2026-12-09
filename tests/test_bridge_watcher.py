@@ -2033,6 +2033,26 @@ class CodexRunOnceTest(unittest.TestCase):
             ],
         )
 
+    def test_started_line_is_written_before_the_runner_runs(self):
+        seen_by_runner = []
+
+        def reading_runner(command):
+            try:
+                with open(self.log, encoding="utf-8") as handle:
+                    seen_by_runner.append(handle.read())
+            except FileNotFoundError:
+                # No line written yet: the log file does not exist.
+                seen_by_runner.append("")
+            return 0
+
+        self.muse_runner.side_effect = reading_runner
+        self._poll([self.muse_prompt])
+        self.assertEqual(len(seen_by_runner), 1)
+        self.assertIn(
+            f"{self.now} branch={self.branch} file={self.muse_prompt} agent=muse started",
+            seen_by_runner[0],
+        )
+
     def test_seen_codex_prompt_is_skipped_after_restart(self):
         watcher.save_seen(self.state, {self.codex_prompt})
         self.assertEqual(self._poll([self.codex_prompt])["launched"], [])
