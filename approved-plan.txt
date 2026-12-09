@@ -24,3 +24,5 @@ docs/architecture.md
 specs/bounded-refactor/requirements.md
 prompts/bounded-refactor-implementation-report.md
 tests/test_appmode_prescriptive.py
+tools/one-click-start.ps1
+graphify-out/stele-graph.json

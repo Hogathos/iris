@@ -56,7 +56,7 @@ $ErrorActionPreference = 'Stop'
 # <repo>\tools). Nothing below hard-codes the repo checkout path.
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $VenvPythonW = Join-Path $RepoRoot '.venv314\Scripts\pythonw.exe'
-$StatusServerScript = Join-Path $RepoRoot 'status_server.py'
+$StatusServerScript = Join-Path $BridgeDir 'status_server.py'
 $PanelScript = Join-Path $RepoRoot 'bridge_app\main.py'
 $WatcherScriptName = 'bridge_watcher.py'
 
