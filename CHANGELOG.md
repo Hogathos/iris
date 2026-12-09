@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Athanor website: eight pages (Drafting Table, Iris, Mars, Asclepius, IDE, Notebook, Methods, Plan Chest), live at charlesbrugh.com and the-athanor.pages.dev.
 - Verify check library: implementation landed (verify_library.py, provenance columns, decode-error handling); 55 tests green.
 - App mode Connect backend: live oracle checks pass, with the journal recording blocked CONNECT rows and settings restored byte for byte on disconnect.
+- Verify pytest re-run read profile (`pytest-rerun`): one fixed command, pytest only, no argv from the claim. A doctored test log saying "2 passed" no longer verifies Correct when the suite fails now (Experiment 1(b), ledger D3).
 
 ### Changed
 - Website navigation unified: every page now carries the full eight-page index, top and footer.
