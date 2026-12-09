@@ -278,3 +278,55 @@ class RedirectRecheckTest(unittest.TestCase):
         rows = _rows_for(db_path, "trace-e4c")
         self.assertEqual(rows[-1]["outcome"], "allowed")
         self.assertEqual(rows[-1]["dest_host"], label_b)
+
+
+class HostAliasCapPinTest(unittest.TestCase):
+    """S2: a cap on the canonical spelling does not fire for an alias
+    spelling. The Mars Stage 2 bug, pinned, not fixed: the allowlist
+    normalizes host spellings, but cap, rate, and override lookups
+    key on the raw label. A cap on 127.0.0.1:9001 must still not fire
+    for 0x7f.0.0.1:9001, and is_allowed must still accept 0x7f.0.0.1."""
+
+    def test_cap_on_canonical_does_not_fire_for_alias(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        handler_cls = proxy_module.make_handler(state)
+        label = "127.0.0.1:19031"
+        alias = "0x7f.0.0.1:19031"
+        for attempt in range(1, 6):
+            db_module.log_attempt(
+                state.conn,
+                trace_id="trace-s2",
+                task_number=1,
+                attempt=attempt,
+                status="success",
+                dest_host=label,
+                endpoint=label,
+                method="GET",
+                cost_dollars=0.20,
+                outcome="allowed",
+                reason="",
+            )
+        self.assertTrue(state.set_cap(label, 1.00))
+        # The canonical spelling hits the cap.
+        code, _ = _drive(handler_cls, "GET", "http://127.0.0.1:19031/echo", "trace-s2-canonical")
+        self.assertEqual(code, 503)
+        rows = _rows_for(db_path, "trace-s2-canonical")
+        self.assertEqual(rows[-1]["outcome"], "blocked")
+        self.assertEqual(rows[-1]["reason"], "cap block 100%")
+        # The alias spelling does not: the cap keys on the raw label,
+        # so the alias label has no cost against it.
+        code, _ = _drive(handler_cls, "GET", "http://0x7f.0.0.1:19031/echo", "trace-s2-alias")
+        rows = _rows_for(db_path, "trace-s2-alias")
+        self.assertNotEqual(rows[-1]["outcome"], "blocked")
+        self.assertNotEqual(rows[-1]["reason"], "cap block 100%")
+
+    def test_is_allowed_still_accepts_alias_spelling(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        self.assertTrue(state.is_allowed("0x7f.0.0.1", 19031))
+        self.assertTrue(state.is_allowed("127.0.0.1", 19031))

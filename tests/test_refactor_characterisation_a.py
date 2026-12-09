@@ -215,3 +215,190 @@ class ShutdownWindowTest(unittest.TestCase):
             self.assertEqual(settings.status_code, 404)
         finally:
             panel_module.set_consumer_build(False)
+
+
+def _route_paths(routes):
+    """All route paths in a route list, expanding included routers.
+
+    FastAPI >= 0.166 wraps an included router in an _IncludedRouter
+    (with .original_router); older versions flatten the routes in.
+    Both shapes give the same paths here."""
+    paths = set()
+    for route in routes:
+        path = getattr(route, "path", None)
+        if isinstance(path, str) and path:
+            paths.add(path)
+        inner = getattr(route, "original_router", None)
+        if inner is not None:
+            paths.update(_route_paths(getattr(inner, "routes", [])))
+    return paths
+
+
+class ConsumerRouteTableTest(unittest.TestCase):
+    """A4: the consumer route table is exactly the 9 consumer routes,
+    and no dev path is in it. A new dev route accidentally registered
+    in the consumer app would pass the old shutdown test (which checks
+    only /map and /tools absent) but fail this one."""
+
+    CONSUMER_PATHS = {
+        "/runs/{trace_id}/pause",
+        "/runs/{trace_id}/verify",
+        "/runs/{trace_id}/redirect",
+        "/settings/allow-place",
+        "/settings/unallow-place",
+        "/runs/send",
+        "/",
+        "/runs/{trace_id}",
+        "/tools/watching",
+    }
+
+    DEV_PATHS = {
+        "/limits",
+        "/tools",
+        "/settings/spend-cap",
+        "/settings/block-network",
+        "/settings/relay-timeout",
+        "/controls/emergency-stop",
+        "/map",
+        "/settings/limit",
+        "/settings/unblock-network",
+        "/tools/run-demo",
+        "/tools/test-place",
+        "/tools/samples",
+        "/tools/log-detail",
+        "/tools/reload-settings",
+        "/tools/save-journal",
+    }
+
+    def test_consumer_route_table_is_exactly_the_nine(self):
+        import appmode.dashboard as consumer_app
+
+        paths = _route_paths(consumer_app.app.routes)
+        self.assertEqual(paths, self.CONSUMER_PATHS)
+
+    def test_no_dev_path_in_consumer_table(self):
+        import appmode.dashboard as consumer_app
+
+        paths = _route_paths(consumer_app.app.routes)
+        for dev_path in sorted(self.DEV_PATHS):
+            with self.subTest(path=dev_path):
+                self.assertNotIn(dev_path, paths)
+
+
+class ProxyImportAuditTest(unittest.TestCase):
+    """Importing proxy loads neither FastAPI nor PySide6, and neither
+    api nor devpanel. Runs in a fresh interpreter so the audit sees
+    exactly what the import pulls in."""
+
+    def test_proxy_import_loads_no_fastapi_or_pyside(self):
+        script = (
+            "import proxy as proxy_module\n"
+            "import sys\n"
+            'assert "fastapi" not in sys.modules, "fastapi loaded by proxy"\n'
+            'assert "PySide6" not in sys.modules, "PySide6 loaded by proxy"\n'
+            'assert "api" not in sys.modules, "api loaded by proxy"\n'
+            'assert "devpanel" not in sys.modules, "devpanel loaded by proxy"\n'
+            'print("PROXY-AUDIT-OK")\n'
+        )
+        env = dict(os.environ)
+        env["QT_QPA_PLATFORM"] = "offscreen"
+        env.pop("NO_PROXY", None)
+        env.pop("no_proxy", None)
+        done = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            env=env,
+        )
+        self.assertEqual(done.returncode, 0, f"stderr: {done.stderr[-2000:]}")
+        self.assertIn("PROXY-AUDIT-OK", done.stdout)
+
+
+class DevAppRouteTest(unittest.TestCase):
+    """H-1 and H-2: the dev app serves its own handlers and its own
+    tier behaviour. Uses FastAPI TestClient (in-process, no sockets),
+    with no server identity installed so the Host and token checks
+    stay out of the way."""
+
+    def setUp(self):
+        import tempfile
+
+        import api as api_module
+        import db as db_module
+        import proxy as proxy_module
+        from devpanel import panel as panel_module
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db_path = os.path.join(self.tmp.name, "attempts.db")
+        db_module.init_db(self.db_path).close()
+        self.state = proxy_module.ProxyState(self.db_path)
+        self.addCleanup(self.state.conn.close)
+        # _collect_runs reads through api.DB_PATH, so point it at the
+        # temp DB (and restore it after).
+        self._old_db_path = api_module.DB_PATH
+        api_module.DB_PATH = self.db_path
+        self.addCleanup(setattr, api_module, "DB_PATH", self._old_db_path)
+        # One flowing run: an allowed attempt row, so the detail page
+        # offers the Pause button (pause is live on FLOWING).
+        db_module.log_attempt(
+            self.state.conn,
+            trace_id="trace-h1",
+            task_number=1,
+            attempt=1,
+            status="success",
+            dest_host="127.0.0.1:19041",
+            endpoint="127.0.0.1:19041",
+            method="GET",
+            cost_dollars=0.0,
+            outcome="allowed",
+            reason="",
+        )
+        self.panel_module = panel_module
+        self._old_build = panel_module.CONSUMER_BUILD
+        panel_module.set_consumer_build(False)
+        self.addCleanup(panel_module.set_consumer_build, self._old_build)
+        self._old_state = getattr(panel_module.app.state, "proxy_state", None)
+        panel_module.app.state.proxy_state = self.state
+        self.addCleanup(setattr, panel_module.app.state, "proxy_state", self._old_state)
+
+    def _client(self):
+        from fastapi.testclient import TestClient
+
+        return TestClient(self.panel_module.app, raise_server_exceptions=False)
+
+    def test_dev_runs_list_shows_save_journal_link(self):
+        """H-1: GET / on the dev app shows the dev Runs list, with
+        the Save-journal link. On the unfixed head the consumer
+        handler shadows the dev one and the link is absent."""
+        client = self._client()
+        response = client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Save a copy of the journal", response.text)
+
+    def test_dev_run_detail_shows_pause_form(self):
+        """H-1: GET /runs/{trace_id} on the dev app shows the dev
+        detail, with the inline Pause form. On the unfixed head the
+        consumer handler shadows the dev one and the form is absent."""
+        client = self._client()
+        response = client.get("/runs/trace-h1")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Pause this Run", response.text)
+
+    def test_dev_post_with_developer_tier_works(self):
+        """H-2: in dev mode a POST with tier=developer to a shared
+        route works (does not 404). The consumer app still 404s for
+        the developer tier; the dev app must not, because the
+        developer tier is a real tier there. Note: tier rides the
+        query string (the forms put it in the action URL), not the
+        form body."""
+        client = self._client()
+        response = client.post(
+            "/runs/trace-h1/pause?tier=developer",
+            data={},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(self.state.is_paused("trace-h1"))
