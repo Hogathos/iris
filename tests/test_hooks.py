@@ -358,6 +358,64 @@ class TestLintHook(unittest.TestCase):
         _stage_file(self.repo, "scratch.py", "x=1\n")
         self.assertEqual(_run_hook(HOOK_LINT, self.repo), (0, "", ""))
 
+    def test_pyright_uses_repo_venv_python(self):
+        """Pyright --pythonpath is the repo venv Python, not sys.executable."""
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("iris_check_lint", HOOK_LINT)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        with tempfile.TemporaryDirectory() as repo_root:
+            if os.name == "nt":
+                venv_python = os.path.join(repo_root, ".venv314", "Scripts", "python.exe")
+            else:
+                venv_python = os.path.join(repo_root, ".venv314", "bin", "python")
+            os.makedirs(os.path.dirname(venv_python), exist_ok=True)
+            Path(venv_python).write_bytes(b"fake")
+            self.assertEqual(hook._resolve_venv_python(repo_root), venv_python)
+        with tempfile.TemporaryDirectory() as repo_root:
+            self.assertEqual(hook._resolve_venv_python(repo_root), sys.executable)
+
+    def test_pyright_prefers_virtual_env_python(self):
+        """VIRTUAL_ENV wins: pyright uses that Python over the repo venv.
+
+        _resolve_venv_python checks VIRTUAL_ENV first, before .venv314 /
+        .venv / venv under the repo root. A VIRTUAL_ENV dir with a python
+        in it must win even when a .venv314 also exists.
+        """
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("iris_check_lint", HOOK_LINT)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+
+        with tempfile.TemporaryDirectory() as repo_root:
+            repo = Path(repo_root)
+            # A repo venv that must lose to VIRTUAL_ENV.
+            venv314 = repo / ".venv314"
+            (venv314 / "Scripts").mkdir(parents=True)
+            (venv314 / "Scripts" / "python.exe").touch()
+            (venv314 / "bin").mkdir(parents=True)
+            (venv314 / "bin" / "python").touch()
+
+            # The VIRTUAL_ENV venv that must win.
+            venv_dir = repo / "env-venv"
+            (venv_dir / "Scripts").mkdir(parents=True)
+            (venv_dir / "Scripts" / "python.exe").touch()
+            (venv_dir / "bin").mkdir(parents=True)
+            (venv_dir / "bin" / "python").touch()
+            if os.name == "nt":
+                want = venv_dir / "Scripts" / "python.exe"
+            else:
+                want = venv_dir / "bin" / "python"
+
+            with patch.dict(os.environ, {"VIRTUAL_ENV": str(venv_dir)}):
+                got = hook._resolve_venv_python(repo)
+            self.assertEqual(
+                os.path.normcase(os.fspath(got)),
+                os.path.normcase(str(want)),
+            )
+
 
 # ---------------------------------------------------------------------------
 # Hook 3: unplanned files
