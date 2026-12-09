@@ -35,3 +35,5 @@ prompts/menu-test-fix-prompt.md
 prompts/menu-test-fix-status.md
 specs/bounded-refactor/characterisation.md
 specs/bounded-refactor/plan.md
+tests/test_appmode_connect_ui.py
+appmode/shell.py
