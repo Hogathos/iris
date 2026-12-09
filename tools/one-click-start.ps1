@@ -4,7 +4,7 @@
     Bring the Iris bridge to a known-good state in one run.
 
 .DESCRIPTION
-    Four steps, in order:
+    First it tidies stale Python temp folders, then four steps, in order:
       1. Stop the stuck watcher pythonw (only a pythonw whose command
          line contains bridge_watcher.py; never stop pythonw by name).
       2. Start the IrisBridgeWatcher scheduled task.
@@ -190,6 +190,39 @@ else {
     Write-Step "NOTE: bridge copy is missing: $BridgeDir. Steps continue from the repo tree."
 }
 
+# ---- Tidy: remove stale Python temp folders. ----
+# Agent runs (Python, pytest, pip, and friends) create temp folders named
+# tmp* in $env:TEMP. They are meant to be short-lived, but when a run is
+# killed the folder is orphaned and piles up. Remove ones older than 3
+# days; a folder still in use by a live process is left alone (its delete
+# fails silently). This is housekeeping only: a failure here never fails
+# the whole start.
+Write-Step 'Tidy: stale Python temp folders.'
+try {
+    $tmpCutoff = (Get-Date).AddDays(-3)
+    $staleTmp = @(Get-ChildItem $env:TEMP -Directory -Filter 'tmp*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -lt $tmpCutoff })
+    $removed = 0
+    foreach ($d in $staleTmp) {
+        try {
+            Remove-Item $d.FullName -Recurse -Force -ErrorAction Stop
+            $removed++
+        }
+        catch {
+            # Still in use or otherwise locked; leave it for next time.
+        }
+    }
+    if ($removed -gt 0) {
+        Write-Step ("Tidy: removed {0} stale temp folder(s)." -f $removed)
+    }
+    else {
+        Write-Step 'Tidy: no stale temp folders to remove.'
+    }
+}
+catch {
+    Write-Step ("Tidy: temp cleanup skipped: {0}" -f $_.Exception.Message)
+}
+
 # ---- Step 1: stop the stuck watcher pythonw. ----
 Write-Step 'Step 1: stuck watcher pythonw.'
 $watchers = @(Find-ProcessesByCommandLine -ProcessName 'pythonw.exe' -CommandLineFragment $WatcherScriptName)
@@ -336,3 +369,4 @@ if ($script:Failed) {
     exit 1
 }
 Write-Step 'One-click start finished.'
+
