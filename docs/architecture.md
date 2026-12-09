@@ -85,3 +85,30 @@ reports `usage`; `cost_dollars` stays 0.0 — never invented.
 Authorization headers, API keys, and request/response bodies are
 forwarded but never logged.
 
+## Module seam (bounded refactor, Dec 2026)
+
+The UI-independent core sits beside the proxy, never inside the
+dev panel package:
+
+- `run_states.py`: the run state machine. Pure logic, stdlib only.
+  `devpanel/states.py` re-exports it, never copies it.
+- `meter.py`: the spend meter (price table, attempt cost, rollups).
+  Stdlib only. `api.py` re-exports the pricing names.
+- `human_seams.py`: the human-only Pause and Verify hands. Thin
+  wrappers over the proxy's own methods. `devpanel/__init__.py`
+  re-exports them.
+- `appmode/dashboard.py`: the consumer dashboard and its 9 routes
+  (Runs, one Run, pause, Verify, redirect, allow, unallow, send,
+  watching). The consumer app (`appmode/shell.py`) serves this app
+  object and imports no `devpanel` module.
+- `devpanel/panel.py`: the dev panel only. Its app serves the 9
+  consumer routes (shared from the dashboard router) plus the 16
+  Developer routes, in dev mode only.
+
+`proxy.py` imports the meter, not `api`, so importing the proxy
+loads neither FastAPI nor PySide6. The shell Verify leg calls the
+core seam, not the panel. The two Verifies stay separate: the typed
+human stamp never yields Correct; read-back is the only path there.
+The Developer page menu item is gone from the consumer window, and
+`set_watching` plus `lift_red_button` are restored on the core.
+

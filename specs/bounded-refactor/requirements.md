@@ -26,3 +26,14 @@ Extract the UI-independent core of Iris behind a real seam, and split the dev pa
 - No LangGraph/Graphify engine work. No bundler step 8. No experiment runs.
 - No merging the two Verifies (typed human stamp vs read-back). No harmonizing the CONNECT/HTTP redirect re-check asymmetry. No changing fold reason strings. No pinning the pytest re-run root.
 - No panel rewrite. No new UI. No change to what the consumer window shows, except the Developer page menu item, which is Charles's decision in the plan.
+
+## Implementation note
+
+Implemented 2026-12-09 on branch `bounded-refactor-characterisation`
+per `specs/bounded-refactor/plan.md`, with both approved decisions:
+the Developer page menu item is removed, and `set_watching` plus
+`lift_red_button` are restored on the core. The acceptance criteria
+above are unchanged. Success check 7 (no `devpanel` entries in the
+built bundle) stays open: the bundle build waits on the bundler
+gate, so it could not be verified on this machine.
+

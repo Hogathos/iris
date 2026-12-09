@@ -27,18 +27,19 @@ REPO = SPECPATH
 # Windows rides on WebView2 (the system web view, small bundle);
 # Linux rides on WebEngine. Only the running platform's backend
 # ships: the unused engine stays out of the bundle.
-_WEBVIEW_PLUGIN_DIR = os.path.join(
-    os.path.dirname(PySide6.__file__), "plugins", "webview")
+_WEBVIEW_PLUGIN_DIR = os.path.join(os.path.dirname(PySide6.__file__), "plugins", "webview")
 if sys.platform == "win32":
     _WEBVIEW_BACKEND = "qtwebview_webview2.dll"
 else:
     _WEBVIEW_BACKEND = "qtwebview_webengine.dll"
 # Dest is relative to the bundle content dir (COLLECT puts
 # content under _internal itself), so no _internal prefix here.
-WEBVIEW_DATAS = [(
-    os.path.join(_WEBVIEW_PLUGIN_DIR, _WEBVIEW_BACKEND),
-    os.path.join("PySide6", "plugins", "webview"),
-)]
+WEBVIEW_DATAS = [
+    (
+        os.path.join(_WEBVIEW_PLUGIN_DIR, _WEBVIEW_BACKEND),
+        os.path.join("PySide6", "plugins", "webview"),
+    )
+]
 
 block_cipher = None
 
@@ -51,15 +52,15 @@ a = Analysis(
         # Our own modules, explicit so no entry point misses one.
         "appmode",
         "appmode.shell",
+        "appmode.dashboard",
         "appmode.connect",
         "appmode.restart",
         "api",
         "proxy",
         "db",
-        "devpanel",
-        "devpanel.panel",
-        "devpanel.map",
-        "devpanel.states",
+        "run_states",
+        "meter",
+        "human_seams",
         # Uvicorn picks these at runtime through importlib, so the
         # static scan cannot see them. HTTP serves plain forms, so
         # h11 is the path; the auto selectors stay listed so a
@@ -86,6 +87,8 @@ a = Analysis(
         "tests",
         "pytest",
         "hypothesis",
+        # The dev panel never ships in the consumer app.
+        "devpanel",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,

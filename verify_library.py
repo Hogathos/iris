@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import copy
 
-from devpanel import states as states_module
+import run_states as states_module
 
 # The run states, exactly the machine's. FLOWING means traffic may
 # move for this Run; the rest hold it for a human reason.

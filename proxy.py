@@ -78,7 +78,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import overload
 from urllib.parse import urlparse
 
-import api as api_module
+import meter as meter_module
 import db as db_module
 
 # M4 policy defaults (configurable via serve()/CLI).
@@ -344,6 +344,12 @@ class ProxyState:
         self._next_task = 1
         self._attempts: dict[tuple[str, str, str], list[float]] = {}
         self._rate_stamps: dict[str, list[float]] = {}
+        # Watching switch: one human click stops new calls reaching
+        # anything, one click lets them through again. Memory only,
+        # on at launch. Existing Runs keep their state; their next
+        # calls are refused until watching is back on. Blocked, never
+        # paused: turning it on needs no Verify.
+        self.watching = True
         # Human-set daily spend limit. Unset means no limit: calls Iris
         # cannot price still flow. Survives restart through settings,
         # like every other human choice.
@@ -572,7 +578,7 @@ class ProxyState:
         nothing, and rows with no priced cost (Unverified, never
         guessed) contribute nothing. Rounded to cents: this is money.
         """
-        from api import attempt_cost
+        from meter import attempt_cost
 
         total = 0.0
         for outcome, dest_host, cost in self.conn.execute(
@@ -904,6 +910,11 @@ class ProxyState:
         self.daily_limit = float(amount)
         db_module.set_setting(self.conn, "daily_limit", str(self.daily_limit))
 
+    def set_watching(self, on: bool) -> bool:
+        """Turn watching off or on. One click, no confirmation."""
+        self.watching = bool(on)
+        return self.watching
+
     def unpriceable_blocked(self, place: str):
         """Why a call to place is blocked, or None when it may flow.
 
@@ -917,7 +928,7 @@ class ProxyState:
         if self.is_allowed_place(place):
             return None
         host, _, port = place.rpartition(":")
-        if place in api_module.PRICE_PER_REQUEST or (port.isdigit() and host and host in api_module.PRICE_PER_REQUEST):
+        if place in meter_module.PRICE_PER_REQUEST or (port.isdigit() and host and host in meter_module.PRICE_PER_REQUEST):
             return None
         return f"unpriceable blocked under daily limit: no known price for {place}"
 
@@ -1014,6 +1025,22 @@ class ProxyState:
             self._live.clear()
         for sock in live:
             self._cut_socket(sock, "stop")
+        return True
+
+    def lift_red_button(self, reason: str = "human lift") -> bool:
+        """Let agents work again after Emergency stop. Human-only.
+
+        Human-only: a plain method on the local proxy state, never an
+        HTTP route. Clears the global stop so new calls may flow. Runs
+        the button stopped stay stopped: their traces remain refused
+        until a fresh human word, and the journal keeps every stop row.
+        """
+        if reason not in ("human lift", "Steer lift"):
+            return False
+        db_module.clear_red_button(self.conn)
+        with self._lock:
+            self._stopped = None
+        self._control_row("", "APPROVE", "", "", "unknown", "", "emergency stop lifted, agents may work again", "allowed")
         return True
 
     def approve_run(self, trace_id: str, done_clause=None) -> bool:

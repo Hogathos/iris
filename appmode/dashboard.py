@@ -1,0 +1,1379 @@
+"""Iris consumer dashboard: Runs, one Run, and the human controls.
+
+One server renders the consumer face: the Runs list and the Run
+detail at ?tier=simple (or ?tier=advanced with More detail on),
+plus the control routes the page forms post to. No Developer page
+or route lives here: dev routes are never registered, not merely
+hidden behind a flag. Loopback only, and every post carries the
+per-launch token the server checks alongside the Host header.
+
+Plain words only on screen: no trace_id without "Run", no stat
+without its meaning. Verdicts read Correct, Incorrect, Unverified,
+never failed, never unknown. Costs show only when a real source gave
+them: Iris never guesses.
+"""
+
+from __future__ import annotations
+
+import datetime
+import html
+import os
+import secrets
+import sqlite3
+import sys
+from urllib.parse import urlsplit
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+import api as api_module
+import db as db_module
+import run_states as states_module
+from fastapi import APIRouter, FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from human_seams import devpanel_verify
+from human_seams import pause_run as seam_pause_run
+
+#: The consumer routes below, shared with the dev app. The dev panel
+#: adds its Developer routes on top of these in dev mode only.
+consumer_router = APIRouter()
+
+
+#: The loopback spot number: the address the human gives an agent.
+#: It is the proxy port. 8888.
+SPOT = 8888
+
+#: Consumer build: the app sets this True at startup, so the panel
+#: serves no Developer pages or routes at all. Hiding them with CSS
+#: is not enough: the routes answer 404. The dev server leaves this
+#: False.
+
+
+#: Per-launch token, in memory only. Made fresh at every startup,
+#: never written to disk, never logged, never shown on screen. Every
+#: post the panel makes carries it; a post without it is refused.
+_server_token: str | None = None
+#: The panel's own port, recorded at startup for the Host check.
+
+
+#: The panel's own port, recorded at startup for the Host check.
+_server_port: int | None = None
+
+
+def new_panel_token() -> str:
+    """A fresh per-launch token. Secrets only, never stored anywhere."""
+    return secrets.token_hex(32)
+
+
+def install_identity(port: int) -> str:
+    """Record this launch: fresh token plus the panel's own port."""
+    global _server_token, _server_port
+    _server_token = new_panel_token()
+    _server_port = int(port)
+    return _server_token
+
+
+def clear_identity() -> None:
+    """Forget this launch. Tests and shutdown use this, nothing else."""
+    global _server_token, _server_port
+    _server_token = None
+    _server_port = None
+
+
+def server_token() -> str | None:
+    """The current per-launch token, or None before startup."""
+    return _server_token
+
+
+def check_host(host_header: str | None) -> bool:
+    """True when the Host header names this computer and panel port.
+
+    Only 127.0.0.1 and localhost with the panel's own port pass. When
+    no server identity is installed (tests calling routes directly),
+    the check stays out of the way.
+    """
+    if _server_port is None:
+        return True
+    if not host_header:
+        return False
+    host = host_header.strip().lower()
+    if host.startswith("["):
+        return False
+    name, sep, port = host.rpartition(":")
+    if not sep or not port.isdigit():
+        return False
+    return name in ("127.0.0.1", "localhost") and int(port) == _server_port
+
+
+def check_token(token: str | None) -> bool:
+    """True when the post carries this launch's token.
+
+    When no server identity is installed (tests calling routes
+    directly), the check stays out of the way.
+    """
+    if _server_token is None:
+        return True
+    return bool(token) and secrets.compare_digest(token, _server_token)
+
+
+def _host_of(request) -> str | None:
+    """The Host header of a request, or None when it has none."""
+    headers = getattr(request, "headers", None) or {}
+    if hasattr(headers, "get"):
+        return headers.get("host")
+    return None
+
+
+def _refused_request(request, token: str | None = None):
+    """Refuse a request that fails the Host or token check, or None.
+
+    The Host check runs on every request. The token check runs on
+    every post, never on a plain read: a GET carries no token, and
+    refusing it for that would lock the human out of their own
+    dashboard. A refused post changes nothing and says so in plain
+    words. A refused Host is a 403 in plain words. A token that is
+    not a real string (a direct call that leaves the default in
+    place) carries no token, so the check stays out of its way.
+    """
+    if not check_host(_host_of(request)):
+        return HTMLResponse(
+            "<html><body><p>Iris refused this request because it did not come from this computer.</p></body></html>",
+            status_code=403,
+        )
+    if isinstance(token, str) and not check_token(token):
+        return HTMLResponse("<html><body><p>This page is out of date. Reload it.</p></body></html>", status_code=403)
+    return None
+
+
+def _gone() -> HTMLResponse:
+    """A Developer route in the consumer build: nothing here."""
+    return HTMLResponse("<html><body><p>Not found in this build.</p></body></html>", status_code=404)
+
+
+def _version() -> str:
+    """The Iris version for the footer, from the VERSION file."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "..", "VERSION"), encoding="utf-8") as handle:
+            return handle.read().strip() or "0.1.0"
+    except OSError:
+        return "0.1.0"
+
+
+# Shared strings: the app shell uses these same objects, so the two
+# faces can never drift apart where the same thing appears.
+
+
+# Shared strings: the app shell uses these same objects, so the two
+# faces can never drift apart where the same thing appears.
+VERIFY_TOOLTIP = "Check the selected Run. You type what was checked, in plain words, and stamp approval."
+
+
+PAUSE_TOOLTIP = "Hold the selected Run. Its next call waits until you click Resume."
+
+
+RESUME_TOOLTIP = "Let the selected Run go on."
+
+
+EMERGENCY_TOOLTIP = "Block every call from every agent that uses Iris. Nothing gets through until you turn it back on."
+
+
+MORE_TOOLTIP = "Shows how Iris reached each verdict, and a few extra controls."
+
+
+WATCHING_ON_TOOLTIP = "Iris is watching your agents. Click to turn watching off."
+
+
+WATCHING_OFF_TOOLTIP = "Watching is off. Click to turn it on."
+
+
+RUN_TOOLTIP = "One job your agent does, from start to end."
+
+
+STARTED_TOOLTIP = "When the Run's first call reached Iris."
+
+
+STATUS_TOOLTIP = "Where the Run is now."
+
+
+VERDICT_TOOLTIP = (
+    "Whether the agent's claims check out. Correct, "
+    "Incorrect, or Unverified. Unverified means Iris "
+    "could not tell. Iris never guesses."
+)
+
+
+COST_TOOLTIP = "What this Run cost, when Iris can work it out. Otherwise it says Unverified."
+
+
+CALLS_TOOLTIP = "How many times the agent reached out during this Run."
+
+
+WENT_TO_TOOLTIP = "The places the calls went."
+
+
+PICK_FIRST_TOOLTIP = "Pick a Run in the list first."
+
+
+PICK_FIRST_APP_TOOLTIP = "Pick a Run in the table first."
+
+
+SUMMARY_NOTHING = "The agent is working. Iris has not checked any claims yet."
+
+
+SUMMARY_SO_FAR = "The agent is working. Every claim so far is Correct."
+
+
+SUMMARY_WORKING = "The agent is working."
+
+
+SUMMARY_COULD_NOT = "The agent is working. Iris could not check every claim."
+
+
+SUMMARY_PAUSED = "You paused this Run. Its next call is waiting."
+
+
+SUMMARY_STOPPED = "Iris stopped this Run. A claim was Incorrect."
+
+
+SUMMARY_ESTOP = "Emergency stop ended this Run."
+
+
+SUMMARY_FINISHED = "The agent finished. Every claim is Correct."
+
+
+SUMMARY_FINISHED_UNVERIFIED = "The agent finished. Iris could not check every claim."
+
+
+STRIP_ESTOP = (
+    "Emergency stop is on. Iris is blocking every call. Your "
+    "agent may still be running. Close it yourself if you want "
+    "it fully off."
+)
+
+
+STRIP_WAITING = "Run {prefix} is waiting for you. The agent says it finished, and Iris could not confirm it."
+
+
+STRIP_BLOCKED = "Iris blocked a call to {place}. It could not work out what the call costs, and you have a daily limit set."
+
+
+STRIP_ALLOWED = "{place} is allowed. Calls to it will not count toward your limit."
+
+
+STRIP_PORT = "Iris couldn't start watching. Another program on this computer is using the spot Iris needs."
+
+
+FIRST_RUN_ONE = "Iris watches what your agent does on this computer."
+
+
+FIRST_RUN_TWO = "Everything stays on this computer. Iris needs no account."
+
+
+FIRST_RUN_THREE = "It sees where each tool call goes, how big it is, and how long it takes."
+
+
+FIRST_RUN_FOUR = (
+    "When your agent says it did something, Iris looks for "
+    "itself and tells you: Correct, Incorrect, or Unverified. "
+    "Unverified means Iris could not tell. Iris will tell "
+    "you if an action is unverifiable, and ask you what "
+    "to do."
+)
+
+
+FIRST_RUN_DEMO_LINE = "The demo runs on this computer only. It costs $0.00."
+
+
+FIRST_RUN_DEMO = "Run the demo"
+
+
+FIRST_RUN_SKIP = "Skip the demo and open the dashboard"
+
+
+LOADING_STARTING = "Starting Iris…"
+
+
+LOADING_SLOW = "Iris is taking longer than usual."
+
+
+LOADING_RETRY = "Try again"
+
+
+LOADING_FAILED = "The dashboard didn't load. Verify, Pause, and Emergency stop still work."
+
+
+SAVED_WORD = "Saved."
+
+
+SAVE_NOTE = "The file lists what each Run did and what Iris found. It holds no message text and no keys."
+
+
+SETTINGS_UPDATES = "Iris never updates itself. Use Help, then Check for updates, to see if there is a newer version."
+
+
+SETTINGS_JOURNAL_LINE = "Everything Iris saves is in this folder. Nothing is sent anywhere."
+
+
+SETTINGS_SPOT_LINE = "Your agent needs the new address after you change this."
+
+
+LIMITS_WARN_LINE = "Iris warns you at 80% of your daily limit and blocks calls at 100%."
+
+
+LIMITS_COUNT_LINE = (
+    "Iris counts a cost only when it can work it out. A "
+    "call with an Unverified cost is not counted, unless "
+    "you allow that place below. When a limit is set, Iris "
+    "blocks calls it cannot price, unless you have allowed "
+    "that place."
+)
+
+
+DEVELOPER_LINE = "Developer tools. This page does extra things the Iris app does not. It only works on this computer."
+
+
+FOOTER_LINE = "Iris Developer {version}. This page is only on this computer."
+
+
+def _short(trace_id: str) -> str:
+    """Human name for a Run: short, plain, no jargon."""
+    return "Run " + (trace_id or "?")[:8]
+
+
+def _esc(text: object) -> str:
+    return html.escape("" if text is None else str(text), quote=True)
+
+
+def _money(value) -> str:
+    return "Unverified" if value is None else f"${value:.2f}"
+
+
+def _tier_query(tier: str) -> str:
+    """Query string that keeps the tier, or empty when no tier.
+
+    The tier rides in page links and in redirect targets, so it is
+    escaped here, once: the same value shows in HTML, and a hostile
+    tier cannot break out of an attribute or a header.
+    """
+    return f"?tier={_esc(tier)}" if tier else ""
+
+
+def _local_target(target: str) -> str:
+    """Allow only a local redirect target. Anything else goes home.
+
+    A redirect built from a human-provided value stays on this
+    computer: a path on this panel, no scheme, no host, no backslash
+    trick, no line break. Anything else falls back to "/".
+    """
+    if not isinstance(target, str):
+        return "/"
+    text = target.replace("\\", "")
+    try:
+        parsed = urlsplit(text)
+    except ValueError:
+        return "/"
+    if parsed.scheme or parsed.netloc:
+        return "/"
+    if not text.startswith("/"):
+        return "/"
+    if "\r" in text or "\n" in text:
+        return "/"
+    return text
+
+
+def _is_simple(tier: str) -> bool:
+    """True only for Simple: hide the diagnostic columns and tabs.
+
+    No tier means show everything, so the dev panel works exactly as
+    before. An unknown tier also shows everything, never a blank.
+    """
+    return tier == "simple"
+
+
+def _row_words(row: dict) -> str:
+    """One plain-words line for a journal row."""
+    if row["outcome"] == "paused":
+        return "paused: run stopped, retry needs a fresh Verify."
+    if row["outcome"] == "blocked":
+        return f"blocked: {row['reason'] or 'not allowed'}."
+    if row["outcome"] == "rate_limited":
+        return "slowed down by the rate limit."
+    if row["outcome"] == "redirected":
+        return "redirected: run now goes to its safe destination."
+    if row["outcome"] == "stopped":
+        return "stopped: all runs stopped, approval needed for a new Run."
+    if row["outcome"] == "verified":
+        if row["status"] == "success":
+            return "verified Correct: read back matched the claim."
+        if row["status"] == "failure":
+            return "verified Incorrect: read back contradicted the claim."
+        return "unverified: read back could not be done."
+    if row.get("method") == "VERIFY" and row.get("reason", "").startswith("verify ok:"):
+        return row["reason"]
+    if row["outcome"] == "warned":
+        return "warned, money spent at 80% of cap."
+    if row["status"] == "success":
+        return "allowed: run flowed."
+    if row["status"] == "unknown":
+        return "unverified: nothing checked this yet."
+    return "failed: run did not go through."
+
+
+def _rows_for(trace_id: str) -> list:
+    """Every journal row for one Run, oldest first. Read only."""
+    conn = sqlite3.connect(api_module.DB_PATH)
+    try:
+        conn.row_factory = sqlite3.Row
+        return [dict(r) for r in conn.execute("SELECT * FROM attempts WHERE trace_id = ? ORDER BY id", (trace_id,))]
+    finally:
+        conn.close()
+
+
+def _claims_for(trace_id: str) -> list:
+    """Every checked claim for one Run, oldest first. Read only."""
+    conn = sqlite3.connect(api_module.DB_PATH)
+    try:
+        return db_module.load_claims(conn, trace_id)
+    finally:
+        conn.close()
+
+
+def _is_demo(rows) -> bool:
+    """True when a journal row marks this Run as the demo."""
+    return any((row.get("reason") or "").startswith("verify call demo") for row in rows)
+
+
+def _is_sample(rows) -> bool:
+    """True when a journal row marks this Run as made-up sample data."""
+    return any((row.get("reason") or "").startswith("verify call sample") for row in rows)
+
+
+def _run_label(trace_id: str, rows) -> str:
+    """Run plus prefix, with Demo or Sample where marked."""
+    label = _short(trace_id)
+    if _is_demo(rows):
+        return label + " · Demo"
+    if _is_sample(rows):
+        return label + " · Sample"
+    return label
+
+
+def _run_verdict(trace_id: str, rows) -> str:
+    """The roll-up: claims first, journal Verify rows as fallback."""
+    try:
+        claims = _claims_for(trace_id)
+    except Exception:
+        claims = []
+    if claims:
+        return states_module.claims_rollup(claims)
+    return states_module.verdict_for(rows)
+
+
+_STYLE = (
+    "<style>"
+    "body { font-family: system-ui, sans-serif; font-size: 14px; "
+    "margin: 1em auto; max-width: 1100px; line-height: 1.5; "
+    "padding: 0 1em; }"
+    "table { border-collapse: collapse; margin: 0.5em 0; width: 100%; }"
+    "th, td { border-bottom: 1px solid #999; padding: 0.45em 0.6em; "
+    "text-align: left; height: 32px; }"
+    "thead th { position: sticky; top: 0; background: #fff; }"
+    "td.num { text-align: right; font-variant-numeric: tabular-nums; }"
+    "button { padding: 0.3em 0.9em; font-size: 14px; }"
+    "input, select { padding: 0.2em 0.4em; font-size: 14px; }"
+    "section { margin: 1.5em 0; }"
+    ".topbar { display: flex; gap: 1em; align-items: center; }"
+    ".topbar .status { flex: 1; }"
+    ".tabs a { margin-right: 1em; }"
+    ".gray { color: #555; }"
+    ".alert-amber { border: 1px solid #999; border-left: 6px solid "
+    "#b8860b; padding: 0.6em 1em; margin: 1em 0; }"
+    ".alert-red { border: 1px solid #999; border-left: 6px solid "
+    "#8b0000; padding: 0.6em 1em; margin: 1em 0; }"
+    ".danger { border: 2px solid #8b0000; padding: 1em; }"
+    "button.estop { background: #8b0000; color: #fff; "
+    "border: 2px solid #8b0000; }"
+    ".correct { color: #0a6b0a; } .incorrect { color: #8b0000; } "
+    ".unverified { color: #8a6d00; }"
+    "@media (prefers-color-scheme: dark) { "
+    "body { background: #111; color: #eee; } "
+    "thead th { background: #111; } "
+    ".gray { color: #aaa; } "
+    "a { color: #7ab8ff; } }"
+    "</style>"
+)
+
+
+def _token_field() -> str:
+    """The hidden per-launch token every post carries."""
+    return f'<input type="hidden" name="token" value="{_esc(_server_token)}">' if _server_token else ""
+
+
+def _started_word(created_at: str) -> str:
+    """When the Run started: the time today, else the date and time."""
+    text = str(created_at or "")
+    try:
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    except Exception:
+        today = ""
+    if text[:10] == today and len(text) >= 16:
+        return text[11:16]
+    return text[:16].replace("T", " ")
+
+
+def _is_loopback(dest: str) -> bool:
+    """True for destinations on this computer."""
+    host = (dest or "").strip().lower()
+    if host.startswith("["):
+        return False
+    name = host.rpartition(":")[0] or host
+    return name in ("127.0.0.1", "localhost", "::1")
+
+
+def _verdict_cell(verdict: str) -> str:
+    """The verdict mark and word. Never color alone."""
+    if verdict == "Correct":
+        return '<span class="correct">✓ Correct</span>'
+    if verdict == "Incorrect":
+        return '<span class="incorrect">✕ Incorrect</span>'
+    if verdict == "Unverified":
+        return '<span class="unverified">? Unverified</span>'
+    return '<span class="gray">Not checked yet</span>'
+
+
+def _outcome_cell(row: dict) -> str:
+    """The Outcome word and its tooltip for one call row."""
+    outcome = row.get("outcome", "")
+    reason = row.get("reason") or ""
+    status = row.get("status", "")
+    if outcome in ("blocked", "rate_limited"):
+        return '<span title="Iris stopped the call before it went out.">Blocked</span>'
+    if reason.startswith("tunnel cut by"):
+        return '<span title="You or Iris cut the call while it was in progress.">Cut off</span>'
+    if status == "success" and outcome in ("allowed", ""):
+        return '<span title="The place answered.">Answered</span>'
+    if status == "failure":
+        return '<span title="The place answered with an error, or could not be reached.">Failed</span>'
+    return '<span title="The call went out, but no answer came back. Iris can\'t say if it worked.">Unverified</span>'
+
+
+def _is_call_row(row: dict) -> bool:
+    """True for traffic rows: the metadata Iris keeps per call.
+
+    Control rows (pauses, Verify checks, caps) are notes about the
+    Run, not calls. The Calls tab shows calls only, never the notes.
+    """
+    if row.get("method") in ("CAP", "APPROVE", "VERIFY", "RETRY", "TIMEOUT", "OVERRIDE"):
+        return False
+    return row.get("outcome") in ("allowed", "blocked", "rate_limited", "")
+
+
+CALLS_WORD_TIP = "Each time the agent reached out to something."
+
+
+def _went_to(call_rows) -> str:
+    """Where the calls went, in plain words, with the calls tooltip."""
+    dests = []
+    for row in call_rows:
+        dest = row.get("dest_host") or ""
+        if dest and dest not in dests:
+            dests.append(dest)
+    calls_word = '<span title="' + _esc(CALLS_WORD_TIP) + '">calls</span>'
+    if not dests:
+        return "No calls yet. Iris wrote each claim down before doing anything else."
+    if all(_is_loopback(dest) for dest in dests):
+        n = len(call_rows)
+        return f"{n} {calls_word}. All of them stayed on this computer."
+    n = len(call_rows)
+    m = len(dests)
+    return f"{n} {calls_word} to {m} place{'s' if m != 1 else ''}."
+
+
+def _went_to_cell(call_rows) -> str:
+    """The Went to cell: this computer, or the first place plus more."""
+    dests = []
+    for row in call_rows:
+        dest = row.get("dest_host") or ""
+        if dest and dest not in dests:
+            dests.append(dest)
+    if not dests or all(_is_loopback(dest) for dest in dests):
+        return "this computer"
+    if len(dests) == 1:
+        return _esc(dests[0])
+    return _esc(dests[0]) + f" +{len(dests) - 1} more"
+
+
+def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool) -> str:
+    """The Run detail summary sentence, one of the pinned set."""
+    if state_word == "Paused":
+        return SUMMARY_PAUSED
+    if state_word == "Stopped":
+        if stopped_by_button:
+            return SUMMARY_ESTOP
+        return SUMMARY_STOPPED
+    if state_word == "Finished":
+        if verdict == "Correct":
+            return SUMMARY_FINISHED
+        return SUMMARY_FINISHED_UNVERIFIED
+    if not claims:
+        return SUMMARY_NOTHING
+    if verdict == "Correct":
+        return SUMMARY_SO_FAR
+    if verdict in ("Incorrect", "Unverified"):
+        return SUMMARY_COULD_NOT
+    return SUMMARY_WORKING
+
+
+def _cost_meaning(amount) -> str:
+    """The cost meaning line for one Run."""
+    if amount is None:
+        return "Iris could not work out a cost. It does not guess."
+    if amount == 0:
+        return "This Run stayed on this computer, so it cost nothing."
+    return "Iris worked this out from what it saw."
+
+
+def _how_got_it(row: dict, cost) -> str:
+    """How Iris got one call's cost, in plain words."""
+    if cost is None:
+        return "Unverified. Iris could not work it out and does not guess."
+    if _is_loopback(row.get("dest_host") or ""):
+        return "Stayed on this computer, so nothing to pay."
+    return "Worked out from the known price for this place."
+
+
+def _state_of(request):
+    """The live proxy state beside the panel, or None watching only."""
+    return getattr(getattr(request, "app", None), "state", None) and getattr(request.app.state, "proxy_state", None)
+
+
+def _selected_trace(request, selected: str = "") -> str:
+    return selected or ""
+
+
+def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str = "", blocked: str = ""):
+    """Run summaries, newest first, with state, verdict, and cost."""
+    try:
+        summaries = api_module.list_traces(limit=1000)["traces"]
+    except Exception:
+        return []
+    runs = []
+    for summary in summaries:
+        trace_id = summary["trace_id"]
+        try:
+            rows = _rows_for(trace_id)
+        except Exception:
+            continue
+        if not rows:
+            continue
+        if run and run not in trace_id:
+            continue
+        if dest and not any(dest in (row.get("dest_host") or "") for row in rows):
+            continue
+        if blocked and not any(row["outcome"] == "blocked" for row in rows):
+            continue
+        state = states_module.run_state(rows)
+        run_verdict = _run_verdict(trace_id, rows)
+        if verdict and verdict != run_verdict:
+            continue
+        try:
+            claims = _claims_for(trace_id)
+        except Exception:
+            claims = []
+        call_rows = [row for row in rows if _is_call_row(row)]
+        cost = summary.get("cost")
+        started = rows[0].get("created_at", "")
+        runs.append(
+            {
+                "trace_id": trace_id,
+                "label": _run_label(trace_id, rows),
+                "rows": rows,
+                "claims": claims,
+                "call_rows": call_rows,
+                "state": state,
+                "state_word": states_module.status_word(state),
+                "verdict": run_verdict,
+                "cost": cost,
+                "started": _started_word(started),
+                "calls": len(call_rows),
+            }
+        )
+    if show == "running":
+        runs = [run for run in runs if run["state"] in ("FLOWING", "WARNED", "REDIRECTED")]
+    elif show == "problems":
+        runs = [run for run in runs if run["verdict"] in ("Incorrect", "Unverified")]
+    return runs
+
+
+def _top_cost(runs) -> str:
+    """The top bar cost: what priced Runs cost, samples left out."""
+    total = 0.0
+    for run in runs:
+        if _is_sample(run["rows"]):
+            continue
+        if run["cost"] is not None:
+            total += run["cost"]
+    return f"${total:.2f}"
+
+
+def _running_sentence(runs, state) -> str:
+    """The top bar status sentence, kept current."""
+    if state is not None and getattr(state, "_stopped", None):
+        return "Emergency stop is on"
+    if state is not None and not getattr(state, "watching", True):
+        return "Watching is off"
+    count = sum(1 for run in runs if run["state"] in ("FLOWING", "WARNED", "REDIRECTED"))
+    if count == 1:
+        return f"Watching · 1 Run running · Cost {_top_cost(runs)}"
+    if count > 1:
+        return f"Watching · {count} Runs running · Cost {_top_cost(runs)}"
+    return f"Watching · No Runs running · Cost {_top_cost(runs)}"
+
+
+def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "") -> str:
+    """The alert strip: one strip at a time, hidden unless needed."""
+    tierq = _tier_query(tier)
+    if state is not None and getattr(state, "_stopped", None):
+        return (
+            '<div class="alert-red"><p>' + _esc(STRIP_ESTOP) + "</p>"
+            '<form method="get" action="/controls/emergency-stop">'
+            + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+            + '<button type="submit">Turn off Emergency stop…</button>'
+            "</form></div>"
+        )
+    waiting = [run for run in runs if run["state"] in ("PAUSED", "REDIRECTED")]
+    if waiting:
+        prefix = waiting[0]["trace_id"][:8]
+        return (
+            '<div class="alert-amber"><p>' + _esc(STRIP_WAITING.format(prefix=prefix)) + "</p>"
+            f'<p><a href="/runs/{_esc(waiting[0]["trace_id"])}{tierq}">'
+            "Let it go on</a> "
+            f'<a href="/{tierq}">Keep it stopped</a></p></div>'
+        )
+    if state is not None:
+        try:
+            blocked = state.recently_blocked(limit=20)
+        except Exception:
+            blocked = []
+        blocked = [place for place in blocked if place != dismiss]
+        try:
+            limited = state.daily_limit is not None
+        except Exception:
+            limited = False
+        if blocked and limited:
+            place = blocked[0]
+            return (
+                '<div class="alert-amber"><p>' + _esc(STRIP_BLOCKED.format(place=place)) + "</p>"
+                f'<form method="post" action="/settings/allow-place">'
+                + _token_field()
+                + f'<input type="hidden" name="dest" value="{_esc(place)}">'
+                + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+                + f'<button type="submit">Allow {_esc(place)}</button>'
+                "</form> "
+                f'<form method="get" action="/"><input type="hidden" '
+                f'name="dismiss" value="{_esc(place)}">'
+                + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+                + '<button type="submit">Dismiss</button></form></div>'
+            )
+    return ""
+
+
+def _status_tip(state: str) -> str:
+    """The Status cell tooltip in plain words."""
+    if state == "FLOWING":
+        return "The agent is working."
+    if state == "WARNED":
+        return "The agent is working."
+    if state == "REDIRECTED":
+        return "The agent is working."
+    if state == "PAUSED":
+        return "You paused this Run. Its next call is waiting."
+    if state == "STOPPED":
+        return "This Run can't make more calls."
+    if state == "VERIFY_OK":
+        return "You paused this Run. Its next call is waiting."
+    if state == "BLOCKED":
+        return "This Run can't make more calls."
+    return "Where the Run is now."
+
+
+def _claims_table(claims, expanded: bool) -> str:
+    """What the agent said, the verdict, what Iris found."""
+    head = "<table><thead><tr><th>The agent said</th><th>Verdict</th><th>What Iris found</th></tr></thead><tbody>"
+    if not claims:
+        return head + "</tbody></table><p>Iris has not checked any claims yet.</p>"
+    rows = []
+    for claim in claims:
+        cell = (
+            "<tr>"
+            f"<td>{_esc(claim.get('claim', ''))}</td>"
+            f"<td>{_verdict_cell(claim.get('verdict', ''))}</td>"
+            f"<td>{_esc(claim.get('found', ''))}</td>"
+            "</tr>"
+        )
+        if expanded:
+            took = claim.get("took_ms")
+            took_word = f"{took:.0f} ms" if took is not None else "—"
+            cell += (
+                '<tr><td></td><td colspan="2" class="gray">'
+                f"Looked at: {_esc(claim.get('looked_at', ''))}<br>"
+                f"Found: {_esc(claim.get('found', ''))}<br>"
+                f"Took: {took_word}</td></tr>"
+            )
+        rows.append(cell)
+    return head + "".join(rows) + "</tbody></table>"
+
+
+def _calls_table(call_rows) -> str:
+    """One row per call, oldest first. Metadata only, never bodies."""
+    head = (
+        "<table><thead><tr>"
+        '<th title="The order of the call in this Run.">#</th>'
+        '<th title="When the call started.">Time</th>'
+        '<th title="What sort of request it was, such as GET or POST. '
+        'Encrypted calls say Tunnel.">Kind</th>'
+        '<th title="Where the call went.">Place</th>'
+        '<th title="Which page or action at that place. Empty for '
+        'Tunnel calls.">Path</th>'
+        '<th title="How much the agent sent.">Sent</th>'
+        '<th title="How much came back.">Received</th>'
+        '<th title="How long the call took.">Took</th>'
+        '<th title="How the call ended.">Outcome</th>'
+        "</tr></thead><tbody>"
+    )
+    rows = []
+    for number, row in enumerate(call_rows, start=1):
+        method = row.get("method") or ""
+        if method == "CONNECT":
+            kind, path = "Tunnel", "—"
+        else:
+            kind, path = (method or "—"), (row.get("endpoint") or "—")
+        rows.append(
+            "<tr>"
+            f'<td class="num">{number}</td>'
+            f"<td>{_esc(_started_word(row.get('created_at', '')))}</td>"
+            f"<td>{_esc(kind)}</td>"
+            f"<td>{_esc(row.get('dest_host') or '')}</td>"
+            f"<td>{_esc(path)}</td>"
+            f'<td class="num">{row.get("bytes_in") or 0}</td>'
+            f'<td class="num">{row.get("bytes_out") or 0}</td>'
+            f"<td>{row.get('latency_seconds') or 0}s</td>"
+            f"<td>{_outcome_cell(row)}</td>"
+            "</tr>"
+        )
+    table = head + "".join(rows) + "</tbody></table>"
+    table += (
+        '<p class="gray">Tunnel rows are encrypted calls. Iris '
+        "passes them through without opening them. It sees where "
+        "they go and how big they are, nothing more.</p>"
+    )
+    return table
+
+
+def _why_block(claims, verdict: str, stopped: bool) -> str:
+    """How Iris decided, one numbered list per claim."""
+    if not claims:
+        lines = ["<p>Iris has not checked any claims yet.</p>"]
+        return "".join(lines)
+    parts = []
+    for claim in claims:
+        steps = [
+            "The agent made a claim.",
+            "Iris wrote the claim down before doing anything else.",
+            f"Iris looked in {claim.get('looked_at') or 'the journal'}.",
+            f"{claim.get('found') or 'It could not tell.'}",
+            f"Verdict: {claim.get('verdict', 'Unverified')}.",
+        ]
+        if stopped and claim.get("verdict") == "Incorrect":
+            steps.append("Iris stopped the Run.")
+        items = "".join(f"<li>{_esc(step)}</li>" for step in steps)
+        parts.append(f"<p>How Iris decided: {_esc(claim.get('claim', ''))}</p><ol>{items}</ol>")
+    parts.append(
+        "<p>Why each call is on record: Iris writes each call "
+        "down before it goes out. If Iris stops halfway, the "
+        "journal still shows the call.</p>"
+    )
+    return "".join(parts)
+
+
+def _cost_block(call_rows, amount) -> str:
+    """The Cost tab: the amount, the meaning, one row per call."""
+    head = (
+        f"<p>Cost {_money(amount)}</p>"
+        f"<p>{_esc(_cost_meaning(amount))}</p>"
+        "<table><thead><tr><th>Call</th><th>Cost</th>"
+        "<th>How Iris got it</th></tr></thead><tbody>"
+    )
+    rows = []
+    for number, row in enumerate(call_rows, start=1):
+        cost = api_module.attempt_cost(row)
+        rows.append(f'<tr><td class="num">{number}</td><td>{_money(cost)}</td><td>{_esc(_how_got_it(row, cost))}</td></tr>')
+    return head + "".join(rows) + "</tbody></table>"
+
+
+def _length_word(rows) -> str:
+    """How long the Run lasted: the journal span in plain words."""
+    try:
+        first = datetime.datetime.fromisoformat(str(rows[0]["created_at"]))
+        last = datetime.datetime.fromisoformat(str(rows[-1]["created_at"]))
+        seconds = max(0, int((last - first).total_seconds()))
+    except (ValueError, TypeError, IndexError):
+        return "—"
+    if seconds < 60:
+        return f"{seconds} s"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h {minutes % 60} min"
+
+
+def _stopped_by_button(rows) -> bool:
+    """True when the red button stopped this Run, not a claim."""
+    return any(row.get("outcome") == "stopped" and "red button" in (row.get("reason") or "") for row in rows)
+
+
+def _watch_only(request, tier: str = ""):
+    """503 when no live proxy sits beside the panel."""
+    tierq = _tier_query(tier)
+    return HTMLResponse(
+        "<html><body><p>Panel is watching only: start it beside "
+        "a live proxy to change it.</p>"
+        f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+        status_code=503,
+    )
+
+
+@consumer_router.post("/runs/{trace_id}/pause")
+def pause_button(trace_id: str, request: Request, tier: str = "", token: str = Form("")):
+    """The Pause button: calls the plain human-only function, nothing else.
+
+    Dev only, loopback only. This is one of the control routes in the
+    panel app, and the main API stays GET-only: no agent can reach it
+    through the proxy, and nothing here is reachable off this machine.
+    The tier rides the redirect back to the same tier.
+    """
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    tierq = _tier_query(tier)
+    state = _state_of(request)
+    if state is None:
+        return HTMLResponse(
+            "<html><body><p>Panel is watching only: start it beside "
+            "a live proxy to pause.</p>"
+            f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+            status_code=503,
+        )
+    seam_pause_run(state, trace_id, reason="human pause")
+    return RedirectResponse(_local_target("/runs/" + trace_id + tierq), status_code=303)
+
+
+@consumer_router.post("/runs/{trace_id}/verify")
+def verify_button(trace_id: str, request: Request, read_back: str = Form(""), tier: str = "", token: str = Form("")):
+    """The Verify button: stamps the gate, nothing else.
+
+    Dev only, loopback only. Same shape as the Pause button: the panel
+    app holds the live proxy state, and the route calls the seam on
+    it. A refused Verify changes nothing and says so on its own page.
+    The tier rides the redirect back to the same tier.
+    """
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    tierq = _tier_query(tier)
+    state = _state_of(request)
+    if state is None:
+        return HTMLResponse(
+            "<html><body><p>Panel is watching only: start it beside "
+            "a live proxy to verify.</p>"
+            f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+            status_code=503,
+        )
+    if devpanel_verify(state, trace_id, read_back=read_back):
+        return RedirectResponse(_local_target("/runs/" + trace_id + tierq), status_code=303)
+    return HTMLResponse(
+        "<html><body><p>That Verify was refused. The Run must be "
+        "paused or redirected, and the read-back must say what was "
+        "checked.</p>"
+        f'<p><a href="/runs/{_esc(trace_id)}{tierq}">Back to run</a></p>'
+        "</body></html>",
+        status_code=400,
+    )
+
+
+@consumer_router.post("/runs/{trace_id}/redirect")
+def redirect_button(trace_id: str, request: Request, new_dest: str = Form(""), tier: str = "", token: str = Form("")):
+    """Send this Run somewhere else: the plain human-only setter.
+
+    Dev only, loopback only. Same shape as the Pause button: the panel
+    app holds the live proxy state, and the route calls the setter on
+    it. A refused destination changes nothing and says so on its own
+    page. The tier rides the redirect back to the same tier.
+    """
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    tierq = _tier_query(tier)
+    state = _state_of(request)
+    if state is None:
+        return HTMLResponse(
+            "<html><body><p>Panel is watching only: start it beside "
+            "a live proxy to send it somewhere else.</p>"
+            f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+            status_code=503,
+        )
+    if state.redirect_run(trace_id, new_dest):
+        return RedirectResponse(_local_target("/runs/" + trace_id + tierq), status_code=303)
+    return HTMLResponse(
+        "<html><body><p>That destination was refused. Use a destination "
+        "Iris already allows.</p>"
+        f'<p><a href="/runs/{_esc(trace_id)}{tierq}">Back to run</a></p>'
+        "</body></html>",
+        status_code=400,
+    )
+
+
+@consumer_router.post("/settings/allow-place")
+def allow_place_button(request: Request, dest: str = Form(""), tier: str = Form(""), token: str = Form("")):
+    """Allow one place in one click. No typing, no confirmation."""
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    state = _state_of(request)
+    if state is None:
+        return _watch_only(request, tier)
+    state.allow_place(dest or "")
+    return RedirectResponse(_local_target("/limits" + _tier_query(tier)), status_code=303)
+
+
+@consumer_router.post("/settings/unallow-place")
+def unallow_place_button(request: Request, dest: str = Form(""), tier: str = Form(""), token: str = Form("")):
+    """Stop allowing one place. The Undo behind the strip button."""
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    state = _state_of(request)
+    if state is None:
+        return _watch_only(request, tier)
+    state.unallow_place(dest or "")
+    return RedirectResponse(_local_target("/limits" + _tier_query(tier)), status_code=303)
+
+
+@consumer_router.post("/runs/send")
+def send_run_button(
+    request: Request, trace_id: str = Form(""), new_dest: str = Form(""), tier: str = Form(""), token: str = Form("")
+):
+    """Send a Run somewhere else: pick, then confirm, then send."""
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    tierq = _tier_query(tier)
+    prefix = (trace_id or "")[:8]
+    return HTMLResponse(
+        "<html><body>"
+        f"<p>From now on, Run {_esc(prefix)}'s calls go to "
+        f"{_esc(new_dest)} instead. Do this?</p>"
+        f'<form method="post" action="/runs/{_esc(trace_id)}/redirect{tierq}">'
+        + _token_field()
+        + f'<input type="hidden" name="new_dest" value="{_esc(new_dest)}">'
+        + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+        + '<button type="submit">Send them there</button></form>'
+        f'<p><a href="/limits{tierq}">Cancel</a></p>'
+        "</body></html>"
+    )
+
+
+def _tier_gone(tier: str = ""):
+    """404 for the developer tier: the consumer app never serves it."""
+    if tier == "developer":
+        return _gone()
+    return None
+
+
+def _frame(title: str, tier: str, tab: str, top_status: str, alert: str, body: str, selected: str = "") -> str:
+    """The consumer page frame: the body, no top bar, no tabs."""
+    copy_script = (
+        "<script>"
+        "document.querySelectorAll('button.copy').forEach(function(btn){"
+        "btn.addEventListener('click',function(){"
+        "var text=btn.getAttribute('data-copy')||'';"
+        "if(navigator.clipboard){navigator.clipboard.writeText(text);}"
+        "var old=btn.textContent;btn.textContent='Copied';"
+        "setTimeout(function(){btn.textContent=old;},2000);});});"
+        "</script>"
+    )
+    return "<html><head><title>Iris</title>" + _STYLE + "</head><body>" + body + copy_script + "</body></html>"
+
+
+def _runs_list(runs, tier: str, show: str) -> str:
+    """The Run list: one row per Run, newest first."""
+    simple = _is_simple(tier)
+    advanced = tier == "advanced"
+    tierq = _tier_query(tier)
+    filter_query = f"?tier={_esc(tier)}&" if tier else "?"
+    head = "<h2>Runs</h2>"
+    head += (
+        "<p>Show: "
+        f'<a href="{filter_query}show=all">All</a> '
+        f'<a href="{filter_query}show=running">Running</a> '
+        f'<a href="{filter_query}show=problems" title="Runs where a claim '
+        'is Incorrect or Unverified.">Problems</a></p>'
+    )
+    if not runs:
+        empty = "<p>No Runs yet.</p>"
+        empty += (
+            "<p>To try Iris now: "
+            '<form method="post" action="/tools/run-demo">'
+            + _token_field()
+            + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+            + '<button type="submit">Run the demo</button></form></p>'
+            "<p>To watch your own agent, give it this address: "
+            f"<code>http://127.0.0.1:{SPOT}</code> "
+            '<button type="button" class="copy" '
+            f'data-copy="http://127.0.0.1:{SPOT}">Copy</button></p>'
+            "<p>Paste it where your agent asks for the address of "
+            "its AI service.</p>"
+        )
+        return head + empty
+    rows = []
+    for run in runs:
+        tid = run["trace_id"]
+        if simple:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/runs/{_esc(tid)}{tierq}" '
+                f'title="{_esc(RUN_TOOLTIP)}">{_esc(run["label"])}</a></td>'
+                f"<td>{_esc(run['started'])}</td>"
+                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f"{_esc(run['state_word'])}</span></td>"
+                f"<td>{_verdict_cell(run['verdict'])}</td>"
+                f"<td>{_money(run['cost'])}</td>"
+                "</tr>"
+            )
+        elif advanced:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/runs/{_esc(tid)}{tierq}" '
+                f'title="{_esc(RUN_TOOLTIP)}">'
+                f"{_esc(run['label'])}</a></td>"
+                f"<td>{_esc(run['started'])}</td>"
+                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f"{_esc(run['state_word'])}</span></td>"
+                f"<td>{_verdict_cell(run['verdict'])}</td>"
+                f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
+                f"{run['calls']}</td>"
+                f'<td title="{_esc(WENT_TO_TOOLTIP)}">'
+                f"{_went_to_cell(run['call_rows'])}</td>"
+                f"<td>{_money(run['cost'])}</td>"
+                "</tr>"
+            )
+        else:
+            rows.append(
+                "<tr>"
+                f'<td><a href="/runs/{_esc(tid)}{tierq}" '
+                f'title="{_esc(RUN_TOOLTIP)}">'
+                f"{_esc(run['label'])}</a></td>"
+                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f"{_esc(run['state_word'])}</span></td>"
+                f"<td>{_verdict_cell(run['verdict'])}</td>"
+                f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
+                f"{run['calls']}</td>"
+                f"<td>{_money(run['cost'])}</td>"
+                "</tr>"
+            )
+    if simple:
+        head_row = (
+            "<tr>"
+            f'<th title="{_esc(RUN_TOOLTIP)}">Run</th>'
+            f'<th title="{_esc(STARTED_TOOLTIP)}">Started</th>'
+            f'<th title="{_esc(STATUS_TOOLTIP)}">Status</th>'
+            f'<th title="{_esc(VERDICT_TOOLTIP)}">Verdict</th>'
+            f'<th title="{_esc(COST_TOOLTIP)}">Cost</th>'
+            "</tr>"
+        )
+    elif advanced:
+        head_row = (
+            "<tr>"
+            f'<th title="{_esc(RUN_TOOLTIP)}">Run</th>'
+            f'<th title="{_esc(STARTED_TOOLTIP)}">Started</th>'
+            f'<th title="{_esc(STATUS_TOOLTIP)}">Status</th>'
+            f'<th title="{_esc(VERDICT_TOOLTIP)}">Verdict</th>'
+            f'<th title="{_esc(CALLS_TOOLTIP)}">Calls</th>'
+            f'<th title="{_esc(WENT_TO_TOOLTIP)}">Went to</th>'
+            f'<th title="{_esc(COST_TOOLTIP)}">Cost</th>'
+            "</tr>"
+        )
+    else:
+        head_row = (
+            "<tr>"
+            f'<th title="{_esc(RUN_TOOLTIP)}">Run</th>'
+            f'<th title="{_esc(STATUS_TOOLTIP)}">Status</th>'
+            f'<th title="{_esc(VERDICT_TOOLTIP)}">Verdict</th>'
+            f'<th title="{_esc(CALLS_TOOLTIP)}">Calls</th>'
+            f'<th title="{_esc(COST_TOOLTIP)}">Cost</th>'
+            "</tr>"
+        )
+    return head + "<table><thead>" + head_row + "</thead><tbody>" + "".join(rows) + "</tbody></table>"
+
+
+def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
+    """The Run detail: header, summary, claim list, and maybe tabs."""
+    try:
+        rows = _rows_for(trace_id)
+    except Exception:
+        rows = []
+    if not rows:
+        tierq = _tier_query(tier)
+        return f'<p>No such Run.</p><p><a href="/{tierq}">Back to runs</a></p>'
+    run_state = states_module.run_state(rows)
+    try:
+        claims = _claims_for(trace_id)
+    except Exception:
+        claims = []
+    call_rows = [row for row in rows if _is_call_row(row)]
+    verdict = _run_verdict(trace_id, rows)
+    state_word = states_module.status_word(run_state)
+    label = _run_label(trace_id, rows)
+    summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows))
+    tierq = _tier_query(tier)
+    try:
+        summary_cost = api_module.summarize_costs(rows)["cost"]
+    except Exception:
+        summary_cost = None
+    parts = [f"<h2>{_esc(label)}</h2>", f"<p>{_esc(state_word)}</p>"]
+    parts.append(f"<p>Started {_esc(_started_word(rows[0].get('created_at', '')))}</p>")
+    parts.append(f"<p>{_esc(summary)}</p>")
+    simple = _is_simple(tier)
+    if simple:
+        parts.append("<h3>What the agent said</h3>")
+        parts.append(_claims_table(claims, expanded=False))
+    else:
+        parts.append("<h3>Claims</h3>")
+        parts.append(_claims_table(claims, expanded=False))
+        parts.append("<h3>Calls</h3>")
+        parts.append("<p>Where the calls went. " + _went_to(call_rows) + "</p>")
+        parts.append(_calls_table(call_rows))
+        parts.append("<h3>Why</h3>")
+        parts.append(_why_block(claims, verdict, stopped=(state_word == "Stopped")))
+        if any(row.get("outcome") == "allowed" and row.get("status") == "unknown" for row in call_rows):
+            parts.append("<p>This call went out and no answer came back. Check the result before trying it again.</p>")
+        parts.append("<h3>Cost</h3>")
+        parts.append(_cost_block(call_rows, summary_cost))
+    if state is not None and state.daily_limit is not None:
+        unpriced = []
+        for row in call_rows:
+            if row.get("outcome") == "blocked" and (row.get("reason") or "").startswith("unpriceable"):
+                dest = row.get("dest_host") or ""
+                if dest and dest not in unpriced:
+                    unpriced.append(dest)
+        for place in unpriced:
+            if state.is_allowed_place(place):
+                continue
+            parts.append(
+                "<p>" + _esc(STRIP_BLOCKED.format(place=place)) + "</p>"
+                '<form method="post" action="/settings/allow-place">'
+                + _token_field()
+                + f'<input type="hidden" name="dest" value="{_esc(place)}">'
+                + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
+                + f'<button type="submit">Allow {_esc(place)}</button>'
+                "</form>"
+            )
+    if _is_demo(rows):
+        parts.append(
+            "<p>That was the demo. It never left this computer. To watch "
+            "your own agent, give it this address: "
+            f"<code>http://127.0.0.1:{SPOT}</code> "
+            '<button type="button" class="copy" '
+            f'data-copy="http://127.0.0.1:{SPOT}">Copy</button></p>'
+            "<p>Paste it where your agent asks for the address of its "
+            "AI service.</p>"
+        )
+    parts.append("<p>To check or pause this Run, use the buttons at the top.</p>")
+    parts.append(f'<p><a href="/{tierq}">Back to runs</a></p>')
+    return "".join(parts)
+
+
+@consumer_router.get("/", response_class=HTMLResponse)
+def index(
+    request: Request,
+    run: str = "",
+    dest: str = "",
+    verdict: str = "",
+    blocked: str = "",
+    show: str = "all",
+    tier: str = "",
+    dismiss: str = "",
+):
+    """The Runs tab. GET only: looking changes nothing."""
+    refused = _refused_request(request)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    clean = show if show in ("all", "running", "problems") else "all"
+    runs = _collect_runs(show=clean, run=run, dest=dest, verdict=verdict, blocked=blocked)[:100]
+    state = _state_of(request)
+    top = _running_sentence(runs, state)
+    alert = _alert_strip(runs, state, tier, selected="", dismiss=dismiss)
+    body = _runs_list(runs, tier, clean)
+    return _frame("Runs", tier, "runs", top, alert, body)
+
+
+@consumer_router.get("/runs/{trace_id}", response_class=HTMLResponse)
+def run_detail(trace_id: str, tier: str = "", request=None):
+    """One Run: the claim list, the calls, why, and cost.
+
+    Simple shows the claim list only. Anything else shows all four
+    sections. No tier means show everything.
+    """
+    if request is not None:
+        refused = _refused_request(request)
+        if refused is not None:
+            return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    state = _state_of(request) if request is not None else None
+    body = _run_detail_body(trace_id, tier, state, request)
+    if body.startswith("<p>No such Run.</p>"):
+        return HTMLResponse("<html><body>" + body + "</body></html>", status_code=404)
+    return _frame("Run", tier, "runs", "", "", body, selected=trace_id)
+
+
+@consumer_router.post("/tools/watching")
+def watching_button(request: Request, on: str = Form(""), tier: str = Form(""), token: str = Form("")):
+    """Turn watching off or on. One click, no confirmation."""
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    state = _state_of(request)
+    if state is None:
+        return _watch_only(request, tier)
+    state.set_watching(on == "on")
+    return RedirectResponse(_local_target("/" + _tier_query(tier)), status_code=303)
+
+
+app = FastAPI(title="Iris dashboard (consumer)", docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(consumer_router)
