@@ -4,57 +4,57 @@ Prompt: ml-filing-cabinet-windowed-launch-codex-prompt.md
 
 Started: 2026-12-10T23:55:16.923Z
 
-Last updated: 2026-12-10T23:57:16.960Z
+Last updated: 2026-12-10T23:57:34.829Z
 
-State: running
+State: done
 
-    prompts\notebook-page-implementation-status.md:7:Last updated: 2026-11-29T20:10:02.244Z
-    prompts\tooling-pyright-winfunctype-status.md:7:Last updated: 2026-11-27T13:02:25.662Z
-    8:& "C:\Users\Quant\Documents\iris\.venv314\Scripts\python.exe" -B "C:\Users\Quant\Documents\ml-cabinet-app\app.py"
     
-     succeeded in 4809ms:
-    Window: ML Filing Cabinet, offscreen=False
-    Launcher PE subsystem: 2 (2 = Windows GUI)
-    Window owner: pythonw, PE subsystem: 2
-    New console or terminal windows in 36 samples: 0
+    The direct launch check passed. Applying the shortcut change and verifying by double-click remain blocked by the denied write.
+    '"'@
+    "'$report = $header + "`n`nLast updated: " + $stamp + "`n`nState: failed`n`n" + $body + "`n"
+    Set-Content -LiteralPath $statusPath -Value $report -Encoding utf8 -NoNewline
+    Get-Content -LiteralPath $statusPath' in C:\Users\Quant\Documents\iris
+     succeeded in 377ms:
+    Agent: codex
     
-    exec
-    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath 'prompts/watcher-sandbox-followup-status.md' -TotalCount 23; Get-Content -LiteralPath 'prompts/watcher-codex-sandbox-finish-status.md' -TotalCount 22; rg -n 'State: (done|success|failed)|state.*failed' prompts/watcher* -g '*.md' | Select-Object -First 20" in C:\Users\Quant\Documents\iris
-     exited 1 in 414ms:
-    Agent: muse
+    Prompt: ml-filing-cabinet-windowed-launch-codex-prompt.md
     
-    Prompt: watcher-sandbox-followup-prompt.md
+    Started: 2026-12-10T23:55:16.923Z
     
-    Started: 2026-12-10T16:45:22.203Z
-    
-    Last updated: 2026-12-10T17:04:11.656Z
-    
-    State: done
-    
-        - `-s, --sandbox <SANDBOX_MODE>`, values `read-only, workspace-write, danger-full-access`.
-        - `--add-dir <DIR>`: "Additional directories that should be writable alongside the primary workspace".
-        - `--ephemeral`: "Run without persisting session files to disk".
-        
-        ## 3. Tests
-        
-        Uncommitted diff in `tests/test_bridge_watcher.py`: 12 insertions, one new test (`test_build_codex_command_writes_home_not_system_dirs`). It asserts `workspace-write` plus `--add-dir` home, asserts `danger-full-access` absent, asserts no system dir.
-        
-        - Watcher file alone: **101 passed, 6 subtests passed**.
-        - Full suite: **74 failed, 395 passed, 114 errors**. Every sampled failure is environmental: `PermissionError: [WinError 10013]` on loopback socket bind in test setup (this sandbox denies socket listen). None touches the change. Ran from a fresh repo-local `.venv` (gitignored, not for commit).
-        
-        ## 4. Probe outcome: finished, write did NOT succeed
-        
-    Agent: muse
-    
-    Prompt: watcher-codex-sandbox-finish-prompt.md
-    
-    Started: 2026-12-10T15:42:21.984Z
-    
-    Last updated: 2026-12-10T16:00:08.482Z
+    Last updated: 2026-12-10T23:57:30.276Z
     
     State: failed
     
-        muse: workspace root: C:\Users\Quant\Documents\iris (cwd default)
-        muse: workspace trust: trusted source=run-flag
-    rg: prompts/watcher*: IO error for operation on prompts/watcher*: The filename, directory name, or volume label syntax is incorrect. (os error 123)
+    # ML Filing Cabinet windowed launch
     
+    The desktop shortcut at `C:\Users\Quant\Desktop\app.py - Shortcut.lnk` points to `C:\Users\Quant\Documents\ml-cabinet-app\app.py`. The app folder contains no separate launcher. `README.md:8` starts that entry point with the console interpreter, `python.exe`. The shortcut itself does not name an interpreter.
+    
+    I chose `C:\Users\Quant\Documents\iris\.venv314\Scripts\pythonw.exe` as the shortcut target, with arguments `-B "C:\Users\Quant\Documents\ml-cabinet-app\app.py"`. Windows denied write access to the existing shortcut.
+    
+    ```text
+    System.UnauthorizedAccessException: Access to the path 'C:\Users\Quant\Desktop\app.py - Shortcut.lnk' is denied.
+    ```
+    
+    Charles's desktop launch still uses the existing shortcut. The only changed file is this status report, from line 7 onward.
+    
+    ## Verification
+    
+    I launched the existing entry point directly with the proposed `pythonw.exe` target and added `--read-only`. The cabinet window opened. Windows identified both the launcher and the window's owner as GUI executables. No new console or terminal window appeared in 36 desktop samples during a normal window launch.
+    
+    Windows UI Automation read nine entries in **Runs** (v16, v15, v14, v13, v12, v11, v9, v7, and v6). The status bar showed 63 fact rows and confirmed read-only mode. **Spec and reports** showed `neuronic-cultivation-test-spec.md` and the five full-data reports for v12 through v16, all dated 2026-12-10.
+    
+    The direct launch check passed. Applying the shortcut change and verifying by double-click remain blocked by the denied write.
+    
+    codex
+    The desktop shortcut still points directly to `app.py`, and the README launch command uses `python.exe`. Windows denied write access to `C:\Users\Quant\Desktop\app.py - Shortcut.lnk`, so the shortcut update and double-click verification remain blocked.
+    
+    I verified the proposed `pythonw.exe` launch in read-only mode. The app opened, and no console or terminal window appeared during 36 desktop checks. **Runs** showed nine runs. **Spec and reports** showed the spec and all five full-data reports for v12 through v16.
+    
+    Only the [status file](/C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-windowed-launch-status.md:7) changed.
+    tokens used
+    45,026
+    The desktop shortcut still points directly to `app.py`, and the README launch command uses `python.exe`. Windows denied write access to `C:\Users\Quant\Desktop\app.py - Shortcut.lnk`, so the shortcut update and double-click verification remain blocked.
+    
+    I verified the proposed `pythonw.exe` launch in read-only mode. The app opened, and no console or terminal window appeared during 36 desktop checks. **Runs** showed nine runs. **Spec and reports** showed the spec and all five full-data reports for v12 through v16.
+    
+    Only the [status file](/C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-windowed-launch-status.md:7) changed.
