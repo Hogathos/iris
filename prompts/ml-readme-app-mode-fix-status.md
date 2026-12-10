@@ -4,12 +4,10 @@ Prompt: ml-readme-app-mode-fix-codex-prompt.md
 
 Started: 2026-12-10T22:45:32.188Z
 
-Last updated: 2026-12-10T22:49:32.234Z
+Last updated: 2026-12-10T22:51:32.238Z
 
 State: running
 
-            terminal = getattr(sys.stdout, "buffer", sys.stdout)
-            pending = b""
             in_private_key = False
             while chunk := pipe.read1(_STATUS_LINE_BYTES):
                 if terminal is not None:
@@ -58,3 +56,5 @@ State: running
      succeeded in 1003ms:
     Verified feature placement, packaging link, added-line secret patterns, and diff whitespace.
     
+    codex
+    The diff is limited to the README status and App Mode section, plus the App Mode move in FEATURES.md. Both cage stages still appear under planned features. The full suite is about halfway through.
