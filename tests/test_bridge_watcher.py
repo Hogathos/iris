@@ -1934,6 +1934,18 @@ class CodexCommandTest(unittest.TestCase):
         self.assertIn("--add-dir 'C:\\Users\\O''Brien Test'", command[-1])
         self.assertNotIn("danger-full-access", command[-1])
 
+    def test_build_codex_command_writes_home_not_system_dirs(self):
+        from unittest import mock
+
+        with mock.patch.object(watcher.os.path, "expanduser", return_value=r"C:\Users\Quant"):
+            command = watcher.build_codex_command(r"C:\Iris\prompt.md")
+        script = command[-1]
+        self.assertIn("--sandbox workspace-write", script)
+        self.assertIn("--add-dir 'C:\\Users\\Quant'", script)
+        self.assertNotIn("danger-full-access", script)
+        for system_dir in (r"C:\Windows", "C:\\Program Files", "C:\\Program Files (x86)"):
+            self.assertNotIn(system_dir, script)
+
     def _run_with_mock_subprocess(self, repo_dir):
         from unittest import mock
 

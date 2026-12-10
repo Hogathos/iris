@@ -53,3 +53,5 @@ prompts/hook-pyright-venv-report.md
 .gemini
 .mcp.json
 specs/bridge-watcher/requirements.md
+tests/test_bridge_watcher.py
+prompts/watcher-codex-sandbox-report.md
