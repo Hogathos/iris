@@ -10,7 +10,11 @@ Local proxy that watches agent traffic and logs what happened, metadata only.
 
 What is built, and what is planned, in one short doc: [FEATURES.md](FEATURES.md). Read that first, no code reading needed.
 
-Status: main 62edc7a, CI run 60 green, 182 tests. Steer Tier 1 and Tier 2 built, spend caps built, Verify local file and SQLite built, dev panel built (dev only).
+Status: main f3bb9a4, 583 tests collected. Steer Tier 1 and Tier 2 built, spend caps built, Verify local file and SQLite built, dev panel built (dev only).
+
+## App Mode
+
+App Mode is built and on main. Iris starts the proxy and API and shows the dashboard in its own window. On Windows, run `pip install -r requirements.txt pyinstaller` and `pyinstaller iris.spec` from the repo root. Double-click `dist\Iris\Iris.exe` to launch Iris. See the [packaging smoke run](smoke_packaging.md) for installer steps.
 
 ## Quick start
 

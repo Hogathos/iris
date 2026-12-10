@@ -61,6 +61,11 @@ not match, until a human checks it.
 - A dev-only panel at 127.0.0.1:8000, with Pause and WARNED and
   BLOCKED states. Dev only, not the consumer app.
 
+### App Mode
+
+- Windows desktop app with the dashboard in the Iris window.
+  Iris starts the proxy and API inside the app. Dev tools are excluded.
+
 ### Live runs
 
 - Second live workflow, Nov 16: GET to A, then POST to B, both
@@ -68,8 +73,6 @@ not match, until a human checks it.
 
 ## Planned, not built
 
-- App mode. One double-clickable .exe, dashboard embedded in the
-  Iris window, not in a browser, dev tools excluded.
 - Verify, next profiles, one at a time: S3, Postgres primary,
   Stripe direct GET, then GitHub, Slack, Gmail, Notion, public web.
 - Usage ledger. Per-model money and token use, and a list of
