@@ -55,3 +55,5 @@ prompts/hook-pyright-venv-report.md
 specs/bridge-watcher/requirements.md
 tests/test_bridge_watcher.py
 prompts/watcher-codex-sandbox-report.md
+FEATURES.md
+README.md
