@@ -4,57 +4,57 @@ Prompt: ml-filing-cabinet-reports-archive-scan-codex-prompt.md
 
 Started: 2026-12-10T23:26:04.479Z
 
-Last updated: 2026-12-10T23:28:04.661Z
+Last updated: 2026-12-10T23:28:41.399Z
 
-State: running
+State: done
 
-                runpy.run_path(str(app_path), run_name=\"__main__\")
-            except SystemExit as exc:
-                assert exc.code == 0, exc.code
-        assert not failures, \"\\n\".join(failures)
-        (runs,) = result
-        app = QApplication.instance()
-        for widget in app.topLevelWidgets():
-            widget.close()
-        app.shutdown()
-        return runs
+    342:     for path in children(archive, problems):
+    343:         if path.suffix.casefold() == ".md":
+    344:             add(path, "Spec" if path.name.casefold() == SPEC else "Report")
     
-    assert safe_directory(archive), f\"Archive path is linked: {archive}\"
-    for name in names:
-        target = archive / name
-        if target.exists() or target.is_symlink():
-            raise FileExistsError(target)
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+    from pathlib import Path
     
-    digests = {name: file_digest(downloads / name) for name in names}
-    created = []
-    try:
-        for name in names:
-            with (downloads / name).open(\"rb\") as source, (archive / name).open(\"xb\") as target:
-                created.append(archive / name)
-                shutil.copyfileobj(source, target)
-            assert file_digest(archive / name) == digests[name], f\"Copy mismatch: {name}\"
-        print(f\"Created {len(created)} verified copies in {archive}\", flush=True)
-        runs_with_copies = launch((archive, downloads), \"Live app with copies\")
-    finally:
-        for path in created:
-            path.unlink()
-        print(f\"Removed {len(created)} test copies\", flush=True)
-        if created:
-            runs_after_cleanup = launch((downloads,), \"Live app after cleanup\")
+    path = Path(\"prompts/ml-filing-cabinet-reports-archive-scan-status.md\")
+    original = path.read_bytes()
+    header, marker, report = original.partition(b\"## Archive report scan\")
+    assert marker
+    report = report.replace(\"**Result** \\u2014\".encode(), b\"**Result.**\")
+    report = report.replace(\"342\\u2013344\".encode(), b\"342-344\")
+    path.write_bytes(header + marker + report)
+    print((marker + report).decode(\"ascii\"))
+    '@ | & '.venv314/Scripts/python.exe' -B -
+    git status --short -- prompts/ml-filing-cabinet-reports-archive-scan-status.md" in C:\Users\Quant\Documents\iris
+     succeeded in 734ms:
+    ## Archive report scan
     
-    assert runs_with_copies == runs_after_cleanup, \"Run index changed between launches\"
-    assert all(not (archive / name).exists() for name in names), \"Test copies still present\"
-    assert {name: file_digest(downloads / name) for name in names} == digests, \"Original Downloads files changed\"
-    print(\"Run entries matched across both launches. All six originals match their initial SHA-256 hashes.\")
-    '@ | & '.venv314/Scripts/python.exe' -B -" in C:\Users\Quant\Documents\iris
-     exited 1 in 983ms:
-    Removed 0 test copies
-    Traceback (most recent call last):
-      File "<stdin>", line 94, in <module>
-      File "C:\Users\Quant\AppData\Local\Python\pythoncore-3.14-64\Lib\pathlib\__init__.py", line 771, in open
-        return io.open(self, mode, buffering, encoding, errors, newline)
-               ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    PermissionError: [Errno 13] Permission denied: 'C:\\Users\\Quant\\Documents\\ml-cabinet\\neuronic-cultivation-test-spec.md'
+    **Result.** Code updated. The archive preview check is blocked by a file creation error.
+    
+    - **Cause.** The document catalog scanned the configured source for top-level full-data reports and skipped the archive during report folder discovery. The Runs scan reads run artifacts under the archive's `runs` folder.
+    - **Change.** `C:\Users\Quant\Documents\ml-cabinet-app\cabinet.py:342-344` now adds top-level Markdown from the configured archive through the existing document catalog. The exact spec filename is listed as Spec. Full-data and other Markdown files are listed as Report. The existing source scan still runs.
+    - **Archive location.** Use the archive root, `C:\Users\Quant\Documents\ml-cabinet`. The archive has no `reports` folder.
+    - **Verified.** The baseline catalog check found zero of six archive entries. With the change, a controlled catalog check found six of six archive entries, included an extra Markdown report, and excluded a directory and a text file. The normal `app.py --read-only` launch rebuilt the in-memory index and showed all six Downloads entries in **Spec and reports**. Each selected preview matched the original file text. The index contained nine runs.
+    - **Blocked.** Creating the first verification copy at `C:\Users\Quant\Documents\ml-cabinet\neuronic-cultivation-test-spec.md` returned `PermissionError: [Errno 13] Permission denied`. Zero test copies were created. The live archive previews and on-disk index rebuild remain unverified.
+    
+    warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
+    warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
+     M prompts/ml-filing-cabinet-reports-archive-scan-status.md
     
     codex
-    The catalog change is in place. The first test copy hit `PermissionError: [Errno 13]` at the archive root, and no copies were created. I’ll check the Downloads tab through the normal app entry point in read-only mode and verify the archive matching logic separately.
+    Updated [cabinet.py](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:342) at lines 342–344. The catalog previously skipped the archive root. It now lists the named spec and all top-level Markdown reports from `C:\Users\Quant\Documents\ml-cabinet` alongside the existing source results.
+    
+    A real `app.py --read-only` launch showed all six Downloads documents with exact previews. A separate catalog check found all six archive entries and an extra Markdown report.
+    
+    **Live archive verification remains blocked.** Creating `C:\Users\Quant\Documents\ml-cabinet\neuronic-cultivation-test-spec.md` returned `PermissionError: [Errno 13] Permission denied`. Zero test copies were created, so live archive previews and the on-disk index rebuild remain unverified.
+    
+    Reported to stdout and in the [status file](C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-reports-archive-scan-status.md).
+    tokens used
+    33,147
+    Updated [cabinet.py](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:342) at lines 342–344. The catalog previously skipped the archive root. It now lists the named spec and all top-level Markdown reports from `C:\Users\Quant\Documents\ml-cabinet` alongside the existing source results.
+    
+    A real `app.py --read-only` launch showed all six Downloads documents with exact previews. A separate catalog check found all six archive entries and an extra Markdown report.
+    
+    **Live archive verification remains blocked.** Creating `C:\Users\Quant\Documents\ml-cabinet\neuronic-cultivation-test-spec.md` returned `PermissionError: [Errno 13] Permission denied`. Zero test copies were created, so live archive previews and the on-disk index rebuild remain unverified.
+    
+    Reported to stdout and in the [status file](C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-reports-archive-scan-status.md).
