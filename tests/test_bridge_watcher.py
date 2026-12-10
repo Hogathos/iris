@@ -1898,9 +1898,13 @@ class CodexCommandTest(unittest.TestCase):
     """Build the verified Windows launch and keep its output visible."""
 
     def test_build_codex_command_reads_a_literal_prompt_path(self):
+        from unittest import mock
+
         path = r"C:\Iris\Charles's prompt & file.md"
+        with mock.patch.object(watcher.os.path, "expanduser", return_value=r"C:\Users\Quant"):
+            command = watcher.build_codex_command(path)
         self.assertEqual(
-            watcher.build_codex_command(path),
+            command,
             [
                 "powershell.exe",
                 "-NoProfile",
@@ -1909,10 +1913,26 @@ class CodexCommandTest(unittest.TestCase):
                 "$OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
                 r"Get-Content -LiteralPath 'C:\Iris\Charles''s prompt & file.md' "
                 "-Raw -Encoding UTF8 -ErrorAction Stop | "
-                "& codex -a never exec --sandbox workspace-write --ephemeral "
+                "& codex -a never exec --sandbox workspace-write "
+                "--add-dir 'C:\\Users\\Quant' --ephemeral "
                 "-m gpt-6.2-sol -; exit $LASTEXITCODE",
             ],
         )
+        script = command[-1]
+        self.assertIn("--sandbox workspace-write", script)
+        self.assertNotIn("danger-full-access", script)
+        self.assertIn("-a never", script)
+        self.assertIn("--ephemeral", script)
+        self.assertIn("-m gpt-6.2-sol", script)
+
+    def test_build_codex_command_quotes_a_writable_dir_with_quote(self):
+        from unittest import mock
+
+        home = r"C:\Users\O'Brien Test"
+        with mock.patch.object(watcher.os.path, "expanduser", return_value=home):
+            command = watcher.build_codex_command(r"C:\Iris\prompt.md")
+        self.assertIn("--add-dir 'C:\\Users\\O''Brien Test'", command[-1])
+        self.assertNotIn("danger-full-access", command[-1])
 
     def _run_with_mock_subprocess(self, repo_dir):
         from unittest import mock

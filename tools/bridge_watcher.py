@@ -286,14 +286,35 @@ def build_command(prompt_path):
     return ["muse", "exec", "--prompt-file", prompt_path, "--disable-approval", "--trust-workspace"]
 
 
+def _powershell_literal(value):
+    """Quote a value for a PowerShell single-quoted string."""
+    # PowerShell treats straight and curly single quotes as delimiters.
+    return value.translate({ord(quote): quote * 2 for quote in "'‘’‚‛"})
+
+
+def _codex_writable_home():
+    """The home tree a watcher-launched Codex run may write to.
+
+    Charles's own files live here, so this is the writable area
+    outside the repo. System folders are never named here and
+    never become writable: the workspace-write sandbox only
+    allows writes under the repo and this directory.
+    """
+    home = os.path.expanduser("~")
+    if home and home != "~":
+        return home
+    return r"C:\Users\Quant"
+
+
 def build_codex_command(prompt_path):
     """Build the Windows command that sends a UTF-8 prompt to Codex."""
-    # PowerShell treats straight and curly single quotes as delimiters.
-    literal_path = prompt_path.translate({ord(quote): quote * 2 for quote in "'‘’‚‛"})
+    literal_path = _powershell_literal(prompt_path)
+    writable_home = _powershell_literal(_codex_writable_home())
     script = (
         "$OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
         f"Get-Content -LiteralPath '{literal_path}' -Raw -Encoding UTF8 -ErrorAction Stop | "
-        "& codex -a never exec --sandbox workspace-write --ephemeral "
+        "& codex -a never exec --sandbox workspace-write "
+        f"--add-dir '{writable_home}' --ephemeral "
         "-m gpt-6.2-sol -; exit $LASTEXITCODE"
     )
     return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
