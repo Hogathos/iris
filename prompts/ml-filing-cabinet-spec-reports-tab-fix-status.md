@@ -4,57 +4,57 @@ Prompt: ml-filing-cabinet-spec-reports-tab-fix-codex-prompt.md
 
 Started: 2026-12-10T22:42:55.665Z
 
-Last updated: 2026-12-10T22:44:55.719Z
+Last updated: 2026-12-10T22:45:15.232Z
 
-State: running
+State: done
 
-    633:             raise OSError("status folder is outside the repository")
-    634:         self.path.parent.mkdir(parents=True, exist_ok=True)
-    635:         with self.lock:
-    636:             output = "".join(f"    {line}\n" for line in self.tail)
-    637:         fd, name = tempfile.mkstemp(dir=self.path.parent, prefix=".status-")
-    638:         tmp = Path(name)
-    639:         try:
-    640:             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-    641:                 handle.write(
-    642:                     f"Agent: {self.agent}\n\nPrompt: {self.prompt}\n\n"
-    643:                     f"Started: {self.started}\n\nLast updated: {_utc_now()}\n\n"
-    644:                     f"State: {state}\n\n{output}"
-    645:                 )
-    646:             tmp.replace(self.path)
-    647:         finally:
-    648:             tmp.unlink(missing_ok=True)
-    649: 
-    650:     def _commit(self):
-    651:         if get_current_branch(self.repo) != self.branch:
-    652:             raise OSError("the agent switched branches")
-    653:         path = self.path.relative_to(self.repo).as_posix()
-    654:         git = ["git", "--literal-pathspecs", "-C", str(self.repo)]
-    655:         # Make a new path known to Git without staging its contents. Git
-    656:         # takes the index lock for the path-only commit and retains other
-    657:         # staged entries. Bypass the hooks: the status file is never in
-    658:         # approved-plan.txt, so the pre-commit hook would always reject it.
-    659:         for args in (
-    660:             ["add", "--intent-to-add", "--", path],
-    661:             ["commit", "--no-verify", "--only", "-m", f"Bridge run status for {self.prompt}", "--", path],
-    662:         ):
-    663:             subprocess.run(
-    664:                 git + args,
-    665:                 stdin=subprocess.DEVNULL,
-    666:                 stdout=subprocess.DEVNULL,
-    667:                 stderr=subprocess.DEVNULL,
-    668:                 timeout=_STATUS_GIT_TIMEOUT,
-    669:                 check=True,
-    670:             )
-    671: 
-    Agent: codex
+    git status --short --branch' in C:\Users\Quant\Documents\iris
+     succeeded in 1034ms:
+        
+        Started: 2026-12-10T22:42:55.665Z
+        
+        Last updated: 2026-12-10T22:42:55.683Z
+        
+        State: running
+        
+        
+    ## Spec and reports tab fix
     
-    Prompt: ml-filing-cabinet-spec-reports-tab-fix-codex-prompt.md
+    Fixed in the installed app on the Dell. The catalog checked top-level files only for the spec name. It found other Markdown reports only inside recognized folders. A read-only rebuild confirmed all five full-data reports were in Downloads and zero were in the catalog, with zero index messages.
     
-    Started: 2026-12-10T22:42:55.665Z
+    - `C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:26` matches the `v<version>-full-data-<YYYYMMDD>.md` filename pattern.
+    - `cabinet.py:318â€“337` adds matching top-level files from the configured source to the document catalog.
+    - `cabinet.py:457` passes the configured source to the catalog on refresh.
     
-    Last updated: 2026-12-10T22:42:55.683Z
+    The app has no test suite. A fresh launch through the normal `app.py` entry point with `--read-only` rebuilt the index in memory. The live Qt smoke check selected the Spec and reports tab and opened each preview. All five rows appeared once, each pointed to Downloads, and each preview matched the report on disk.
     
-    State: running
+    - `v12-full-data-20261210.md`
+    - `v13-full-data-20261210.md`
+    - `v14-full-data-20261210.md`
+    - `v15-full-data-20261210.md`
+    - `v16-full-data-20261210.md`
     
+    The launch reported zero index messages. All five report hashes matched before and after. A separate read-only catalog check confirmed that the five reports appeared with Downloads selected and were absent with Documents selected.
+    warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
+    warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
+    ## cabinet/spec-reports-tab-fix...origin/cabinet/spec-reports-tab-fix
+     M prompts/ml-filing-cabinet-spec-reports-tab-fix-status.md
+    ?? .claude/
     
+    codex
+    Fixed the Spec and reports tab. The catalog checked top-level files only for the spec name and looked for other Markdown reports inside recognized folders. That skipped all five reports directly in Downloads.
+    
+    The fix adds a filename match for versioned full-data reports and scans the configured source folder for them. [Filename filter](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:26), [catalog scan](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:318), [refresh call](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:457)
+    
+    I launched the app through its normal entry point with `--read-only`, opened the tab, and verified that all five reports from `v12` through `v16` appeared once and previewed correctly. The app reported zero index messages, and all five file hashes matched before and after.
+    
+    [Status report](C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-spec-reports-tab-fix-status.md)
+    tokens used
+    34,960
+    Fixed the Spec and reports tab. The catalog checked top-level files only for the spec name and looked for other Markdown reports inside recognized folders. That skipped all five reports directly in Downloads.
+    
+    The fix adds a filename match for versioned full-data reports and scans the configured source folder for them. [Filename filter](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:26), [catalog scan](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:318), [refresh call](C:/Users/Quant/Documents/ml-cabinet-app/cabinet.py:457)
+    
+    I launched the app through its normal entry point with `--read-only`, opened the tab, and verified that all five reports from `v12` through `v16` appeared once and previewed correctly. The app reported zero index messages, and all five file hashes matched before and after.
+    
+    [Status report](C:/Users/Quant/Documents/iris/prompts/ml-filing-cabinet-spec-reports-tab-fix-status.md)
