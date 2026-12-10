@@ -48,3 +48,8 @@ tests/test_refactor_characterisation_c.py
 hooks/iris-check-lint.py
 tests/test_hooks.py
 prompts/hook-pyright-venv-report.md
+.claude/
+.envrc
+.gemini
+.mcp.json
+specs/bridge-watcher/requirements.md
