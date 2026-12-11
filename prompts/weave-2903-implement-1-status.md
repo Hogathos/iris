@@ -4,57 +4,57 @@ Prompt: weave-2903-implement-1-codex-prompt.md
 
 Started: 2026-12-11T10:30:21.849Z
 
-Last updated: 2026-12-11T10:44:21.876Z
+Last updated: 2026-12-11T10:46:14.699Z
 
-State: running
+State: done
 
+    #### Validation
     
-    Name                 Id       CPU StartTime            
-    ----                 --       --- ---------            
-    architecture.test 18436  0.078125 12/11/2026 5:40:45 AM
-    compile            5320  0.328125 12/11/2026 5:43:13 AM
-    compile            8480  0.671875 12/11/2026 5:43:13 AM
-    compile           12772   0.21875 12/11/2026 5:43:13 AM
-    go                 6828    5.9375 12/11/2026 5:40:35 AM
-    go                19940 14.453125 12/11/2026 5:40:58 AM
-    go                22564 26.859375 12/11/2026 5:40:46 AM
-    proxy.test        19848 22.984375 12/11/2026 5:42:17 AM
-                                                           
+    The Phase 1 tests and the added Anthropic `any` and OpenAI Chat cases failed before implementation and passed afterward.
     
+    - `go test ./internal/translate/ ./internal/proxy/` passed in an LF copy. The Windows checkout's CRLF fixtures caused golden comparisons to fail.
+    - `gofmt -l` reported no changed Go files. `go vet` and the architecture size check passed.
+    - `make check` could not start because `make` was unavailable. The broader architecture test suite hit a Go export-data decoder error.
+    - This change selects `Smoke (replay-only)` in CI. The regression tests use a fake upstream.
+    tokens used
+    149,213
+    Implemented Weave #2903 Phase 2 in local DCO-signed commit `e4253e12bb05543a3150476062844e41ba4f4913`. The branch has no push or PR. The [status report](/C:/Users/Quant/Documents/iris/prompts/weave-2903-implement-1-status.md) lists all nine changed files and the test results.
     
+    - **Confirmed red first.** The Phase 1 named case was missing the single-call flag, system instruction, rewrite signal, and `tool->auto` header. The added Anthropic `any` and OpenAI cases reproduced the missing instruction and signal. The proxy cases returned empty headers where `any->auto` or `tool->auto` was expected.
+    - **Verified the fix.** All downgrade regressions passed. The full translate suite passed in the original checkout. The proxy suite failed on CRLF golden fixtures there. Both full suites passed in an LF copy with the same source changes, in 10.254s and 142.680s.
+    - **Offline checks.** `gofmt -l`, `go vet`, and the architecture size check passed. PowerShell could not find `make`, so `make check` never started. The broader architecture suite failed because its Go export-data decoder supports version 4 and encountered version 5.
     
-    exec
-    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Date
-    Get-Process go,compile,link,proxy.test,architecture.test -ErrorAction SilentlyContinue | Select-Object -First 15 Name,Id,CPU,StartTime
-    Get-ChildItem Env: | Where-Object Name -Match '"'^GO'"' | Select-Object -ExpandProperty Name" in C:\Users\Quant\Documents\weave-router
-     succeeded in 928ms:
+    ### PR draft for approval
     
-    Friday, December 11, 2026 5:44:14 AM
+    No PR template was found.
     
-    Name      : architecture.test
-    Id        : 18436
-    CPU       : 51.921875
-    StartTime : 12/11/2026 5:40:45 AM
+    **Title** `fix(router): surface forced tool_choice downgrades`
     
+    **Body**
     
-    Name      : go
-    Id        : 6828
-    CPU       : 5.9375
-    StartTime : 12/11/2026 5:40:35 AM
+    Refs #2903, #2935, and #2936.
     
+    #### Changes
     
-    Name      : go
-    Id        : 19940
-    CPU       : 14.953125
-    StartTime : 12/11/2026 5:40:58 AM
+    When the target model supports only `auto`, Weave preserves the system prompt and appends a tool-call instruction. A named choice uses the tool name sent upstream and disables parallel calls. Anthropic `any` and OpenAI `required` add a generic instruction and preserve the caller's parallel-call setting.
     
+    The Anthropic Messages and OpenAI Chat Completions paths share the rewrite. The proxy reads the request transformation and sets `x-router-tool-choice-downgraded` to `tool->auto` or `any->auto`.
     
-    Name      : proxy.test
-    Id        : 19848
-    CPU       : 55.4375
-    StartTime : 12/11/2026 5:42:17 AM
+    #### Placement
     
-    GOPATH
+    - `internal/translate` owns the Anthropic wire rewrite.
+    - `internal/providers` defines the transformation and header constants shared by translation and dispatch.
+    - `internal/proxy` sets the client response header at the dispatch boundary.
     
+    #### Known limitation
     
+    When a streaming OpenAI Responses request commits headers in its prelude, the later downgrade still rewrites the upstream request. The client can miss the downgrade header.
     
+    #### Validation
+    
+    The Phase 1 tests and the added Anthropic `any` and OpenAI Chat cases failed before implementation and passed afterward.
+    
+    - `go test ./internal/translate/ ./internal/proxy/` passed in an LF copy. The Windows checkout's CRLF fixtures caused golden comparisons to fail.
+    - `gofmt -l` reported no changed Go files. `go vet` and the architecture size check passed.
+    - `make check` could not start because `make` was unavailable. The broader architecture test suite hit a Go export-data decoder error.
+    - This change selects `Smoke (replay-only)` in CI. The regression tests use a fake upstream.
