@@ -4,12 +4,10 @@ Prompt: watcher-muse-ember-model2-codex-prompt.md
 
 Started: 2026-12-11T19:44:27.452Z
 
-Last updated: 2026-12-11T19:48:27.491Z
+Last updated: 2026-12-11T19:50:27.481Z
 
 State: running
 
-    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$task = Get-ScheduledTask -TaskName IrisBridgeWatcher -ErrorAction Stop; if ($task.State -eq '"'Running') { Stop-ScheduledTask -InputObject "'$task -ErrorAction Stop; $stopDeadline = (Get-Date).AddSeconds(15); do { Start-Sleep -Milliseconds 300; $task = Get-ScheduledTask -TaskName IrisBridgeWatcher -ErrorAction Stop } while ($task.State -eq '"'Running' -and (Get-Date) -lt "'$stopDeadline); if ($task.State -eq '"'Running') { throw 'IrisBridgeWatcher stayed Running for 15 seconds after Stop-ScheduledTask.' }; Write-Output 'IrisBridgeWatcher stopped.' }; Start-ScheduledTask -InputObject "'$task -ErrorAction Stop; $task = Get-ScheduledTask -TaskName IrisBridgeWatcher -ErrorAction Stop; $task | Select-Object TaskName,TaskPath,State; Get-ScheduledTaskInfo -InputObject $task -ErrorAction Stop | Select-Object LastRunTime,LastTaskResult' in C:\Users\Quant\Documents\iris
-     exited 1 in 551ms:
     Get-ScheduledTask : Access denied 
     At line:2 char:9
     + $task = Get-ScheduledTask -TaskName IrisBridgeWatcher -ErrorAction St ...
@@ -58,3 +56,5 @@ State: running
     f3c249bb36464fefb5b19f64a70abd37b3eac243
     f3c249bb36464fefb5b19f64a70abd37b3eac243
     
+    codex
+    The desktop copy matches the repository file by SHA-256. Windows denied access to the scheduled task, and the approval service rejected the restart command, so the running watcher’s state is unverified. The full suite is still running.
