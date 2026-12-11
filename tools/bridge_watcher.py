@@ -405,6 +405,8 @@ def run_muse(command, repo_dir, timeout=None, *, status=None):
     seconds; None waits as long as the run takes. Returns the
     exit code.
     """
+    if command[:2] == ["muse", "exec"]:
+        command = [*command, "--model", "muse-ember-1.1"]
     if status is not None:
         return status.run(command, timeout=timeout, shell=(os.name == "nt"))
     proc = subprocess.run(command, timeout=timeout, cwd=repo_dir, shell=(os.name == "nt"))
