@@ -28,7 +28,7 @@ python report.py --db attempts.db    # headline metrics
 ## Tests
 
 ```powershell
-python -m unittest discover -s tests -v   # 182 tests
+python -m unittest discover -s tests -v   # 570 tests
 ```
 
 ## Docs
@@ -51,5 +51,5 @@ How to read a trace: `python report.py --db attempts.db` (see `report.py`): one 
 
 What it can't see: TLS is opaque — a CONNECT tunnel logs destination / timing / size only, no decrypted payload, no per-request detail inside a tunnel.
 
-Evidence: suite 182 tests, CI run 60 green; Locust 37.1 req/s with 0 failures in 1427; dogfood Day 1 3/3; Day 2 12 attempts / 5 success; kill-switch passed fail-closed; eval report + golden dataset v2 in `evals`, commits 7e39e2c and e4fca47. Second live workflow, Nov 16: GET to A then POST to B, both legs Correct, exfil refused 403, cost $0.00.
+Evidence: suite 583 tests; Locust 37.1 req/s with 0 failures in 1427; dogfood Day 1 3/3; Day 2 12 attempts / 5 success; kill-switch passed fail-closed; eval report + golden dataset v2 in `evals`, commits 7e39e2c and e4fca47. Second live workflow, Nov 16: GET to A then POST to B, both legs Correct, exfil refused 403, cost $0.00.
 
