@@ -57,3 +57,4 @@ tests/test_bridge_watcher.py
 prompts/watcher-codex-sandbox-report.md
 FEATURES.md
 README.md
+prompts/sealforge-slice1-review-status.md
