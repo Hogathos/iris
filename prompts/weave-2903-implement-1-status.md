@@ -4,43 +4,28 @@ Prompt: weave-2903-implement-1-codex-prompt.md
 
 Started: 2026-12-11T10:30:21.849Z
 
-Last updated: 2026-12-11T10:40:21.882Z
+Last updated: 2026-12-11T10:42:21.878Z
 
 State: running
 
-    warning: in the working copy of 'internal/proxy/tool_choice_downgrade_test.go', LF will be replaced by CRLF the next time Git touches it
-    package proxy
+    exit "'$LASTEXITCODE' in C:\Users\Quant\Documents\weave-router
+     succeeded in 68899ms:
+    ok  	weave-os/router/internal/translate	0.996s
+    ok  	weave-os/router/internal/proxy	0.623s
     
-    import (
-    	"context"
-    	"net/http"
+     succeeded in 66294ms:
+    go vet passed
+    arch_ratchet: OK (9 changed Go files checked against b3e01d665dd3)
     
-    	"weave-os/router/internal/providers"
-    	"weave-os/router/internal/translate"
-    )
+    codex
+    The downgrade regressions pass in the original checkout, including the OpenAI Chat header test. Formatting, vet, and the architecture size check also passed. The full package rerun with LF fixtures is still in progress. Weave’s CI selector confirms this change will run `Smoke (replay-only)`.
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Process go,compile,link,proxy.test -ErrorAction SilentlyContinue | Select-Object -First 30 Name,Id,CPU,StartTime
+    git -c safe.directory=C:/Users/Quant/Documents/weave-router status --short' in C:\Users\Quant\Documents\weave-router
+     succeeded in 639ms:
     
-    func setToolChoiceDowngradeHeader(headers http.Header, stats providers.RequestMutationStats) {
-    	headers.Del(providers.HeaderToolChoiceDowngraded)
-    	for _, change := range stats.Transformations {
-    		if change.Code == providers.TransformationToolChoiceDowngraded {
-    			headers.Set(providers.HeaderToolChoiceDowngraded, change.Reason)
-    			return
-    		}
-    	}
-    }
-    
-    func prepareAnthropicAttemptNotice(ctx context.Context, state *requestNoticeStream, sink http.ResponseWriter, buffer *preludeBuffer, stream bool, notice translate.RouterNotice, stats providers.RequestMutationStats) (http.ResponseWriter, error) {
-    	setToolChoiceDowngradeHeader(sink.Header(), stats)
-    	return state.prepare(ctx, sink, buffer, translate.FormatAnthropic, stream, notice)
-    }
-    
-    func resetAnthropicChatAttempt(w http.ResponseWriter, stats providers.RequestMutationStats) {
-    	resetResponsesAttempt(w)
-    	setToolChoiceDowngradeHeader(w.Header(), stats)
-    }
     warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
     warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
-    ## fix/2903-tool-choice-downgrade
      M internal/proxy/chat_attempt.go
      M internal/proxy/service.go
      M internal/proxy/tool_choice_downgrade_test.go
@@ -51,10 +36,25 @@ State: running
     ?? internal/proxy/tool_choice_downgrade.go
     ?? internal/translate/tool_choice_downgrade.go
     ?? prompts/
+    Name    Id     CPU StartTime            
+    ----    --     --- ---------            
+    go    6828 5.90625 12/11/2026 5:40:35 AM
+    go   19940 0.53125 12/11/2026 5:40:58 AM
+    go   22564  4.5625 12/11/2026 5:40:46 AM
     
-     exited 1 in 50447ms:
-    warning: unable to access 'C:\Users\Quant/.config/git/ignore': Permission denied
-    Traceback (most recent call last):
-      File "<stdin>", line 21, in <module>
-    AssertionError
+    
+    
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Process go,compile,link,proxy.test -ErrorAction SilentlyContinue | Select-Object -First 30 Name,Id,CPU,StartTime
+    Get-ChildItem Env: | Where-Object Name -eq 'GIT_CONFIG_COUNT' | Select-Object -ExpandProperty Name" in C:\Users\Quant\Documents\weave-router
+     succeeded in 975ms:
+    
+    Name    Id       CPU StartTime            
+    ----    --       --- ---------            
+    go    6828   5.90625 12/11/2026 5:40:35 AM
+    go   19940 10.546875 12/11/2026 5:40:58 AM
+    go   22564   5.46875 12/11/2026 5:40:46 AM
+    GIT_CONFIG_COUNT
+    
+    
     
