@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0a0a">
+<title>AGENTS.md is a contract, not a prompt — The Athanor</title>
+<meta name="description" content="A prompt asks. A contract binds. How I write AGENTS.md as rules with checks that can fail, so coding agents stay honest.">
+<style>
+  :root { --bg: #0a0a0a; --fg: #e8e6e1; --soft: #b9b6ad; --muted: #9a978f; --accent: #d8d4c8; --brass: #b8975a; --line: #2a2927; --serif: Georgia, "Times New Roman", serif; --sans: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body { background: radial-gradient(60% 380px at 50% 0, rgba(184,151,90,.10), transparent 75%) no-repeat, var(--bg); color: var(--fg); font: 1.0625rem/1.72 var(--serif); padding: 3.5rem 1.25rem 5rem; -webkit-font-smoothing: antialiased; }
+  /* grain, no close-ups, shadow first */
+  body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+  body::before { opacity: .07; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  body::after { background: radial-gradient(110% 80% at 50% 25%, transparent 50%, rgba(0,0,0,.6)); }
+  main { max-width: 640px; margin: 0 auto; position: relative; z-index: 1; }
+  header { position: relative; margin-bottom: 3.5rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line); }
+  header::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 4rem; height: 1px; background: var(--brass); }
+  h1 { font-size: clamp(2.1rem, 8vw, 2.9rem); font-weight: normal; line-height: 1.05; margin-bottom: .9rem; }
+  section { margin-bottom: 3.25rem; }
+  h2 { font-size: 1.4rem; font-weight: normal; line-height: 1.2; margin-bottom: 1.1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+  a { color: var(--accent); text-decoration: underline; text-decoration-color: #4a4740; text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .2s, text-decoration-color .2s; }
+  a:hover { color: #fff; text-decoration-color: var(--brass); }
+  a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+  ::selection { background: #3a3023; color: #fff; }
+  footer { font: .85rem/1.5 var(--sans); color: var(--muted); margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+  @media (max-width: 30rem) { body { padding: 2.25rem 1rem 4rem; } header { margin-bottom: 2.5rem; } }
+  p { margin-bottom: .9rem; }
+  .meta { font: .88rem/1.5 var(--sans); color: var(--muted); margin-bottom: .75rem; }
+  .deck { color: var(--soft); font-size: 1.1rem; margin: 0; }
+  .todo { background: rgba(255,255,255,.02); border: 1px dashed #3d3a33; border-left: 2px solid var(--brass); padding: 1rem 1.25rem; margin-bottom: .9rem; color: var(--soft); font-size: .98rem; }
+  .todo strong { color: var(--fg); font-weight: normal; }
+  ul { list-style: none; margin: .2rem 0 .9rem; }
+  ul li { position: relative; padding-left: 1.1rem; margin-bottom: .5rem; color: var(--soft); }
+  ul li::before { content: ""; position: absolute; left: 0; top: .85em; width: .45rem; height: 1px; background: var(--brass); }
+  ul li strong { color: var(--fg); font-weight: normal; }
+  pre { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-left: 2px solid var(--brass); padding: 1rem 1.25rem; margin-bottom: .9rem; overflow-x: auto; font: .85rem/1.6 ui-monospace, Consolas, monospace; color: var(--soft); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="meta"><time datetime="2026-12-11">December 11, 2026</time> · The Athanor · Charles Brugh</p>
+    <h1>AGENTS.md is a contract, not a prompt</h1>
+    <p class="deck">A prompt asks. A contract binds. Each rule has a check that can fail.</p>
+  </header>
+
+  <section>
+    <p>I build Iris, an open source verification harness for AI agents. I do not write most of the implementation by hand. Coding agents write it. Codex writes some. Muse Code writes some. Other agents write the rest.</p>
+    <p>One file keeps them honest. That file is AGENTS.md.</p>
+    <p>It is not a prompt. A prompt asks. A contract binds. My AGENTS.md is a set of rules, and each rule has a check that can fail.</p>
+    </section>
+  <section>
+    <h2>Wishes do not work</h2>
+    <p>The first version of my file had wishes in it. Write clean code. Be careful with git. Test your work.</p>
+    <p>Agents agree with wishes. Then they do whatever they were going to do anyway. A rule without a check is a suggestion, and agents treat it that way.</p>
+    <p>So I changed the shape of every rule. A rule now has three parts. The rule itself. A check that can fail. What happens when the check fails.</p>
+    </section>
+  <section>
+    <h2>Rules with checks</h2>
+    <p>Stage named files only. That is the rule. The check is simple. I run git status, and it shows only the files the agent named. If an extra file is staged, the commit does not happen.</p>
+    <p>Never commit a .exe file, a dist folder, or a .db file. The check is the staged list. One glance tells me if the agent broke it.</p>
+    <p>Write the failing test first. Show me the test. Then write the code that makes it pass. The check is the order of events. If the code came first, I can see that, and we start over.</p>
+    <p>None of these rules ask the agent to be good. Each rule gives me a way to catch it being bad. That is the whole trick.</p>
+    </section>
+  <section>
+    <h2>Say what not to do</h2>
+    <p>Half of my file is negative space. It says what agents must not do.</p>
+    <p>Never run git add -A. Never run git commit -a. No hero headline on the website. No card grid. Do not use a product name that already belongs to someone else.</p>
+    <p>Agents respect a clear no more than a vague yes. A yes leaves room to guess. A no draws a line. I would rather draw ten lines than describe one ideal picture.</p>
+    </section>
+  <section>
+    <h2>Facts agents cannot guess</h2>
+    <p>Agents guess at the environment, and they guess wrong. My file states the facts they cannot know.</p>
+    <p>It names the absolute path to the Python interpreter in my venv. It says which terminal I use. It says where the live copy of my watcher script sits, and how that copy differs from the copy in the repo.</p>
+    <p>There is a rule for this too. I call it the canary rule. Before you build on an assumption about the machine, test the assumption with the smallest real check that could fail. Print the version. Load one batch. Save one file and read it back. Then build.</p>
+    <p>An agent once burned a whole run because a prompt never named the venv. The agent used the system Python, found no pytest, and stopped. That mistake is in the file now, with the path spelled out.</p>
+    </section>
+  <section>
+    <h2>Where the human line sits</h2>
+    <p>My agents have a lot of room. They may commit. They may push. They may merge. I gave them that room on purpose, because stopping to ask me about every step makes me the bottleneck.</p>
+    <p>One line does not move. Nothing posts, sends, or files in my name without my word on the exact text and the exact recipient. Code is theirs to move. My voice is mine.</p>
+    <p>That boundary lives in AGENTS.md, so every agent reads the same one. I do not have to repeat it in each prompt. I do not have to hope an agent remembers it from a past session. The record sits in one place.</p>
+    </section>
+  <section>
+    <h2>Lessons go in the file, dated</h2>
+    <p>When an agent makes a mistake, I write the lesson into the file with a date on it. A mistake that stays in chat history happens again. A mistake that becomes a rule with a check mostly stops.</p>
+    <p>One entry is about dice. An agent rolled a die with a shell command, and the command returned the same number three times in a row. The file now names the exact command to use instead, with a real random source. It also says what to do if a result repeats in a way that looks wrong. Stop. Say so. Switch sources.</p>
+    <p>Another entry is about sequence. If you file two applications to the same employer, the second one must say you applied before, because by then you have. The file tells agents to derive answers from the current state, not copy the first set.</p>
+    <p>Small rules. Real failures behind each one. That is what makes the file worth reading.</p>
+    </section>
+  <section>
+    <h2>What the file cannot do</h2>
+    <p>AGENTS.md has limits, and I write those down too.</p>
+    <p>It cannot lift a sandbox flag that is set in code. If a tool runs with a locked sandbox, no sentence in a markdown file unlocks it. The fix has to happen in the tool.</p>
+    <p>It cannot verify its own claims. An agent can say the tests pass. The file cannot make that true. Only running the tests makes it true, so the rule says to report the exact output.</p>
+    <p>It cannot replace review. I still read the diff. The file makes the diff smaller and cleaner, so my review goes faster. My job is judgment. The file protects my time for that job.</p>
+    </section>
+  <section>
+    <h2>A starter template</h2>
+    <p>Here is the shape, cut down to twenty lines. Copy it. Replace the parts in brackets with your own checks.</p>
+    <pre><code># AGENTS.md
+
+## Rules with checks
+- Stage named files only. Check: git status shows only named files.
+- Never commit [build output, databases, secrets]. Check: the staged list.
+- Write the failing test first. Check: I see it fail before code exists.
+- Report exact test output. Check: numbers, not the word &quot;passing.&quot;
+
+## Negative space
+- Never [the broad command that stages everything].
+- No [the design or naming choice you refuse].
+
+## Environment facts
+- Interpreter: [absolute path]. Probe it before you build on it.
+- Live copy of [script] sits at [path]. The repo copy is not live.
+
+## Autonomy
+- You may [commit, push, merge] without asking.
+- Nothing sends in my name without my word on exact text and recipient.
+
+## Lessons (dated)
+- [Date]: [the mistake]. Rule: [the check that catches it now].</code></pre>
+    </section>
+  <section>
+    <h2>The cheapest verification layer</h2>
+    <p>I spend my days building a tool that checks what agents claim against what the record shows. AGENTS.md is the same idea at the smallest scale. It costs one file. It works with every agent that reads it, and the list of agents that read it keeps growing.</p>
+    <p>The expensive part is not the file. The expensive part is writing rules that can fail. A wish costs nothing and catches nothing. A check costs one honest sentence about how you will know.</p>
+    <p>Write the check. Date the lesson. Keep the record in the file, so you can judge.</p>
+  </section>
+
+  <footer><a href="../notebook.html">← Notebook</a> · <a href="../index.html">The Athanor</a> · © 2026 · charlesbrugh.com</footer>
+</main>
+</body>
+</html>
