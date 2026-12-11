@@ -57,3 +57,5 @@ tests/test_bridge_watcher.py
 prompts/watcher-codex-sandbox-report.md
 FEATURES.md
 README.md
+scroll-format/how-to-use-this.md
+scroll-format/examples.md
