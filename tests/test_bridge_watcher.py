@@ -526,7 +526,7 @@ class RunMuseCommandTest(unittest.TestCase):
             code = watcher.run_muse(cmd, "/tmp/iris-repo")
         self.assertEqual(code, 3)
         self.assertEqual(len(seen), 1)
-        self.assertEqual(seen[0][0], cmd)
+        self.assertEqual(seen[0][0], [*cmd, "--model", "muse-ember-1.1"])
 
 
 class RunMuseShellTest(unittest.TestCase):
