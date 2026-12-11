@@ -204,6 +204,7 @@
           <a href="methods.html">Methods</a>
           <a href="voyager-test.html">Voyager Test</a>
           <a href="plan-chest.html">Plan Chest</a>
+          <a href="maker.html">The Maker</a>
         </nav>
       </div>
       <div class="ruler" aria-hidden="true">
@@ -228,12 +229,15 @@
           <div>
             <dt>Iris</dt>
             <dd><ul>
+              <li><a href="#weave-pr">Weave router PR</a></li>
+              <li><a href="#policy-gates">Policy gates</a></li>
               <li><a href="#sentinel">Sentinel</a></li>
             </ul></dd>
           </div>
           <div>
             <dt>Mars</dt>
             <dd><ul>
+              <li><a href="#policy-gates">Policy gates</a></li>
               <li><a href="#mars">Mars research</a></li>
               <li><a href="#sentinel">Sentinel</a></li>
               <li><a href="#qwenx86">Qwenx86</a></li>
@@ -242,6 +246,7 @@
           <div>
             <dt>Asclepius</dt>
             <dd><ul>
+              <li><a href="#snc-v17">SNC v17</a></li>
               <li><a href="#asclepius">Asclepius research</a></li>
               <li><a href="#sentinel">Sentinel</a></li>
               <li><a href="#qwenx86">Qwenx86</a></li>
@@ -257,6 +262,12 @@
             <dt>Plan Chest</dt>
             <dd><ul>
               <li><a href="#scroll">The Machine Scroll</a></li>
+            </ul></dd>
+          </div>
+          <div>
+            <dt>Methods</dt>
+            <dd><ul>
+              <li><a href="#weave-pr">Weave router PR</a></li>
             </ul></dd>
           </div>
         </dl>
@@ -328,6 +339,30 @@
             <p class="annotation">By Shin — <a href="https://lookatmyquant.com/sentinel/">Sentinel</a> · <a href="https://lookatmyquant.com">lookatmyquant.com</a> · <a href="https://github.com/ShinMegamiBoson">GitHub</a></p>
           </div>
         </article>
+        <article class="ledger-row" id="snc-v17" aria-labelledby="snc-v17-heading">
+          <div class="date-margin"><time datetime="2026-12-10">10 Dec 2026</time></div>
+          <div class="entry">
+            <h2 id="snc-v17-heading">SNC v17</h2>
+            <p>The union-mix control came back inconclusive by its own frozen rule. The control carrier and the within-module carrier were identical sets, because every pooled neuron had breadth zero. The ordering that I was testing never got to differ. V16 reproduced exactly. The next control has to draw randomly or it tests nothing.</p>
+            <p class="feeds annotation">Feeds <a href="asclepius.html">Asclepius</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="weave-pr" aria-labelledby="weave-pr-heading">
+          <div class="date-margin"><time datetime="2026-12-11">11 Dec 2026</time></div>
+          <div class="entry">
+            <h2 id="weave-pr-heading">Weave router PR</h2>
+            <p>Forced tool choices were being silently downgraded to auto on some models. The client got plain text and a 200, and never knew. I wrote the failing tests first, then the fix: keep the instruction, name the tool, and say so in a response header. <a href="https://github.com/weave-os/router/pull/3192">Draft PR #3192</a> is open; CI runs before anyone is asked to review.</p>
+            <p class="feeds annotation">Feeds <a href="iris.html">Iris</a> · <a href="methods.html">Methods</a></p>
+          </div>
+        </article>
+        <article class="ledger-row" id="policy-gates" aria-labelledby="policy-gates-heading">
+          <div class="date-margin"><time datetime="2026-12-11">11 Dec 2026</time></div>
+          <div class="entry">
+            <h2 id="policy-gates-heading">Policy gates</h2>
+            <p>Read Coral and Prismor, two control planes that check tool calls before they run. Both check whether a call may run. Neither checks the agent's claim against what actually happened. Iris does that check.</p>
+            <p class="feeds annotation">Feeds <a href="iris.html">Iris</a> · <a href="mars.html">Mars</a></p>
+          </div>
+        </article>
       </section>
     </div>
   </main>
@@ -343,7 +378,8 @@
       <a href="notebook.html" aria-current="page">Notebook</a> ·
       <a href="methods.html">Methods</a> ·
       <a href="voyager-test.html">Voyager Test</a> ·
-      <a href="plan-chest.html">Plan Chest</a>
+      <a href="plan-chest.html">Plan Chest</a> ·
+      <a href="maker.html">The Maker</a>
     </nav>
   </footer>
 </body>
