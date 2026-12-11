@@ -4,57 +4,57 @@ Prompt: weave-2903-implement-1-codex-prompt.md
 
 Started: 2026-12-11T10:30:21.849Z
 
-Last updated: 2026-12-11T10:32:21.880Z
+Last updated: 2026-12-11T10:34:21.879Z
 
 State: running
 
-    	"weave-os/router/internal/dispatch"
-    	"weave-os/router/internal/ingress"
-    	"weave-os/router/internal/providers"
-    	"weave-os/router/internal/requestcontext"
-    	"weave-os/router/internal/router"
-    	"weave-os/router/internal/telemetry"
-    	"weave-os/router/internal/translate"
-    	"weave-os/router/internal/translate/toolcheck"
-    	providerusage "weave-os/router/internal/usage"
+    [IO.File]::WriteAllText((Join-Path (Get-Location) $path), $src)
+    gofmt -w $path
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    go test ./internal/proxy/ -count=1 -run '"'"'^TestProxyOpenAIChat_NamedToolChoiceDowngradeResponseHeader$'"' 2>&1 | ForEach-Object { \""'$_" } | Where-Object { $_ -notmatch '"'"'^'"\\{\"time\"' }
+    exit "'$LASTEXITCODE
+    ' in C:\Users\Quant\Documents\weave-router
+     exited 1 in 9644ms:
+    --- FAIL: TestProxyOpenAIChat_NamedToolChoiceDowngradeResponseHeader (0.00s)
+        tool_choice_downgrade_test.go:41: 
+            	Error Trace:	C:/Users/Quant/Documents/weave-router/internal/proxy/tool_choice_downgrade_test.go:70
+            	            				C:/Users/Quant/Documents/weave-router/internal/proxy/tool_choice_downgrade_test.go:41
+            	Error:      	Not equal: 
+            	            	expected: "tool->auto"
+            	            	actual  : ""
+            	            	
+            	            	Diff:
+            	            	--- Expected
+            	            	+++ Actual
+            	            	@@ -1 +1 @@
+            	            	-tool->auto
+            	            	+
+            	Test:       	TestProxyOpenAIChat_NamedToolChoiceDowngradeResponseHeader
+    FAIL
+    FAIL	weave-os/router/internal/proxy	0.270s
+    FAIL
     
-    	"github.com/tidwall/sjson"
-    )
-    
-    type chatAttemptDeps struct {
-    	request              *http.Request
-    	svc                  *Service
-    	isResponses          bool
-    	responseSwitch       *responseProtocolSwitch
-    	facts                requestcontext.RequestFacts
-    	responsesNotices     *requestNoticeStream
-    	responsesPreludeBuf  *preludeBuffer
-    	env                  *translate.RequestEnvelope
-    	responseWriter       http.ResponseWriter
-    	responsesBody        []byte
-    	log                  *slog.Logger
-    	fastServed           *bool
-    	routeRes             *routingpolicy.TurnRoute
-    	makeMarkerSink       func(notice translate.RouterNotice) (http.ResponseWriter, error)
-    	cyberRetryArmed      *bool
-    	preOutputRescueArmed *bool
-    	extractor            **telemetry.UsageExtractor
-    	toolValidator        *toolcheck.Validator
-    	responsesWriter      *translate.ResponsesWriter
-    	preludeBuf           *preludeBuffer
-    	sink                 http.ResponseWriter
-    	respSummary          *translate.ResponseSummary
-    	nativeRespSummary    *bool
-    	cyberRefusalSeen     *bool
-    	responsesEndpointKey string
-    	crossFormat          *bool
-    }
-    
-    func prepareResponsesTargetNotice(ctx context.Context, deps chatAttemptDeps, target router.Decision, targetMarker string, targetNotice translate.RouterNotice, fundingCtx context.Context) error {
-    	if !deps.isResponses || targetMarker == "" || deps.responseSwitch.passthrough() && !requestcontext.SupportsResponsesTerminalSurfaces(deps.facts.Client.ClientApp) {
-    		return nil
-    	}
-    	if fundingPending(fundingCtx, seatAdmissionOf(deps.svc), target.Provider, target.Model) {
-    		targetNotice = deps.responsesNotices.withheldSelection(targetNotice, deps.responsesPreludeBuf)
-    	}
+    exec
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -n 'tool_choice|func applyAnthropicCachePolicy' internal/translate/*cache* -g '*.go'; rg -n 'tool_choice' internal/translate/envelope.go; rg -n 'NewPreludeBuffer|newPreludeBuffer|CommitPrelude' internal/proxy/chat_turn* internal/proxy -g '"'!**/*_test.go'"' | Select-Object -First 26; rg -n 'anonym|AI|DCO' CONTRIBUTING.md | Select-Object -First 28" in C:\Users\Quant\Documents\weave-router
+     succeeded in 579ms:
+    rg: internal/translate/*cache*: IO error for operation on internal/translate/*cache*: The filename, directory name, or volume label syntax is incorrect. (os error 123)
+    555:	tc := gjson.GetBytes(body, "tool_choice")
+    564:	out, err := sjson.SetBytes(body, "tool_choice", map[string]string{"type": "auto"})
+    566:		return nil, fmt.Errorf("downgrade tool_choice: %w", err)
+    569:		out, err = sjson.SetRawBytes(out, "tool_choice.disable_parallel_tool_use", []byte(dp.Raw))
+    571:			return nil, fmt.Errorf("downgrade tool_choice: %w", err)
+    rg: internal/proxy/chat_turn*: The filename, directory name, or volume label syntax is incorrect. (os error 123)
+    internal/proxy\chat_responses_prelude.go:57:		p.preludeBuf = newPreludeBuffer(d.contentSink)
+    internal/proxy\chat_responses_prelude.go:107:		p.responsesPreludeBuf = newPreludeBuffer(inner)
+    internal/proxy\chat_responses_prelude.go:138:	if err := p.responsesPreludeBuf.CommitPrelude(); err != nil {
+    internal/proxy\fallback.go:28:func newPreludeBuffer(w http.ResponseWriter) *preludeBuffer { return dispatch.NewPreludeBuffer(w) }
+    internal/proxy\gemini.go:189:	preludeBuf := newPreludeBuffer(contentSink)
+    internal/proxy\messages_turn_dispatch.go:164:	t.preludeBuf = newPreludeBuffer(t.contentSink)
+    internal/proxy\usage_bypass.go:244:	preludeBuf := newPreludeBuffer(respW)
+    20:## Developer Certificate of Origin (DCO)
+    30:This appends a `Signed-off-by: Name <email>` trailer. The full DCO text is
+    209:refactor(translate): extract OpenAI envelope builder
+    217:1. Open the PR against `main`. Include the DCO sign-off on every commit.
+    250:under Apache-2.0. Keep the DCO sign-off on every commit (`git commit -s`).
+    252:The DCO certifies you have the right to submit the change under Apache-2.0.
     
