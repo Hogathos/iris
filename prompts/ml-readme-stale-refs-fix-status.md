@@ -4,12 +4,10 @@ Prompt: ml-readme-stale-refs-fix-codex-prompt.md
 
 Started: 2026-12-11T00:24:22.256Z
 
-Last updated: 2026-12-11T00:28:22.303Z
+Last updated: 2026-12-11T00:30:22.298Z
 
 State: running
 
-            self.assertIn("cost $0.0020 - latency 0.42s", mermaid)
-            self.assertIn("HTTP 500", mermaid)
     
     
     13:Safety: only an allowlist of metadata columns is ever read. Authorization
@@ -58,3 +56,5 @@ State: running
     
     codex
     The comparison against local `main` confirms that only README lines 31 and 54 changed. The report and visualizer also ran on a temporary demo database. The full pytest run is still in progress.
+    codex
+    The full suite has passed the halfway mark with no failures reported so far. The README diff is complete. I’ll record the final suite result in the status file.
