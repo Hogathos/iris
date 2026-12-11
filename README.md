@@ -16,6 +16,17 @@ Status: main f3bb9a4, 583 tests collected. Steer Tier 1 and Tier 2 built, spend 
 
 App Mode is built and on main. Iris starts the proxy and API and shows the dashboard in its own window. On Windows, run `pip install -r requirements.txt pyinstaller` and `pyinstaller iris.spec` from the repo root. Double-click `dist\Iris\Iris.exe` to launch Iris. See the [packaging smoke run](smoke_packaging.md) for installer steps.
 
+## Let an agent install it
+
+Paste this to your coding agent:
+
+> Install Iris from https://github.com/Hogathos/iris. Read AGENTS.md first and follow it.
+> Build from source; there is no packaged release yet. Run the test suite and show me the
+> result before running anything else. Stop and ask me before: changing any file outside
+> the clone, opening network listeners beyond loopback, or storing any credential.
+> Do not disable, skip, or weaken any check to make the install pass. If a check fails,
+> report the failure exactly as printed and stop.
+
 ## Quick start
 
 ```powershell
