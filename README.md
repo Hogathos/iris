@@ -39,7 +39,7 @@ python report.py --db attempts.db    # headline metrics
 ## Tests
 
 ```powershell
-python -m unittest discover -s tests -v   # 570 tests
+python -m unittest discover -s tests -v   # 583 tests
 ```
 
 ## Docs
