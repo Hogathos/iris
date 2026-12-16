@@ -218,25 +218,28 @@
       .shelf > div { grid-template-columns: 13rem minmax(0, 1fr); }
     }
   .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
-  </style>
+  
+  .plate-home{color:inherit;text-decoration:none}
+  .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
+  .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
+  .footer-routes a:visited{color:var(--charcoal)}
+  .footer-routes a:hover{text-decoration-thickness:.14em}
+  .footer-routes a:focus-visible{outline:.14em solid var(--pine);outline-offset:.2em}
+  .footer-routes strong{font-weight:700}
+  .heading-link{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+</style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
       <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate">The Athanor</p>
+        <p class="nameplate"><a class="plate-home" href="index.html">The Athanor</a></p>
         <nav class="site-links" aria-label="Main navigation">
-          <a href="index.html">Drafting Table</a>
+          <a href="maker.html" aria-current="page">About Charles</a>
           <a href="iris.html">Iris</a>
-          <a href="mars.html">Mars</a>
-          <a href="asclepius.html">Asclepius</a>
-          <a href="sealforge.html">Sealforge</a>
-          <a href="notebook.html">Notebook</a>
-          <a href="methods.html">Methods</a>
-          <a href="voyager-test.html">Voyager Test</a>
-          <a href="plan-chest.html">Plan Chest</a>
-          <a href="maker.html" aria-current="page">The Maker</a>
+          <a href="index.html#whats-here-heading">All work</a>
+          <a href="#services-heading">Remote IT services</a>
         </nav>
       </div>
       <div class="ruler" aria-hidden="true">
@@ -256,6 +259,12 @@
 
     <div class="wrap specimen">
       <div class="dimension" aria-hidden="true"></div>
+      <section aria-labelledby="the-foundation">
+        <h2 id="the-foundation">The foundation</h2>
+        <p class="prose">I'm starting GRCC's Network Administration program in Winter 2027, then GVSU's B.A.S. in Computing. AI runs on networks. I want the foundation under the agents that I build.</p>
+      </section>
+
+      <div class="dimension" aria-hidden="true"></div>
       <section class="slip" aria-labelledby="the-work">
         <h2 id="the-work">The work</h2>
         <p class="prose">I build Iris. Iris checks what an agent says it did against local files and SQLite databases, and stamps the claim Correct, Incorrect, or Unverified. That is the shipped scope today: local read-back only, with no claim about remote services. An agent's word is not evidence. Somebody has to check, and the check should belong to the person who owns the machine.</p>
@@ -266,20 +275,16 @@
         <div>
           <section aria-labelledby="how-i-work">
             <h2 id="how-i-work">How I work</h2>
-            <p class="prose">I work with coding agents every day. They type; I design and judge. Every claim gets a test that can fail. Every result gets read back before it's believed. The discipline is the product. It is also how the product gets built.</p>
-          </section>
-          <section aria-labelledby="the-foundation">
-            <h2 id="the-foundation">The foundation</h2>
-            <p class="prose">I'm starting GRCC's Network Administration program in Winter 2027, then GVSU's B.A.S. in Computing. AI runs on networks. I want the foundation under the agents that I build.</p>
+            <p class="prose">I work with coding agents every day. They type; I design and judge. Every claim gets a test that can fail. Every result gets read back before it's believed. How that discipline looks in practice: <a href="notebook.html#weave-pr">the Weave router entry in the Notebook</a>.</p>
           </section>
         </div>
         <section aria-labelledby="the-evidence">
           <h2 id="the-evidence">The evidence</h2>
-          <p class="prose">The work is public. Iris is on GitHub. My pull request to Weave's router, which surfaced a silent tool-choice downgrade, was closed as a duplicate contribution. The Notebook on this site is the running log. It records what I read, what I built, and what I found.</p>
+          <p class="prose">The work is public. Iris is on GitHub. The Notebook on this site is the running log. It records what I read, what I built, and what I found.</p>
           <dl class="method-list shelf">
-            <div><dt><a href="https://github.com/Hogathos/iris">Iris</a></dt><dd>The verification harness, in the open.</dd></div>
-            <div><dt><a href="https://github.com/weave-os/router/pull/3192">Weave PR #3192</a></dt><dd>Forced tool choices, surfaced instead of silently downgraded. Closed as a duplicate contribution.</dd></div>
-            <div><dt><a href="notebook.html">Notebook</a></dt><dd>The running log, newest entry 11 Dec 2026.</dd></div>
+            <div><dt><a href="https://github.com/Hogathos/iris">Iris</a></dt><dd>I built the local checks. The harness is in the open.</dd></div>
+            <div><dt><a href="https://github.com/weave-os/router/pull/3192">Weave PR #3192</a></dt><dd>I wrote <a href="notebook.html#weave-pr">the failing tests</a> and the fix. The project closed #3192 as a duplicate.</dd></div>
+            <div><dt><a href="notebook.html">Notebook</a></dt><dd>The running log.</dd></div>
           </dl>
         </section>
         <section aria-labelledby="reach-me">
@@ -292,7 +297,7 @@
         </section>
       </div>
         <section aria-labelledby="services-heading">
-          <h2 id="services-heading">Services</h2>
+          <h2 id="services-heading"><a class="heading-link" href="index.html#services-heading">Services</a></h2>
           <p class="prose">I do fixed-scope remote IT jobs for small teams. Email records fix, $150. Backup setup and test restore, $275.</p>
           <p class="prose">Contact: <a href="mailto:hello@charlesbrugh.com">hello@charlesbrugh.com</a></p>
         </section>
@@ -300,18 +305,11 @@
   </main>
 
   <footer class="footer paper">
-    <nav class="wrap" aria-label="Footer navigation">
-      <a class="footer-name" href="index.html">The Athanor</a>
-      <a href="index.html">Drafting Table</a> ·
-      <a href="iris.html">Iris</a> ·
-      <a href="mars.html">Mars</a> ·
-      <a href="asclepius.html">Asclepius</a> ·
-      <a href="sealforge.html">Sealforge</a> ·
-      <a href="notebook.html">Notebook</a> ·
-      <a href="methods.html">Methods</a> ·
-      <a href="voyager-test.html">Voyager Test</a> ·
-      <a href="plan-chest.html">Plan Chest</a> ·
-      <a href="maker.html" aria-current="page">The Maker</a>
+    <nav class="footer-routes wrap" aria-label="Footer navigation">
+      <a href="index.html">Home</a>
+      <strong aria-current="page">About Charles</strong>
+      <a href="index.html#whats-here-heading">All work</a>
+      <a href="#services-heading">Remote IT services</a>
     </nav>
   </footer>
 </body>
