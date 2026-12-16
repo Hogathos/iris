@@ -57,3 +57,16 @@ tests/test_bridge_watcher.py
 prompts/watcher-codex-sandbox-report.md
 FEATURES.md
 README.md
+website/the-athanor/index.html
+website/the-athanor/iris.html
+website/the-athanor/maker.html
+website/the-athanor/mars.html
+website/the-athanor/asclepius.html
+website/the-athanor/ide.html
+website/the-athanor/notebook.html
+website/the-athanor/methods.html
+website/the-athanor/voyager-test.html
+website/the-athanor/plan-chest.html
+website/the-athanor/blog/agents-md-contract.html
+website/the-athanor/blog/eval-harness-vs-proxy.html
+approved-plan.txt

@@ -208,11 +208,13 @@
       .ruled-rows > li { grid-template-columns: 13rem minmax(0, 1fr); }
       .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   </style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <h1 class="nameplate">The Athanor</h1>
         <nav class="site-links" aria-label="Main navigation">
@@ -282,7 +284,7 @@
 
     <section class="section paper verdicts" aria-labelledby="verdicts-heading">
       <div class="wrap">
-        <p class="section-index annotation">01 — THE VERDICTS</p>
+        <p class="section-index annotation">01: THE VERDICTS</p>
         <h2 id="verdicts-heading">Incorrect is not Unverified.</h2>
         <p class="prose">Every claim an agent makes about its own work gets read back against what actually happened, and the read ends in one of three verdicts. Two of them sound alike and mean opposite things, so they are kept apart.</p>
         <ul class="ruled-rows list" role="list">
@@ -290,7 +292,7 @@
             <strong class="stamp annotation correct">Correct</strong>
             <div class="prose">
               <h3>The claim matches the read-back.</h3>
-              <p>Iris read the thing the agent said it changed — the file, the table, the setting — and found what the claim said would be there. The run continues.</p>
+              <p>Iris read the thing the agent said it changed, the file, the table, the setting, and found what the claim said would be there. The run continues.</p>
             </div>
           </li>
           <li>
@@ -304,7 +306,7 @@
             <strong class="stamp annotation unverified">Unverified</strong>
             <div class="prose">
               <h3>The read could not be done.</h3>
-              <p>There was nothing local to read back — no journal entry, no artefact, no proof either way. Unverified is not a softer Incorrect. It says the claim stands unchecked, and Iris tells you so instead of guessing.</p>
+              <p>There was nothing local to read back, no journal entry, no artefact, no proof either way. Unverified is not a softer Incorrect. It says the claim stands unchecked, and Iris tells you so instead of guessing.</p>
             </div>
           </li>
         </ul>
@@ -313,7 +315,7 @@
 
     <section class="section paper" aria-labelledby="library-heading">
       <div class="wrap">
-        <p class="section-index annotation">02 — THE CHECK LIBRARY</p>
+        <p class="section-index annotation">02: THE CHECK LIBRARY</p>
         <h2 id="library-heading">A check is a rule written so it can fail</h2>
         <p class="prose">Verdicts do not come from an opinion about the run. They come from checks: named rules, each one stating what "correct" is in a form that can be tested against the machine. If the state of the machine can satisfy the rule and can also break it, the rule is a check. If it can only ever pass, it is decoration.</p>
         <figure class="check dark">
@@ -324,13 +326,13 @@ must   contain exactly "review"
 fail   → Incorrect, pause the run</code></pre>
         </figure>
         <div class="prose">
-          <p>Writing a check means stating "correct" in checkable form: not "the configuration looks right," but which file, which value, which columns, which state — the exact thing the read-back will be compared against. The claim is then judged against the check, not against the agent's account of itself.</p>
+          <p>Writing a check means stating "correct" in checkable form: not "the configuration looks right," but which file, which value, which columns, which state, the exact thing the read-back will be compared against. The claim is then judged against the check, not against the agent's account of itself.</p>
           <p>The profiles so far, each a set of checks aimed at one kind of harm:</p>
         </div>
         <ul class="ruled-rows list" role="list">
           <li>
             <div><h3><code>secrets</code></h3><span class="annotation">Profile</span></div>
-            <p class="prose">Keys and credentials stay out of files, output, and evidence — and a claim that they were handled safely can be read back.</p>
+            <p class="prose">Keys and credentials stay out of files, output, and evidence, and a claim that they were handled safely can be read back.</p>
           </li>
           <li>
             <div><h3><code>session-revocation</code></h3><span class="annotation">Profile</span></div>
@@ -347,14 +349,14 @@ fail   → Incorrect, pause the run</code></pre>
     <section class="section dark" aria-labelledby="steer-heading">
       <div class="wrap split">
         <div class="prose">
-          <p class="section-index annotation">03 — STEER</p>
+          <p class="section-index annotation">03: STEER</p>
           <h2 id="steer-heading">Control before confirm</h2>
           <p>Verification reads a run after each step. Steering acts during it. Before Iris confirms anything, you can redirect the run: narrow what the agent may touch, change the destination of a call, or hold a step until you have looked at it yourself.</p>
           <p>That is why Steer comes before Verify. A verdict can only report what already happened; a steer can still change it. Confirmation is the last act of a run, not the first.</p>
         </div>
         <aside class="stop" aria-labelledby="stop-heading">
           <h3 id="stop-heading" class="annotation">EMERGENCY STOP</h3>
-          <p>The emergency stop ends the run where it stands — no further calls, no tidy finish. What was already journaled stays journaled, so the stopped run can still be read back and accounted for.</p>
+          <p>The emergency stop ends the run where it stands, no further calls, no tidy finish. What was already journaled stays journaled, so the stopped run can still be read back and accounted for.</p>
         </aside>
       </div>
     </section>
@@ -362,7 +364,7 @@ fail   → Incorrect, pause the run</code></pre>
     <section class="section paper" aria-labelledby="phylax-heading">
       <div class="wrap">
         <div class="prose">
-          <p class="section-index annotation">04 — PHYLAX</p>
+          <p class="section-index annotation">04: PHYLAX</p>
           <h2 id="phylax-heading">The one who watches the post</h2>
           <p>Phylax is a hardened Daemon, kept small, kept separate, built on the assumption that the thing it watches may not cooperate.</p>
           <p>While a run is live, Phylax watches two things in the background:</p>
@@ -370,7 +372,7 @@ fail   → Incorrect, pause the run</code></pre>
         <ul class="watch split list" role="list">
           <li>
             <h3>The process tree</h3>
-            <p>Every process the agent starts, and everything those processes start in turn — so work cannot quietly step outside the run by spawning a child nobody is watching.</p>
+            <p>Every process the agent starts, and everything those processes start in turn, so work cannot quietly step outside the run by spawning a child nobody is watching.</p>
           </li>
           <li>
             <h3>The network</h3>
@@ -383,10 +385,10 @@ fail   → Incorrect, pause the run</code></pre>
     <section class="section paper" aria-labelledby="evidence-heading">
       <div class="wrap">
         <div class="prose">
-          <p class="section-index annotation">05 — EVIDENCE AND THE JOURNAL</p>
+          <p class="section-index annotation">05: EVIDENCE AND THE JOURNAL</p>
           <h2 id="evidence-heading">Written before the call</h2>
-          <p>The journal entry for a call is written <em>before</em> the call is made — what is about to happen, recorded while it can still be stopped. A record written afterwards could describe a tidier run than the one that occurred; a record written beforehand cannot.</p>
-          <p>From the journal, Iris assembles evidence packs: signed, hash-chained so that removing or altering an entry breaks the chain, and metadata only — no message bodies, no keys. The ledger records what happened. It does not carry the contents of what happened.</p>
+          <p>The journal entry for a call is written <em>before</em> the call is made, what is about to happen, recorded while it can still be stopped. A record written afterwards could describe a tidier run than the one that occurred; a record written beforehand cannot.</p>
+          <p>From the journal, Iris assembles evidence packs: signed, hash-chained so that removing or altering an entry breaks the chain, and metadata only, no message bodies, no keys. The ledger records what happened. It does not carry the contents of what happened.</p>
         </div>
         <pre class="ledger"><code>09:41:07 journal.write  call → file.write mode.txt  #a41f…
 09:41:07 phylax.watch   process tree +3 · net → api.example  #b902…
@@ -397,11 +399,11 @@ fail   → Incorrect, pause the run</code></pre>
 
     <section class="section paper" aria-labelledby="limits-heading">
       <div class="wrap">
-        <p class="section-index annotation">06 — LIMITS</p>
+        <p class="section-index annotation">06: LIMITS</p>
         <h2 id="limits-heading">What Iris cannot verify</h2>
-        <p class="prose">Iris reads back what is on the machine in front of it. That is the whole of its reach, and the limits follow from it, plainly:</p>
+        <p class="prose">Iris reads back what is on the machine in front of it. That is the whole of its reach, and the limits follow from it, plainly: shipped today is local file and SQLite read-back only, and the check library, Steer, and Phylax sections above describe work in progress, not shipped features.</p>
         <ul class="limits prose">
-          <li><strong>Remote effects stay Unknown</strong> unless local proof establishes them. A report sent to an API either leaves a local trace that can be read, or it is Unverified — Iris will not take the agent's word, or its own hope, for what happened on someone else's server.</li>
+          <li><strong>Remote effects stay Unknown</strong> unless local proof establishes them. A report sent to an API either leaves a local trace that can be read, or it is Unverified, Iris will not take the agent's word, or its own hope, for what happened on someone else's server.</li>
           <li><strong>A read can only cover what exists.</strong> If nothing was journaled and nothing was left on disk, there is nothing to check a claim against, and the honest verdict is Unverified.</li>
           <li><strong>A check covers what it states.</strong> A claim outside every written check has not been verified, however reasonable it sounds. Coverage grows one named, failable rule at a time.</li>
         </ul>

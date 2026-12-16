@@ -217,11 +217,13 @@
       .loop > * + *, .verdict-list > * + * { border-inline-start: 1px solid var(--brass); }
       .shelf > div { grid-template-columns: 13rem minmax(0, 1fr); }
     }
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   </style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <p class="nameplate">The Athanor</p>
         <nav class="site-links" aria-label="Main navigation">
@@ -256,7 +258,7 @@
       <div class="dimension" aria-hidden="true"></div>
       <section class="slip" aria-labelledby="the-work">
         <h2 id="the-work">The work</h2>
-        <p class="prose">I build Iris. Iris watches what AI agents do on your machine. It checks what an agent says it did against the evidence, and stamps the claim Correct, Incorrect, or Unverified. It can stop a run before a bad call goes out. It can cap what a run spends. It keeps a journal of the whole run, so you can read back what happened. An agent's word is not evidence. Somebody has to check, and the check should belong to the person who owns the machine.</p>
+        <p class="prose">I build Iris. Iris checks what an agent says it did against local files and SQLite databases, and stamps the claim Correct, Incorrect, or Unverified. That is the shipped scope today: local read-back only, with no claim about remote services. An agent's word is not evidence. Somebody has to check, and the check should belong to the person who owns the machine.</p>
       </section>
 
       <div class="dimension" aria-hidden="true"></div>
@@ -273,10 +275,10 @@
         </div>
         <section aria-labelledby="the-evidence">
           <h2 id="the-evidence">The evidence</h2>
-          <p class="prose">The work is public. Iris is on GitHub. My pull request to Weave's router fixes a silent tool-choice downgrade. The Notebook on this site is the running log. It records what I read, what I built, and what I found.</p>
+          <p class="prose">The work is public. Iris is on GitHub. My pull request to Weave's router, which surfaced a silent tool-choice downgrade, was closed as a duplicate contribution. The Notebook on this site is the running log. It records what I read, what I built, and what I found.</p>
           <dl class="method-list shelf">
             <div><dt><a href="https://github.com/Hogathos/iris">Iris</a></dt><dd>The verification harness, in the open.</dd></div>
-            <div><dt><a href="https://github.com/weave-os/router/pull/3192">Weave PR #3192</a></dt><dd>Forced tool choices, surfaced instead of silently downgraded.</dd></div>
+            <div><dt><a href="https://github.com/weave-os/router/pull/3192">Weave PR #3192</a></dt><dd>Forced tool choices, surfaced instead of silently downgraded. Closed as a duplicate contribution.</dd></div>
             <div><dt><a href="notebook.html">Notebook</a></dt><dd>The running log, newest entry 11 Dec 2026.</dd></div>
           </dl>
         </section>
@@ -289,6 +291,11 @@
           </dl>
         </section>
       </div>
+        <section aria-labelledby="services-heading">
+          <h2 id="services-heading">Services</h2>
+          <p class="prose">I do fixed-scope remote IT jobs for small teams. Email records fix, $150. Backup setup and test restore, $275.</p>
+          <p class="prose">Contact: <a href="mailto:hello@charlesbrugh.com">hello@charlesbrugh.com</a></p>
+        </section>
     </div>
   </main>
 

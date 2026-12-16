@@ -334,11 +334,13 @@
       .ide-panel:first-child { padding-inline-start: 0; }
       .notebook li { grid-template-columns: 9.5rem minmax(0, 1fr); }
     }
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   </style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <div class="nameplate">
           <h1>The Athanor</h1>
@@ -415,6 +417,7 @@
             <li><strong>Unverified.</strong> There is too little evidence to decide. An unreadable file leaves this claim Unverified.</li>
           </ul>
         </figure>
+        <p class="prose">Iris checks a claim against a local file or a local SQLite database, and gives a plain verdict. It does not verify remote services yet, it gives no score, and the public demo is not ready.</p>
       </div>
     </section>
 
@@ -444,14 +447,23 @@
       <ul class="reference-list list">
         <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a> · <time datetime="2026-11-16">16 Nov 2026</time></li>
         <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a> · <time datetime="2026-11-17">17 Nov 2026</time></li>
-        <li><a href="https://github.com/weave-os/router/pull/3192">Weave router pull request: forced tool choices, surfaced</a> · <time datetime="2026-12-11">11 Dec 2026</time></li>
+        <li><a href="https://github.com/weave-os/router/pull/3192">Weave router pull request #3192, closed as a duplicate contribution: forced tool choices surfaced</a> · <time datetime="2026-12-11">11 Dec 2026</time></li>
       </ul>
+    </section>
+
+    <section class="wrap paper weighted" aria-labelledby="services-heading">
+      <h2 id="services-heading">Services</h2>
+      <p class="prose">I do fixed-scope remote IT jobs for small teams.</p>
+      <p class="prose">Email records fix, $150. One domain, one email provider, up to three services that send mail as you. I check the records that show which senders are allowed, fix what is missing or wrong, test real mail, and write a one-page report of what changed. You approve every record in writing before I change it. No promise that mail lands in the inbox. No monthly contract. I do not keep your passwords or your admin access after the job.</p>
+      <p class="prose">Backup setup and test restore, $275. One backup target. I set it up, run a real restore, and report what came back. A backup that has never been restored is a hope, not a backup.</p>
+      <p class="prose">Software tools may gather test data. I review the evidence, test the result, and sign the report.</p>
+      <p class="prose">Contact: <a href="mailto:hello@charlesbrugh.com">hello@charlesbrugh.com</a></p>
     </section>
 
     <section id="ide" class="section dark">
       <div class="wrap">
         <h2>Review the change in the IDE</h2>
-        <p class="prose">Build with agents in an IDE where you can inspect the action, open its evidence, and review the code in one workspace.</p>
+        <p class="prose">Concept: an IDE where you could inspect the action, open its evidence, and review the code in one workspace.</p>
 
         <figure class="ide">
           <figcaption>IDE concept</figcaption>
@@ -506,7 +518,7 @@
           <time datetime="2026-12-11">11 Dec 2026</time>
           <div>
             <h3><a href="notebook.html#weave-pr">Weave router PR</a> <span class="annotation">· Log</span></h3>
-            <p>December entries are in the Notebook: the Weave fix, the SNC v17 control, and two policy gates read against Iris.</p>
+            <p>December entries are in the Notebook: the Weave router PR (closed as a duplicate contribution), the SNC v17 control, and two policy gates read against Iris.</p>
           </div>
         </li>
         <li>

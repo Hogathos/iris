@@ -187,11 +187,13 @@
     @media (min-width: 50rem) {
       .masthead-row { justify-content: space-between; }
     }
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   </style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <p class="nameplate">The Athanor</p>
         <nav class="site-links" aria-label="Main navigation">
@@ -336,7 +338,7 @@
             <p>Shin reported that a <span class="value">9B</span> watcher used telemetry to read a <span class="value">27B</span> model's intent. It beat the supervised <span class="value">27B</span> linear probe with <span class="value">93.3%</span> balanced accuracy, <span class="value">0.948</span> AUROC and <span class="value">63.1%</span> recall at <span class="value">5%</span> FPR, using zero hack labels.</p>
             <p>The reported scaling law estimates about <span class="value">N<sup>0.58</sup></span> watcher parameters for an <span class="value">N</span>-parameter model. The watcher uses free target token probabilities and <span class="value">2</span> late residual-stream taps. Iris watches the agent's actions. Sentinel is filed as borrowing <span class="value">#16</span> in the implementation database.</p>
             <p class="feeds annotation">Feeds <a href="iris.html">Iris</a> · <a href="mars.html">Mars</a> · <a href="asclepius.html">Asclepius</a></p>
-            <p class="annotation">By Shin — <a href="https://lookatmyquant.com/sentinel/">Sentinel</a> · <a href="https://lookatmyquant.com">lookatmyquant.com</a> · <a href="https://github.com/ShinMegamiBoson">GitHub</a></p>
+            <p class="annotation">By Shin: <a href="https://lookatmyquant.com/sentinel/">Sentinel</a> · <a href="https://lookatmyquant.com">lookatmyquant.com</a> · <a href="https://github.com/ShinMegamiBoson">GitHub</a></p>
           </div>
         </article>
         <article class="ledger-row" id="snc-v17" aria-labelledby="snc-v17-heading">
@@ -351,7 +353,7 @@
           <div class="date-margin"><time datetime="2026-12-11">11 Dec 2026</time></div>
           <div class="entry">
             <h2 id="weave-pr-heading">Weave router PR</h2>
-            <p>Forced tool choices were being silently downgraded to auto on some models. The client got plain text and a 200, and never knew. I wrote the failing tests first, then the fix: keep the instruction, name the tool, and say so in a response header. <a href="https://github.com/weave-os/router/pull/3192">Draft PR #3192</a> is open; CI runs before anyone is asked to review.</p>
+            <p>Forced tool choices were being silently downgraded to auto on some models. The client got plain text and a 200, and never knew. I wrote the failing tests first, then the fix: keep the instruction, name the tool, and say so in a response header. <a href="https://github.com/weave-os/router/pull/3192">PR #3192</a> was closed as a duplicate contribution, not merged.</p>
             <p class="feeds annotation">Feeds <a href="iris.html">Iris</a> · <a href="methods.html">Methods</a></p>
           </div>
         </article>

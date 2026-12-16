@@ -253,11 +253,13 @@
     .scroll-link { font-size: .875rem; }
     .scroll-link strong { color: var(--oxide); font-weight: 600; }
     .scroll-link code { font-family: var(--mono); font-size: 13px; color: var(--pine); }
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   </style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <p class="nameplate">The Athanor</p>
         <nav class="site-links" aria-label="Main navigation">
@@ -285,7 +287,7 @@
   <main>
     <header class="wrap intro dark">
       <h1 id="voyager-test">The Voyager Test</h1>
-      <p class="prose">A check on what was written. Hand it to an agent with no shared context — no history, no prior conversation, nothing assumed. Can the agent say what it says, what it means, and why it matters? If it can, it passes. If it cannot, it fails.</p>
+      <p class="prose">A check on what was written. Hand it to an agent with no shared context, no history, no prior conversation, nothing assumed. Can the agent say what it says, what it means, and why it matters? If it can, it passes. If it cannot, it fails.</p>
     </header>
 
     <div class="wrap specimen">
@@ -347,12 +349,12 @@
           <h2 id="the-test">The test</h2>
           <p class="section-lead prose">Hand what was written to an agent with no shared context. Can it say what it says, what it means, and why it matters, from what was written alone?</p>
           <div class="notes">
-            <p>It passes when the agent can say all three. It fails when it cannot — when the meaning leans on something the agent was never told.</p>
+            <p>It passes when the agent can say all three. It fails when it cannot, when the meaning leans on something the agent was never told.</p>
             <p>It fails when what was written leans on shared history. Words nobody explained. A reference only the writer would get. “As discussed.” A claim whose evidence is not in what was written. A stranger reading it alone cannot say what it says and why it matters.</p>
           </div>
         </section>
         <section class="example" aria-labelledby="example">
-          <h2 id="example">The example — meeting up</h2>
+          <h2 id="example">The example: meeting up</h2>
           <p class="fail">Fails. “The usual place” is shared history the agent doesn’t have.</p>
           <blockquote>“Meet me at the usual place.”</blockquote>
           <p>An agent reads it: which place? It cannot say where to meet, so it cannot say what the message means.</p>
@@ -361,10 +363,10 @@
           <p>Now an agent can read it and know what it says and why it matters.</p>
         </section>
         <section aria-labelledby="the-method">
-          <h2 id="the-method">The method — the voyager compiler</h2>
+          <h2 id="the-method">The method: the voyager compiler</h2>
           <p class="section-lead prose">The compiler takes human communication and turns it into records an agent can read with no shared context.</p>
           <p class="prose">The source is how people actually talk. Ambiguous. Full of context that was never said out loud. What was meant is often not what was written, and whether something was a guess, a joke, or a fact is often left for the reader to supply.</p>
-          <p class="prose">The target is a record that says, in plain words, what was said, what it means, and why it matters — in a form an agent can read alone. The compiler organizes the human material into those records. The back-and-forth is how the organizing gets done.</p>
+          <p class="prose">The target is a record that says, in plain words, what was said, what it means, and why it matters, in a form an agent can read alone. The compiler organizes the human material into those records. The back-and-forth is how the organizing gets done.</p>
           <dl class="method-list shelf">
             <div>
               <dt>Negotiated coding</dt>
@@ -375,11 +377,11 @@
               <dd>Start with what people actually said and let the categories grow out of it, instead of starting with a theory and forcing the data into it.</dd>
             </div>
             <div>
-              <dt>Sensemaking — <a href="https://en.wikipedia.org/wiki/Karl_E._Weick">Karl Weick</a></dt>
+              <dt>Sensemaking: <a href="https://en.wikipedia.org/wiki/Karl_E._Weick">Karl Weick</a></dt>
               <dd>People figure out what happened by talking it through together after the fact, and the story they agree on becomes what it meant.</dd>
             </div>
             <div>
-              <dt>The hermeneutic circle — <a href="https://en.wikipedia.org/wiki/Hans-Georg_Gadamer">Hans-Georg Gadamer</a></dt>
+              <dt>The hermeneutic circle: <a href="https://en.wikipedia.org/wiki/Hans-Georg_Gadamer">Hans-Georg Gadamer</a></dt>
               <dd>You understand a piece by seeing the whole, and you understand the whole by seeing the pieces, so you go back and forth until it clicks.</dd>
             </div>
           </dl>
