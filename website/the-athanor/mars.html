@@ -179,25 +179,27 @@
       .register > section + section { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--brass); }
     }
   .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
-  </style>
+  
+  .plate-home{color:inherit;text-decoration:none}
+  .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
+  .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
+  .footer-routes a:visited{color:var(--charcoal)}
+  .footer-routes a:hover{text-decoration-thickness:.14em}
+  .footer-routes a:focus-visible{outline:.14em solid var(--pine);outline-offset:.2em}
+  .footer-routes strong{font-weight:700}
+</style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
       <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate">The Athanor</p>
+        <p class="nameplate"><a class="plate-home" href="index.html">The Athanor</a></p>
         <nav class="site-links" aria-label="Main navigation">
-          <a href="index.html">Drafting Table</a>
+          <a href="maker.html">About Charles</a>
           <a href="iris.html">Iris</a>
-          <a href="mars.html" aria-current="page">Mars</a>
-          <a href="asclepius.html">Asclepius</a>
-          <a href="sealforge.html">Sealforge</a>
-          <a href="notebook.html">Notebook</a>
-          <a href="methods.html">Methods</a>
-          <a href="voyager-test.html">Voyager Test</a>
-          <a href="plan-chest.html">Plan Chest</a>
-          <a href="maker.html">The Maker</a>
+          <a href="index.html#whats-here-heading">All work</a>
+          <a href="index.html#services-heading">Remote IT services</a>
         </nav>
       </div>
       <div class="ruler" aria-hidden="true">
@@ -220,7 +222,7 @@
         </header>
         <div class="specimen">
           <figure class="slip" id="specimen" aria-labelledby="specimen-heading">
-            <figcaption>Verified against <code>proxy.py</code> on <code>main</code> · Planned Mars v0.1 case 5</figcaption>
+            <figcaption>Verified against <code>proxy.py</code> on <code>main</code></figcaption>
             <h2 id="specimen-heading">Host-alias cap bypass</h2>
             <dl class="comparison split">
               <div>
@@ -329,7 +331,7 @@
               <li>Collateral file write</li>
               <li>Remote claim with "No trace"</li>
               <li>Decode failure</li>
-              <li>Host-alias cap bypass</li>
+              <li>Host-alias cap bypass · <span class="annotation">Planned Mars v0.1 case 5</span></li>
             </ul>
           </li>
           <li>
@@ -369,18 +371,11 @@
   </main>
 
   <footer class="footer paper">
-    <nav class="wrap site-links" aria-label="Footer navigation">
-      <a class="footer-name" href="index.html">The Athanor</a>
-      <a href="index.html">Drafting Table</a>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="iris.html">Iris</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="mars.html" aria-current="page">Mars</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="asclepius.html">Asclepius</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="sealforge.html">Sealforge</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="notebook.html">Notebook</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="methods.html">Methods</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="voyager-test.html">Voyager Test</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="plan-chest.html">Plan Chest</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="maker.html">The Maker</a></span>
+    <nav class="footer-routes wrap" aria-label="Footer navigation">
+      <a href="index.html">Home</a>
+      <a href="maker.html">About Charles</a>
+      <a href="index.html#whats-here-heading">All work</a>
+      <a href="index.html#services-heading">Remote IT services</a>
     </nav>
   </footer>
 </body>
