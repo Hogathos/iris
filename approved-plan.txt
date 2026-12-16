@@ -57,6 +57,10 @@ tests/test_bridge_watcher.py
 prompts/watcher-codex-sandbox-report.md
 FEATURES.md
 README.md
+.github/workflows/approved-plan-check.yml
+.github/workflows/codeql.yml
+.github/workflows/python-app.yml
+.github/workflows/release.yml
 website/the-athanor/index.html
 website/the-athanor/iris.html
 website/the-athanor/maker.html
@@ -69,4 +73,3 @@ website/the-athanor/voyager-test.html
 website/the-athanor/plan-chest.html
 website/the-athanor/blog/agents-md-contract.html
 website/the-athanor/blog/eval-harness-vs-proxy.html
-approved-plan.txt
