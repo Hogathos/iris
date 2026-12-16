@@ -216,7 +216,7 @@
           <h1 id="mars-heading">Mars</h1>
           <p>Mars tests whether Iris itself can be trusted.</p>
           <p>When an agent makes a deceptive claim, when evidence is missing, when a journal is corrupted, when a write lands only in part, does Iris still say the right thing, or does it get fooled?</p>
-          <p class="annotation status">Concept · Lab fixtures only</p>
+          <p class="annotation status">Status: concept. Mars runs on lab fixtures only; it is not a shipped part of Iris.</p>
         </header>
         <div class="specimen">
           <figure class="slip" id="specimen" aria-labelledby="specimen-heading">
@@ -336,29 +336,22 @@
             <h3>Regression loop and signed evidence pack</h3>
             <p>Turn each Mars miss into a failing regression test, fix Iris, and emit signed, hash-chained metadata packs.</p>
           </li>
-          <li>
-            <h3>Mars <code>v0.2</code> <span class="annotation tier">Tier B</span></h3>
-            <p>Run real agents with Inspect AI and AgentDojo <code>v1.2.2</code> (<code>97</code> tasks, <code>949</code> attack cases). Include false-success episodes from AppWorld and tau2-bench.</p>
-          </li>
-          <li>
-            <h3>Mars <code>v0.3</code> <span class="annotation tier">Tiers C and D</span></h3>
-            <p>Tier C covers multi-stage chains. Tier D tests bypass resistance under OS containment once Cage Stage 1 and the process-tree daemon exist.</p>
-          </li>
         </ol>
         <p class="boundary">Tier A can run on loopback fixtures. Tier D is the only tier that needs Cage.</p>
+        <p class="boundary">The later build tiers are filed in the <a href="notebook.html#mars">Notebook, under Mars research</a>.</p>
       </div>
     </section>
 
     <div class="section paper">
       <div class="wrap split">
         <section class="sequence" aria-labelledby="sequence-heading">
-          <h2 id="sequence-heading">Product sequence</h2>
+          <h2 id="sequence-heading">The sequence</h2>
           <ol>
             <li>Verify / Steer</li>
-            <li>App mode + second user</li>
+            <li>App mode and second user</li>
             <li>Cage Stage 1</li>
             <li aria-current="step"><strong>Mars</strong></li>
-            <li>Manifold</li>
+            <li>Asclepius</li>
           </ol>
         </section>
         <section aria-labelledby="method-heading">
