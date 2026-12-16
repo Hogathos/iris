@@ -293,18 +293,17 @@
             <dl class="method-list verdict-list">
               <div>
                 <dt class="correct">Correct</dt>
-                <dd>The claim matches what happened.</dd>
+                <dd>The read-back matches the claim.</dd>
                 <dd class="outcome annotation">The claim passes this check.</dd>
               </div>
               <div>
                 <dt class="incorrect">Incorrect</dt>
-                <dd>The claim conflicts with what happened.</dd>
-                <dd class="outcome annotation">Iris pauses the run and blocks promotion.</dd>
+                <dd>The read-back contradicts the claim.</dd>
+                <dd class="outcome annotation">Iris pauses the run.</dd>
               </div>
               <div>
                 <dt class="unverified">Unverified</dt>
-                <dd>Iris could not complete the check, or the evidence leaves the claim open.</dd>
-                <dd class="outcome annotation">Iris blocks promotion.</dd>
+                <dd>There is too little evidence to decide.</dd>
               </div>
             </dl>
             <div class="notes">
