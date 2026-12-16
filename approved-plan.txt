@@ -73,3 +73,7 @@ website/the-athanor/voyager-test.html
 website/the-athanor/plan-chest.html
 website/the-athanor/blog/agents-md-contract.html
 website/the-athanor/blog/eval-harness-vs-proxy.html
+approved-plan.txt
+appmode/demo.py
+specs/demo/requirements.md
+tests/test_demo_fresh_clone.py

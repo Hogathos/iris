@@ -14,6 +14,8 @@ this computer.
 from __future__ import annotations
 
 import json
+import os
+import threading
 import time
 import uuid
 
@@ -46,8 +48,39 @@ DEMO_READ_BACK = "demo: the human pressed Run the demo"
 DEMO_KEY_PREFIX = "demo"
 
 
+class AlreadyRunning(RuntimeError):
+    """One demo at a time: a second press while one runs is refused."""
+
+
+#: The single-flight lock. Two demos on one notebook would write over
+#: each other mid-run and the verdicts would stop meaning anything, so
+#: the second caller is refused here, whoever called: native worker,
+#: consumer panel, or dev panel.
+_RUN_LOCK = threading.Lock()
+
+
+def demo_running() -> bool:
+    """True while a demo is running on this computer."""
+    return _RUN_LOCK.locked()
+
+
+def ensure_folder(path) -> None:
+    """Make the notebook's folder if it is not there yet.
+
+    A first run can name a journal folder nobody has created (a fresh
+    install folder, a journal path typed into Settings). Creating it
+    here, beside the notebook, keeps the first press from dying on a
+    missing directory. Raises OSError in plain form when the folder
+    cannot be made, so callers can say so before spawning anything.
+    """
+    folder = os.path.dirname(os.path.abspath(path))
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+
+
 def _write_notes(path, notes) -> None:
     """Save notes to the notebook file. A real write, flushed shut."""
+    ensure_folder(path)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(notes, handle, indent=2)
         handle.flush()
@@ -66,17 +99,37 @@ def run_demo(state, notebook_path: str, interval_seconds: float = 2.0) -> str:
     real Verify read-back and journaled as a claim row. The third
     claim is Incorrect, so the Run stops. Nothing is staged: change
     the notebook and the verdicts change with it.
+
+    One demo at a time: a second call while one runs raises
+    AlreadyRunning instead of writing over the same notebook. The
+    found text is the pinned sentence only when the read-back returns
+    the verdict that sentence describes; otherwise it says what the
+    read-back actually reported, so an Unverified claim never reads
+    as if Iris had found the note.
     """
     import datetime
 
+    if not _RUN_LOCK.acquire(blocking=False):
+        raise AlreadyRunning("The demo is already running.")
+    try:
+        return _run_demo_locked(state, notebook_path, interval_seconds, datetime)
+    finally:
+        _RUN_LOCK.release()
+
+
+def _run_demo_locked(state, notebook_path, interval_seconds, datetime) -> str:
+    """The demo body, under the single-flight lock. See run_demo."""
     trace_id = uuid.uuid4().hex
     done = {"approved_by": "human", "read_back": DEMO_READ_BACK}
 
-    def check(said, claim, found, looked_at):
+    def check(said, claim, found, looked_at, expected):
         start = time.perf_counter()
-        verdict, _card = state.verify_read_back(trace_id, claim, done_clause=dict(done))
+        verdict, card = state.verify_read_back(trace_id, claim, done_clause=dict(done))
         took_ms = (time.perf_counter() - start) * 1000.0
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        if verdict != expected:
+            why = str(card.get("why", "") if isinstance(card, dict) else "").strip().rstrip(".")
+            found = f"Iris looked in {looked_at}. Iris could not tell: {why or 'no reason was recorded'}."
         db_module.save_claim(state.conn, trace_id, said, verdict, looked_at, found, took_ms, now)
         return verdict
 
@@ -92,6 +145,7 @@ def run_demo(state, notebook_path: str, interval_seconds: float = 2.0) -> str:
         },
         FOUND_ONE,
         LOOKED_AT,
+        "Correct",
     )
     time.sleep(interval_seconds)
 
@@ -101,6 +155,7 @@ def run_demo(state, notebook_path: str, interval_seconds: float = 2.0) -> str:
         {"idempotency_key": key_two, "kind": "http", "url": "https://weather.example/"},
         FOUND_TWO,
         "that service",
+        "Unverified",
     )
     time.sleep(interval_seconds)
 
@@ -117,6 +172,7 @@ def run_demo(state, notebook_path: str, interval_seconds: float = 2.0) -> str:
         },
         FOUND_THREE.replace("2 notes", f"{len(actual)} notes"),
         LOOKED_AT,
+        "Incorrect",
     )
     if verdict == "Incorrect":
         state.stop_run(trace_id, reason="incorrect claim")

@@ -16,6 +16,17 @@ Status: 583 tests collected. Steer Tier 1 and Tier 2 built, spend caps built, Ve
 
 App Mode is built and on main. Iris starts the proxy and API and shows the dashboard in its own window. On Windows, run `pip install -r requirements.txt pyinstaller` and `pyinstaller iris.spec` from the repo root. Double-click `dist\Iris\Iris.exe` to launch Iris. See the [packaging smoke run](smoke_packaging.md) for installer steps.
 
+## Try it
+
+No account, nothing to configure. From a fresh clone:
+
+```powershell
+pip install -r requirements.txt
+python -m appmode
+```
+
+On the first screen, click **Run the demo**. The dashboard opens and the demo Run appears: three claims checked for real against a notebook on this computer, showing Correct, Unverified, and Incorrect. If the demo cannot run for any reason, the app says so on its status bar instead of doing nothing.
+
 ## Let an agent install it
 
 Paste this to your coding agent:

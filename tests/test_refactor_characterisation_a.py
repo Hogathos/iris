@@ -235,10 +235,15 @@ def _route_paths(routes):
 
 
 class ConsumerRouteTableTest(unittest.TestCase):
-    """A4: the consumer route table is exactly the 9 consumer routes,
+    """A4: the consumer route table is exactly the 10 consumer routes,
     and no dev path is in it. A new dev route accidentally registered
     in the consumer app would pass the old shutdown test (which checks
-    only /map and /tools absent) but fail this one."""
+    only /map and /tools absent) but fail this one.
+
+    /tools/run-demo joined the consumer table in the 2026-12-16 demo
+    fix: the consumer empty state renders that button, and a rendered
+    button with no route behind it is a dead button (specs/demo). The
+    dev panel keeps its own handler, registered first in that app."""
 
     CONSUMER_PATHS = {
         "/runs/{trace_id}/pause",
@@ -250,6 +255,7 @@ class ConsumerRouteTableTest(unittest.TestCase):
         "/",
         "/runs/{trace_id}",
         "/tools/watching",
+        "/tools/run-demo",
     }
 
     DEV_PATHS = {
@@ -262,7 +268,6 @@ class ConsumerRouteTableTest(unittest.TestCase):
         "/map",
         "/settings/limit",
         "/settings/unblock-network",
-        "/tools/run-demo",
         "/tools/test-place",
         "/tools/samples",
         "/tools/log-detail",
@@ -270,7 +275,7 @@ class ConsumerRouteTableTest(unittest.TestCase):
         "/tools/save-journal",
     }
 
-    def test_consumer_route_table_is_exactly_the_nine(self):
+    def test_consumer_route_table_is_exactly_the_ten(self):
         import appmode.dashboard as consumer_app
 
         paths = _route_paths(consumer_app.app.routes)

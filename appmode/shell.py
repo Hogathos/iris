@@ -28,6 +28,7 @@ import time
 from urllib.parse import urlsplit, urlunsplit
 
 import api as api_module
+import db as db_module
 import proxy as proxy_module
 from appmode import connect as connect_module
 from appmode import restart as restart_module
@@ -422,8 +423,9 @@ class _LiveSeams:
     Same hand, same journal, same words.
     """
 
-    def __init__(self, state_getter):
+    def __init__(self, state_getter, journal_path_getter=None):
         self._state_getter = state_getter
+        self._journal_path_getter = journal_path_getter
 
     def pause(self, trace_id):
         """Pause one Run. False when there is no live proxy."""
@@ -482,16 +484,25 @@ class _LiveSeams:
         return state.unallow_place(dest)
 
     def run_demo(self):
-        """Run the demo agent now, on this computer. Its trace id."""
+        """Run the demo agent now, on this computer. Its trace id.
+
+        Raises instead of returning None when there is nothing to run
+        against: the worker records the failure and the status bar
+        says so, where a quiet None read as a button that ignores you.
+        """
         from appmode import demo as demo_module
 
         state = self._state_getter()
         if state is None:
-            return None
+            raise RuntimeError("Iris has no live proxy to run the demo against")
         folder = os.path.dirname(os.path.abspath(self._journal_path()))
         return demo_module.run_demo(state, os.path.join(folder, "demo-notebook.json"))
 
     def _journal_path(self):
+        if self._journal_path_getter is not None:
+            path = self._journal_path_getter()
+            if path:
+                return path
         import api as api_module
 
         return api_module.DB_PATH
@@ -514,25 +525,36 @@ def _with_tier(url: str, tier: str) -> str:
 
 
 class _DemoWorker:
-    """The demo agent on a worker thread. Stop joins it."""
+    """The demo agent on a worker thread. Stop joins it.
+
+    A failure inside func is recorded on ``error``, never swallowed:
+    the window reads it into the status bar on its next poll, so a
+    demo that cannot run says why instead of doing nothing.
+    """
 
     def __init__(self):
         self._thread = None
         self._stop = threading.Event()
+        self.error = None
 
     def start(self, func):
         """Run func on a daemon thread. One run at a time."""
         self.stop()
+        self.error = None
         self._stop.clear()
         self._thread = threading.Thread(target=self._guarded, args=(func,), daemon=True, name="iris-demo")
         self._thread.start()
+
+    def is_running(self):
+        """True while the demo thread is alive."""
+        return self._thread is not None and self._thread.is_alive()
 
     def _guarded(self, func):
         try:
             if not self._stop.is_set():
                 func()
-        except Exception:
-            pass
+        except Exception as exc:
+            self.error = exc
 
     def stop(self):
         """Ask the demo to stop. The current claim finishes first."""
@@ -604,7 +626,10 @@ class IrisWindow(QWidget):
         super().__init__(parent)
         self._controller = controller
         if seams is None:
-            seams = _LiveSeams(lambda: controller.proxy_state)
+            seams = _LiveSeams(
+                lambda: controller.proxy_state,
+                lambda: getattr(controller, "db_path", None),
+            )
         self._seams = seams
         self._ask_words = ask_words or self._ask_words_dialog
         self._ask_confirm = ask_confirm or self._ask_confirm_dialog
@@ -619,6 +644,7 @@ class IrisWindow(QWidget):
         self._advanced = False
         self._verifying = None
         self._last_result = None
+        self._demo_error = None
         self._dismissed = set()
         self._allowed_here = set()
         self._port_error = False
@@ -916,28 +942,47 @@ class IrisWindow(QWidget):
         self._show_dashboard()
 
     def _start_demo(self):
-        """Start the demo agent on a worker thread. Costs $0.00."""
+        """Start the demo agent on a worker thread. Costs $0.00.
+
+        A second press while one runs, or a press with nothing to run
+        against, says so on the status bar instead of doing nothing.
+        Failures inside the demo land on the worker's error, which the
+        status bar reads on its next poll.
+        """
+        if self._demo_worker.is_running():
+            self._demo_error = "The demo is already running."
+            self._refresh_status()
+            return
+        self._demo_error = None
         func = getattr(self._seams, "run_demo", None)
         if func is None:
             state = self._controller.proxy_state
             if state is None:
+                self._demo_error = "The demo did not run: Iris has no live proxy to run it against."
+                self._refresh_status()
                 return
             folder = self._journal_folder()
             if folder is None:
+                self._demo_error = "The demo did not run: Iris has no journal folder yet."
+                self._refresh_status()
                 return
             notebook = os.path.join(folder, "demo-notebook.json")
             func = lambda: self._run_demo(state, notebook)
         self._demo_worker.start(func)
 
     def _run_demo(self, state, notebook):
-        """The demo body: real notes, a real read-back, no staging."""
+        """The demo body: real notes, a real read-back, no staging.
+
+        Raises on failure, so the worker records it for the status
+        bar. The result noted is the last claim's real verdict, read
+        back from the journal, never a guessed one.
+        """
         from appmode import demo as demo_module
 
-        try:
-            trace_id = demo_module.run_demo(state, notebook)
-        except Exception:
-            return
-        self._note_result(trace_id[:8], "Incorrect")
+        trace_id = demo_module.run_demo(state, notebook)
+        claims = db_module.load_claims(state.conn, trace_id)
+        verdict = claims[-1]["verdict"] if claims else "Unverified"
+        self._note_result(trace_id[:8], verdict)
 
     def _current_run(self):
         """The Run the view shows, or None on the index page."""
@@ -1044,6 +1089,11 @@ class IrisWindow(QWidget):
         """The status bar sentence, left side."""
         if self._verifying is not None:
             return f"Checking Run {self._verifying}…"
+        if self._demo_error:
+            return self._demo_error
+        worker_error = getattr(self._demo_worker, "error", None)
+        if worker_error is not None:
+            return f"The demo did not run: {worker_error}"
         if self._emergency_on():
             return "Emergency stop is on."
         proxy_state = self._controller.proxy_state

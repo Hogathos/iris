@@ -21,6 +21,7 @@ import os
 import secrets
 import sqlite3
 import sys
+import threading
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -1354,6 +1355,54 @@ def run_detail(trace_id: str, tier: str = "", request=None):
     if body.startswith("<p>No such Run.</p>"):
         return HTMLResponse("<html><body>" + body + "</body></html>", status_code=404)
     return _frame("Run", tier, "runs", "", "", body, selected=trace_id)
+
+
+@consumer_router.post("/tools/run-demo")
+def run_demo_button(request: Request, tier: str = Form(""), token: str = Form("")):
+    """Start the demo agent. It runs on this computer. Costs $0.00.
+
+    The empty state's Run the demo button posts here. It is not a
+    safety control, so it is allowed in the consumer web view; the
+    Host and per-launch token checks still apply, like every post.
+    A demo already running, or a notebook folder Iris cannot make,
+    is refused in plain words on its own page, never with silence.
+    The demo itself runs on a thread through the same Verify
+    read-back a manual Verify uses.
+    """
+    refused = _refused_request(request, token)
+    if refused is not None:
+        return refused
+    gone = _tier_gone(tier)
+    if gone is not None:
+        return gone
+    tierq = _tier_query(tier)
+    state = _state_of(request)
+    if state is None:
+        return _watch_only(request, tier)
+    from appmode import demo as demo_module
+
+    if demo_module.demo_running():
+        return HTMLResponse(
+            "<html><body><p>The demo is already running. Wait for it to finish, then look at its Run.</p>"
+            f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+            status_code=409,
+        )
+    folder = os.path.dirname(os.path.abspath(api_module.DB_PATH))
+    notebook = os.path.join(folder or ".", "demo-notebook.json")
+    try:
+        demo_module.ensure_folder(notebook)
+    except OSError as exc:
+        return HTMLResponse(
+            "<html><body><p>Iris could not start the demo: the folder for its notebook "
+            f"could not be made ({_esc(exc)}). Make the folder writable, then try again.</p>"
+            f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
+            status_code=500,
+        )
+    thread = threading.Thread(
+        target=demo_module.run_demo, args=(state, notebook), kwargs={"interval_seconds": 2.0}, daemon=True, name="iris-demo"
+    )
+    thread.start()
+    return RedirectResponse(_local_target("/" + _tier_query(tier)), status_code=303)
 
 
 @consumer_router.post("/tools/watching")
