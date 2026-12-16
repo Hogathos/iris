@@ -53,7 +53,7 @@
     .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
     .nameplate {
       position: relative;
-      font: 600 1.625rem/1.12 var(--serif);
+      display: inline-block;
       padding: .875rem 2rem;
       border: 1px solid var(--metal-edge);
       background: var(--brass);
@@ -205,6 +205,8 @@
   .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   
   .plate-home{color:inherit;text-decoration:none}
+  .nameplate .plate-title{display:block;font:600 1.625rem/1.12 var(--serif)}
+  .nameplate p{margin-block-start:.25rem;font-size:1rem}
   .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
   .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
   .footer-routes a:visited{color:var(--charcoal)}
@@ -216,9 +218,14 @@
 <body>
   <header class="masthead dark">
     <div class="wrap">
-      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate"><a class="plate-home" href="index.html">The Athanor</a></p>
+        <div class="nameplate">
+          <a class="plate-home" href="index.html">
+            <span class="plate-title">The Athanor</span>
+            <p>A worktable for verifying what AI agents do.</p>
+          </a>
+        </div>
         <nav class="site-links" aria-label="Main navigation">
           <a href="maker.html">About Charles</a>
           <a href="iris.html">Iris</a>
@@ -240,8 +247,8 @@
       <div class="wrap">
         <header class="intro prose">
           <h1>Sealforge</h1>
-          <p>Sealforge is an IDE, a software engineer's worktable. Write, review, and run code beside the record of what the agent did. Iris watches tool calls, file writes, and network traffic, then checks the agent's claims against the journal and read-back.</p>
-          <p class="annotation status">Status: concept. This page describes a planned workspace; the app and dev panel below are designs, not a shipped product.</p>
+          <p>Sealforge is my worktable for code. I write, review, and run code beside the record of what the agent did. Iris watches tool calls, file writes, and network traffic, then checks the agent's claims against the journal and read-back.</p>
+          <p class="annotation status">Status: in use. The workflow below is the one I work by every day. The app and dev panel pictured are designs for putting Iris inside it, not a shipped product.</p>
         </header>
         <div class="specimen">
           <section class="slip ledger" aria-labelledby="runs">
@@ -337,7 +344,7 @@
           </section>
           <section aria-labelledby="dev">
             <h3 id="dev">Dev panel</h3>
-            <p class="surface-note">The engineer can inspect the full run table, journal, Verify card, and run details.</p>
+            <p class="surface-note">I can inspect the full run table, journal, Verify card, and run details.</p>
             <div class="window">
               <p class="window-header" id="dev-window">Iris · Dev panel</p>
               <div class="window-body">
@@ -385,7 +392,7 @@
         <div class="spread">
           <section aria-labelledby="workflow">
             <h3 id="workflow">Workflow</h3>
-            <p>The engineer and agents follow these steps in order. Each task supplies the details. A check at each step can stop the work and send it back.</p>
+            <p>The agents and I follow these steps in order. Each task supplies the details. A check at each step can stop the work and send it back.</p>
             <ol class="steps">
               <li><strong>Plan</strong><span class="gate">Stop if the human has yet to approve the plan.</span></li>
               <li><strong>Spec</strong></li>

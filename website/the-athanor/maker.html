@@ -54,7 +54,7 @@
     .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
     .nameplate {
       position: relative;
-      font: 600 1.625rem/1.12 var(--serif);
+      display: inline-block;
       padding: .875rem 2rem;
       border: 1px solid var(--metal-edge);
       background: var(--brass);
@@ -220,6 +220,8 @@
   .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
   
   .plate-home{color:inherit;text-decoration:none}
+  .nameplate .plate-title{display:block;font:600 1.625rem/1.12 var(--serif)}
+  .nameplate p{margin-block-start:.25rem;font-size:1rem}
   .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
   .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
   .footer-routes a:visited{color:var(--charcoal)}
@@ -234,9 +236,14 @@
 <body>
   <header class="masthead dark">
     <div class="wrap">
-      <p class="header-spine">The Athanor. Charles Brugh (Hogathos). Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate"><a class="plate-home" href="index.html">The Athanor</a></p>
+        <div class="nameplate">
+          <a class="plate-home" href="index.html">
+            <span class="plate-title">The Athanor</span>
+            <p>A worktable for verifying what AI agents do.</p>
+          </a>
+        </div>
         <nav class="site-links" aria-label="Main navigation">
           <a href="maker.html" aria-current="page">About Charles</a>
           <a href="iris.html">Iris</a>
