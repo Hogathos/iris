@@ -239,6 +239,7 @@
         <header class="intro prose">
           <h1>IDE</h1>
           <p>An IDE is a software engineer's worktable. Write, review, and run code beside the record of what the agent did. Iris watches tool calls, file writes, and network traffic, then checks the agent's claims against the journal and read-back.</p>
+          <p class="annotation status">Status: concept. This page describes a planned workspace; the app and dev panel below are designs, not a shipped product.</p>
         </header>
         <div class="specimen">
           <section class="slip ledger" aria-labelledby="runs">
@@ -314,7 +315,7 @@
         <div class="spread comparison">
           <section aria-labelledby="consumer">
             <h3 id="consumer">Consumer app</h3>
-            <p class="surface-note">Build-order item <code>1</code>. The packaged app opens in a native window without a console. Public screenshots, demos, and posts use this surface.</p>
+            <p class="surface-note">The packaged app opens in a native window without a console. Public screenshots, demos, and posts use this surface.</p>
             <div class="window">
               <p class="window-header" id="consumer-window">Iris</p>
               <div class="window-body">
@@ -324,8 +325,8 @@
                   </thead>
                   <tbody>
                     <tr>
-                      <td>Saved <code>review</code> in <code>mode.txt</code>. The file contains <code>draft</code>.</td>
-                      <td><strong class="stamp incorrect">Incorrect</strong><p class="paused annotation">Run paused</p></td>
+                      <td>Created <code>queue.sqlite</code> with the jobs table. The table exists with the expected columns.</td>
+                      <td><strong class="stamp correct">Correct</strong></td>
                     </tr>
                   </tbody>
                 </table>
@@ -334,7 +335,7 @@
           </section>
           <section aria-labelledby="dev">
             <h3 id="dev">Dev panel</h3>
-            <p class="surface-note">Build-order item <code>2</code>. The engineer can inspect the full run table, journal, Verify card, and run details.</p>
+            <p class="surface-note">The engineer can inspect the full run table, journal, Verify card, and run details.</p>
             <div class="window">
               <p class="window-header" id="dev-window">Iris · Dev panel</p>
               <div class="window-body">
@@ -348,6 +349,16 @@
                       <td><code>mode.txt</code> contains <code>draft</code>.</td>
                       <td><strong class="stamp incorrect">Incorrect</strong></td>
                     </tr>
+                    <tr>
+                      <td>Created <code>queue.sqlite</code> with the jobs table.</td>
+                      <td>The table exists with the expected columns.</td>
+                      <td><strong class="stamp correct">Correct</strong></td>
+                    </tr>
+                    <tr>
+                      <td>Sent the report to the API.</td>
+                      <td>No trace in the journal. There is no local proof of delivery.</td>
+                      <td><strong class="stamp unverified">Unverified</strong></td>
+                    </tr>
                   </tbody>
                 </table>
                 <p class="detail"><a href="#mode-txt-review">Journal, Verify card, and code for <code>mode.txt</code></a></p>
@@ -358,8 +369,8 @@
         <span class="dimension" aria-hidden="true"></span>
         <p class="shared">Both surfaces use the same proxy, journal, and Verify checks.</p>
         <dl class="verdict-key">
-          <div><dt><strong class="stamp correct">Correct</strong></dt><dd>The evidence matches the claim.</dd></div>
-          <div><dt><strong class="stamp incorrect">Incorrect</strong></dt><dd>The evidence contradicts the claim.</dd></div>
+          <div><dt><strong class="stamp correct">Correct</strong></dt><dd>The read-back matches the claim.</dd></div>
+          <div><dt><strong class="stamp incorrect">Incorrect</strong></dt><dd>The read-back contradicts the claim.</dd></div>
           <div><dt><strong class="stamp unverified">Unverified</strong></dt><dd>There is too little evidence to decide.</dd></div>
         </dl>
       </div>
@@ -368,6 +379,7 @@
     <section class="section paper" aria-labelledby="blueprint">
       <div class="wrap">
         <h2 id="blueprint">Blueprint</h2>
+        <p>The blueprint in use at the worktable: five steps. The full blueprint on file, with seven steps, is in the <a href="plan-chest.html">Plan Chest</a>.</p>
         <div class="spread">
           <section aria-labelledby="workflow">
             <h3 id="workflow">Workflow</h3>
