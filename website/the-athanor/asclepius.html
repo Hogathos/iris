@@ -238,6 +238,7 @@
         <header class="intro prose">
           <h1 id="asclepius-heading">Asclepius</h1>
           <p>Asclepius is agentic repair: fixing a hallucinating or "sick" model instead of just stopping it.</p>
+          <p class="annotation status">Status: research and design. Asclepius is not a shipped part of Iris; the chamber described on this page is the design.</p>
         </header>
         <div class="specimen split">
           <figure class="slip prose" aria-labelledby="specimen-heading">
@@ -327,13 +328,13 @@
           <h2 id="ranking-heading">Research ranking</h2>
           <ol class="ruled-list">
             <li>Context and state repair with IKE-style in-context editing</li>
-            <li>SERAC / external edit memory</li>
-            <li>LoRA/PEFT repair branch</li>
-            <li>AlphaEdit</li>
-            <li>ROME</li>
-            <li>MEMIT / EMMET</li>
-            <li>MEND</li>
-            <li>Broad fine-tuning</li>
+            <li>SERAC / external edit memory: store the correction outside the model and retrieve it when it applies.</li>
+            <li>LoRA/PEFT repair branch: train a small adapter on the side; the base weights stay untouched.</li>
+            <li>AlphaEdit: edit the weights inside a null space, so knowledge already in the model is preserved.</li>
+            <li>ROME: locate where one fact is represented and rewrite that representation.</li>
+            <li>MEMIT / EMMET: the locate-and-rewrite approach, extended to many facts at once.</li>
+            <li>MEND: a small trained editor rewrites the update before it is applied to the weights.</li>
+            <li>Broad fine-tuning: retraining across many examples; the last resort.</li>
           </ol>
           <p class="boundary">EasyEdit is the experimental toolbench.</p>
         </section>
@@ -395,7 +396,7 @@
 
     <section class="section dark sequence" aria-labelledby="sequence-heading">
       <div class="wrap">
-        <h2 id="sequence-heading">Research sequence</h2>
+        <h2 id="sequence-heading">The sequence</h2>
         <ol>
           <li>Verify / Steer</li>
           <li>App mode and second user</li>
