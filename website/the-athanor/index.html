@@ -334,27 +334,34 @@
       .ide-panel:first-child { padding-inline-start: 0; }
       .notebook li { grid-template-columns: 9.5rem minmax(0, 1fr); }
     }
-  </style>
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
+  
+  .plate-home{color:inherit;text-decoration:none}
+  .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
+  .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
+  .footer-routes a:visited{color:var(--charcoal)}
+  .footer-routes a:hover{text-decoration-thickness:.14em}
+  .footer-routes a:focus-visible{outline:.14em solid var(--pine);outline-offset:.2em}
+  .footer-routes strong{font-weight:700}
+  @media (max-width:40rem){.header-spine strong{display:block}}
+</style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <div class="nameplate">
-          <h1>The Athanor</h1>
-          <p>Research and tools for building with AI agents.</p>
+          <a class="plate-home" href="index.html" aria-current="page">
+            <h1>The Athanor</h1>
+            <p>A worktable for verifying what AI agents do.</p>
+          </a>
         </div>
         <nav class="site-links" aria-label="Main navigation">
-          <a href="index.html" aria-current="page">Drafting Table</a>
+          <a href="maker.html">About Charles</a>
           <a href="iris.html">Iris</a>
-          <a href="mars.html">Mars</a>
-          <a href="asclepius.html">Asclepius</a>
-          <a href="ide.html">IDE</a>
-          <a href="notebook.html">Notebook</a>
-          <a href="methods.html">Methods</a>
-          <a href="voyager-test.html">Voyager Test</a>
-          <a href="plan-chest.html">Plan Chest</a>
-          <a href="maker.html">The Maker</a>
+          <a href="#whats-here-heading">All work</a>
+          <a href="#services-heading">Remote IT services</a>
         </nav>
       </div>
     </div>
@@ -364,6 +371,8 @@
     <section id="iris" class="section dark" aria-labelledby="specimen-caption">
       <div class="wrap">
         <p class="prose">Iris checks what an AI agent says it did. It reads the affected file or record independently and records the result in the journal. The verdict is Correct, Incorrect, or Unverified.</p>
+        <p class="prose">I test a backup by restoring it. When an agent says it changed a file, I want to see what it saved.</p>
+        <p class="prose">Iris checks a claim against a local file or a local SQLite database, and gives a plain verdict. It does not verify remote services yet, it gives no score, and the public demo is not ready.</p>
 
         <figure class="specimen">
           <figcaption id="specimen-caption">Iris specimen · Local file comparison · Illustrative example</figcaption>
@@ -418,6 +427,31 @@
       </div>
     </section>
 
+    <section class="wrap paper weighted" aria-labelledby="whats-here-heading">
+      <h2 id="whats-here-heading">What's here</h2>
+      <h3>Charles</h3>
+      <ul class="reference-list shelf list">
+        <li><a href="maker.html">The Maker</a> Me, my training, and my work</li>
+      </ul>
+      <h3>In use</h3>
+      <ul class="reference-list shelf list">
+        <li><a href="iris.html">Iris</a> Shipped checks for local files and SQLite only</li>
+      </ul>
+      <h3>Research and designs</h3>
+      <ul class="reference-list shelf list">
+        <li><a href="mars.html">Mars</a> Concept. Can a false claim fool Iris in a lab test?</li>
+        <li><a href="asclepius.html">Asclepius</a> Research. Can a repair break tasks that worked before?</li>
+        <li><a href="sealforge.html">Sealforge</a> My workspace for reviewing agent work, in daily use.</li>
+      </ul>
+      <h3>How I work</h3>
+      <ul class="reference-list shelf list">
+        <li><a href="methods.html">Methods</a> How I check a claim against a saved result</li>
+        <li><a href="voyager-test.html">Voyager Test</a> Can a new reader explain why this matters?</li>
+        <li><a href="plan-chest.html">Plan Chest</a> The seven steps I keep on file</li>
+        <li><a href="notebook.html">Notebook</a> Dated findings, including the outcome of Weave PR #3192</li>
+      </ul>
+    </section>
+
     <section class="wrap paper weighted">
       <div class="margin-layout">
         <div class="prose">
@@ -444,17 +478,17 @@
       <ul class="reference-list list">
         <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a> · <time datetime="2026-11-16">16 Nov 2026</time></li>
         <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a> · <time datetime="2026-11-17">17 Nov 2026</time></li>
-        <li><a href="https://github.com/weave-os/router/pull/3192">Weave router pull request: forced tool choices, surfaced</a> · <time datetime="2026-12-11">11 Dec 2026</time></li>
+        <li><a href="https://github.com/weave-os/router/pull/3192">Weave router pull request #3192, closed as a duplicate contribution: forced tool choices surfaced</a> · <time datetime="2026-12-11">11 Dec 2026</time></li>
       </ul>
     </section>
 
-    <section id="ide" class="section dark">
+    <section id="sealforge" class="section dark">
       <div class="wrap">
-        <h2>Review the change in the IDE</h2>
-        <p class="prose">Build with agents in an IDE where you can inspect the action, open its evidence, and review the code in one workspace.</p>
+        <h2>Review the change in Sealforge</h2>
+        <p class="prose">Sealforge is where I review an agent's change: what it did, the evidence for it, and the code, in one workspace.</p>
 
         <figure class="ide">
-          <figcaption>IDE concept</figcaption>
+          <figcaption>Sealforge, in daily use</figcaption>
           <div class="worktable">
             <div class="table-legs" aria-hidden="true">
               <span></span><span></span><span></span><span></span>
@@ -496,6 +530,16 @@
       </div>
     </section>
 
+    <section class="wrap paper weighted" aria-labelledby="services-heading">
+      <h2 id="services-heading">Services</h2>
+      <p class="prose">I do fixed-scope remote IT jobs for small teams.</p>
+      <p class="prose"><strong>Email records fix, $150.</strong><br>One domain, one email provider, up to three services that send mail as you. I check the records that show which senders are allowed, fix what is missing or wrong, test real mail, and write a one-page report of what changed. You approve every record in writing before I change it. No promise that mail lands in the inbox. No monthly contract. I do not keep your passwords or your admin access after the job.</p>
+      <p class="prose"><strong>Backup setup and test restore, $275.</strong><br>One backup target. I set it up, run a real restore, and report what came back. A backup that has never been restored is a hope, not a backup.</p>
+      <p class="prose">Software tools may gather test data. I review the evidence, test the result, and sign the report.</p>
+      <p class="prose">Contact: <a href="mailto:hello@charlesbrugh.com">hello@charlesbrugh.com</a></p>
+      <p class="prose">Support: <a href="https://ko-fi.com/thehog33">Ko-fi</a></p>
+    </section>
+
     <section id="research" class="wrap paper logbook">
       <div class="binding" aria-hidden="true">
         <span></span><span></span><span></span><span></span><span></span>
@@ -505,8 +549,8 @@
         <li>
           <time datetime="2026-12-11">11 Dec 2026</time>
           <div>
-            <h3><a href="notebook.html#weave-pr">Weave router PR</a> <span class="annotation">· Log</span></h3>
-            <p>December entries are in the Notebook: the Weave fix, the SNC v17 control, and two policy gates read against Iris.</p>
+            <h3><a href="notebook.html#policy-gates">Policy gates</a> <span class="annotation">· Log</span></h3>
+            <p>Coral and Prismor check a tool call before it runs. Neither checks the agent's claim against what actually happened. Iris does that check.</p>
           </div>
         </li>
         <li>
@@ -529,26 +573,17 @@
     <section id="methods" class="wrap paper">
       <h2>Methods and source</h2>
       <ul class="reference-list shelf list">
-        <li><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back method</a></li>
-        <li><a href="https://github.com/Hogathos/iris/blob/main/tests/test_verify_read_back_local.py">Local file and SQLite test</a></li>
         <li><a href="https://github.com/Hogathos/iris/blob/main/CHANGELOG.md">Iris changelog</a></li>
       </ul>
     </section>
   </main>
 
   <footer class="footer wrap paper-rule">
-    <nav aria-label="Footer navigation">
-      <a class="footer-name" href="index.html">The Athanor</a>
-      <a href="index.html" aria-current="page">Drafting Table</a> ·
-      <a href="iris.html">Iris</a> ·
-      <a href="mars.html">Mars</a> ·
-      <a href="asclepius.html">Asclepius</a> ·
-      <a href="ide.html">IDE</a> ·
-      <a href="notebook.html">Notebook</a> ·
-      <a href="methods.html">Methods</a> ·
-      <a href="voyager-test.html">Voyager Test</a> ·
-      <a href="plan-chest.html">Plan Chest</a> ·
-      <a href="maker.html">The Maker</a>
+    <nav class="footer-routes" aria-label="Footer navigation">
+      <strong aria-current="page">Home</strong>
+      <a href="maker.html">About Charles</a>
+      <a href="#whats-here-heading">All work</a>
+      <a href="#services-heading">Remote IT services</a>
     </nav>
   </footer>
 </body>

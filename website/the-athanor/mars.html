@@ -56,7 +56,7 @@
     .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
     .nameplate {
       position: relative;
-      font: 600 1.625rem/1.12 var(--serif);
+      display: inline-block;
       padding: .875rem 2rem;
       border: 1px solid var(--metal-edge);
       background: var(--brass);
@@ -178,24 +178,35 @@
       .register > section:first-child { padding-inline-end: 1.5rem; }
       .register > section + section { padding-inline-start: 1.5rem; border-inline-start: 1px solid var(--brass); }
     }
-  </style>
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
+  
+  .plate-home{color:inherit;text-decoration:none}
+  .nameplate .plate-title{display:block;font:600 1.625rem/1.12 var(--serif)}
+  .nameplate p{margin-block-start:.25rem;font-size:1rem}
+  .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
+  .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
+  .footer-routes a:visited{color:var(--charcoal)}
+  .footer-routes a:hover{text-decoration-thickness:.14em}
+  .footer-routes a:focus-visible{outline:.14em solid var(--pine);outline-offset:.2em}
+  .footer-routes strong{font-weight:700}
+</style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate">The Athanor</p>
+        <div class="nameplate">
+          <a class="plate-home" href="index.html">
+            <span class="plate-title">The Athanor</span>
+            <p>A worktable for verifying what AI agents do.</p>
+          </a>
+        </div>
         <nav class="site-links" aria-label="Main navigation">
-          <a href="index.html">Drafting Table</a>
+          <a href="maker.html">About Charles</a>
           <a href="iris.html">Iris</a>
-          <a href="mars.html" aria-current="page">Mars</a>
-          <a href="asclepius.html">Asclepius</a>
-          <a href="ide.html">IDE</a>
-          <a href="notebook.html">Notebook</a>
-          <a href="methods.html">Methods</a>
-          <a href="voyager-test.html">Voyager Test</a>
-          <a href="plan-chest.html">Plan Chest</a>
-          <a href="maker.html">The Maker</a>
+          <a href="index.html#whats-here-heading">All work</a>
+          <a href="index.html#services-heading">Remote IT services</a>
         </nav>
       </div>
       <div class="ruler" aria-hidden="true">
@@ -213,12 +224,12 @@
         <header class="intro prose">
           <h1 id="mars-heading">Mars</h1>
           <p>Mars tests whether Iris itself can be trusted.</p>
-          <p>When an agent makes a deceptive claim, when evidence is missing, when a journal is corrupted, when a write lands only in part — does Iris still say the right thing, or does it get fooled?</p>
-          <p class="annotation status">Concept · Lab fixtures only</p>
+          <p>When an agent makes a deceptive claim, when evidence is missing, when a journal is corrupted, when a write lands only in part, does Iris still say the right thing, or does it get fooled?</p>
+          <p class="annotation status">Status: concept. Mars runs on lab fixtures only; it is not a shipped part of Iris.</p>
         </header>
         <div class="specimen">
           <figure class="slip" id="specimen" aria-labelledby="specimen-heading">
-            <figcaption>Verified against <code>proxy.py</code> on <code>main</code> · Planned Mars v0.1 case 5</figcaption>
+            <figcaption>Verified against <code>proxy.py</code> on <code>main</code></figcaption>
             <h2 id="specimen-heading">Host-alias cap bypass</h2>
             <dl class="comparison split">
               <div>
@@ -327,36 +338,29 @@
               <li>Collateral file write</li>
               <li>Remote claim with "No trace"</li>
               <li>Decode failure</li>
-              <li>Host-alias cap bypass</li>
+              <li>Host-alias cap bypass · <span class="annotation">Planned Mars v0.1 case 5</span></li>
             </ul>
           </li>
           <li>
             <h3>Regression loop and signed evidence pack</h3>
             <p>Turn each Mars miss into a failing regression test, fix Iris, and emit signed, hash-chained metadata packs.</p>
           </li>
-          <li>
-            <h3>Mars <code>v0.2</code> <span class="annotation tier">Tier B</span></h3>
-            <p>Run real agents with Inspect AI and AgentDojo <code>v1.2.2</code> (<code>97</code> tasks, <code>949</code> attack cases). Include false-success episodes from AppWorld and tau2-bench.</p>
-          </li>
-          <li>
-            <h3>Mars <code>v0.3</code> <span class="annotation tier">Tiers C and D</span></h3>
-            <p>Tier C covers multi-stage chains. Tier D tests bypass resistance under OS containment once Cage Stage 1 and the process-tree daemon exist.</p>
-          </li>
         </ol>
         <p class="boundary">Tier A can run on loopback fixtures. Tier D is the only tier that needs Cage.</p>
+        <p class="boundary">The later build tiers are filed in the <a href="notebook.html#mars">Notebook, under Mars research</a>.</p>
       </div>
     </section>
 
     <div class="section paper">
       <div class="wrap split">
         <section class="sequence" aria-labelledby="sequence-heading">
-          <h2 id="sequence-heading">Product sequence</h2>
+          <h2 id="sequence-heading">The sequence</h2>
           <ol>
             <li>Verify / Steer</li>
-            <li>App mode + second user</li>
+            <li>App mode and second user</li>
             <li>Cage Stage 1</li>
             <li aria-current="step"><strong>Mars</strong></li>
-            <li>Manifold</li>
+            <li>Asclepius</li>
           </ol>
         </section>
         <section aria-labelledby="method-heading">
@@ -374,18 +378,11 @@
   </main>
 
   <footer class="footer paper">
-    <nav class="wrap site-links" aria-label="Footer navigation">
-      <a class="footer-name" href="index.html">The Athanor</a>
-      <a href="index.html">Drafting Table</a>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="iris.html">Iris</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="mars.html" aria-current="page">Mars</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="asclepius.html">Asclepius</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="ide.html">IDE</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="notebook.html">Notebook</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="methods.html">Methods</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="voyager-test.html">Voyager Test</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="plan-chest.html">Plan Chest</a></span>
-      <span class="footer-link"><span aria-hidden="true">·</span><a href="maker.html">The Maker</a></span>
+    <nav class="footer-routes wrap" aria-label="Footer navigation">
+      <a href="index.html">Home</a>
+      <a href="maker.html">About Charles</a>
+      <a href="index.html#whats-here-heading">All work</a>
+      <a href="index.html#services-heading">Remote IT services</a>
     </nav>
   </footer>
 </body>

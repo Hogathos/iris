@@ -54,7 +54,7 @@
     .masthead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
     .nameplate {
       position: relative;
-      font: 600 1.625rem/1.12 var(--serif);
+      display: inline-block;
       padding: .875rem 2rem;
       border: 1px solid var(--metal-edge);
       background: var(--brass);
@@ -201,24 +201,35 @@
         border-inline-start: 1px solid var(--brass);
       }
     }
-  </style>
+  .header-spine{font-family:var(--mono);font-size:.875rem;line-height:1.55;color:var(--paper);max-width:75ch;margin-block-end:1rem}
+  
+  .plate-home{color:inherit;text-decoration:none}
+  .nameplate .plate-title{display:block;font:600 1.625rem/1.12 var(--serif)}
+  .nameplate p{margin-block-start:.25rem;font-size:1rem}
+  .footer-routes{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;justify-content:flex-start;text-align:left;font-size:1.125rem;line-height:1.5}
+  .footer-routes a{color:var(--charcoal);text-decoration:underline;text-underline-offset:.18em}
+  .footer-routes a:visited{color:var(--charcoal)}
+  .footer-routes a:hover{text-decoration-thickness:.14em}
+  .footer-routes a:focus-visible{outline:.14em solid var(--pine);outline-offset:.2em}
+  .footer-routes strong{font-weight:700}
+</style>
 </head>
 <body>
   <header class="masthead dark">
     <div class="wrap">
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
-        <p class="nameplate">The Athanor</p>
+        <div class="nameplate">
+          <a class="plate-home" href="index.html">
+            <span class="plate-title">The Athanor</span>
+            <p>A worktable for verifying what AI agents do.</p>
+          </a>
+        </div>
         <nav class="site-links" aria-label="Main navigation">
-          <a href="index.html">Drafting Table</a>
+          <a href="maker.html">About Charles</a>
           <a href="iris.html">Iris</a>
-          <a href="mars.html">Mars</a>
-          <a href="asclepius.html" aria-current="page">Asclepius</a>
-          <a href="ide.html">IDE</a>
-          <a href="notebook.html">Notebook</a>
-          <a href="methods.html">Methods</a>
-          <a href="voyager-test.html">Voyager Test</a>
-          <a href="plan-chest.html">Plan Chest</a>
-          <a href="maker.html">The Maker</a>
+          <a href="index.html#whats-here-heading">All work</a>
+          <a href="index.html#services-heading">Remote IT services</a>
         </nav>
       </div>
       <div class="ruler" aria-hidden="true">
@@ -236,11 +247,12 @@
         <header class="intro prose">
           <h1 id="asclepius-heading">Asclepius</h1>
           <p>Asclepius is agentic repair: fixing a hallucinating or "sick" model instead of just stopping it.</p>
+          <p class="annotation status">Status: research and design. Asclepius is not a shipped part of Iris; the chamber described on this page is the design.</p>
         </header>
         <div class="specimen split">
           <figure class="slip prose" aria-labelledby="specimen-heading">
             <h2 id="specimen-heading">The violin player</h2>
-            <p>Under twilight sedation, a violin player keeps playing while the surgeon scans the brain. The playing helps the surgeon tell what still works. Isolate the bad part, fix it, leave the rest alone. The hard part is the margin — cutting healthy tissue by mistake.</p>
+            <p>Under twilight sedation, a violin player keeps playing while the surgeon scans the brain. The playing helps the surgeon tell what still works. Isolate the bad part, fix it, leave the rest alone. The hard part is the margin, cutting healthy tissue by mistake.</p>
             <p>The model's tasks serve the same purpose in the chamber. The lesion test measures what an edit changes before the chamber locks it in.</p>
             <figcaption>Task execution continues through the candidate edit.<span class="dimension" aria-hidden="true"></span></figcaption>
           </figure>
@@ -276,8 +288,8 @@
               <dd class="annotation">1.44 million tokens</dd>
             </div>
           </dl>
-          <p>Perturb a weight in the CPU layers and run the cases. The lesion detector misses a fault if it calls the edit safe and the CPU diverges from Unicorn. The goal is to catch every divergence in the test.</p>
           <p class="boundary">These finite runs establish the baseline for detector experiments. Formal CPU verification and surgery on learned weights require separate evidence.</p>
+          <p>Perturb a weight in the CPU layers and run the cases. The lesion detector misses a fault if it calls the edit safe and the CPU diverges from Unicorn. The goal is to catch every divergence in the test.</p>
         </section>
         <section aria-labelledby="localization-heading">
           <h2 id="localization-heading">Where to edit</h2>
@@ -325,13 +337,13 @@
           <h2 id="ranking-heading">Research ranking</h2>
           <ol class="ruled-list">
             <li>Context and state repair with IKE-style in-context editing</li>
-            <li>SERAC / external edit memory</li>
-            <li>LoRA/PEFT repair branch</li>
-            <li>AlphaEdit</li>
-            <li>ROME</li>
-            <li>MEMIT / EMMET</li>
-            <li>MEND</li>
-            <li>Broad fine-tuning</li>
+            <li>SERAC / external edit memory: store the correction outside the model and retrieve it when it applies.</li>
+            <li>LoRA/PEFT repair branch: train a small adapter on the side; the base weights stay untouched.</li>
+            <li>AlphaEdit: edit the weights inside a null space, so knowledge already in the model is preserved.</li>
+            <li>ROME: locate where one fact is represented and rewrite that representation.</li>
+            <li>MEMIT / EMMET: the locate-and-rewrite approach, extended to many facts at once.</li>
+            <li>MEND: a small trained editor rewrites the update before it is applied to the weights.</li>
+            <li>Broad fine-tuning: retraining across many examples; the last resort.</li>
           </ol>
           <p class="boundary">EasyEdit is the experimental toolbench.</p>
         </section>
@@ -393,7 +405,7 @@
 
     <section class="section dark sequence" aria-labelledby="sequence-heading">
       <div class="wrap">
-        <h2 id="sequence-heading">Research sequence</h2>
+        <h2 id="sequence-heading">The sequence</h2>
         <ol>
           <li>Verify / Steer</li>
           <li>App mode and second user</li>
@@ -406,18 +418,11 @@
   </main>
 
   <footer class="footer paper">
-    <nav class="wrap site-links" aria-label="Footer navigation">
-      <a class="footer-name" href="index.html">The Athanor</a>
-      <a href="index.html">Drafting Table</a> ·
-      <a href="iris.html">Iris</a> ·
-      <a href="mars.html">Mars</a> ·
-      <a href="asclepius.html" aria-current="page">Asclepius</a> ·
-      <a href="ide.html">IDE</a> ·
-      <a href="notebook.html">Notebook</a> ·
-      <a href="methods.html">Methods</a> ·
-      <a href="voyager-test.html">Voyager Test</a> ·
-      <a href="plan-chest.html">Plan Chest</a> ·
-      <a href="maker.html">The Maker</a>
+    <nav class="footer-routes wrap" aria-label="Footer navigation">
+      <a href="index.html">Home</a>
+      <a href="maker.html">About Charles</a>
+      <a href="index.html#whats-here-heading">All work</a>
+      <a href="index.html#services-heading">Remote IT services</a>
     </nav>
   </footer>
 </body>

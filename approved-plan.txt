@@ -61,3 +61,15 @@ README.md
 .github/workflows/codeql.yml
 .github/workflows/python-app.yml
 .github/workflows/release.yml
+website/the-athanor/index.html
+website/the-athanor/iris.html
+website/the-athanor/maker.html
+website/the-athanor/mars.html
+website/the-athanor/asclepius.html
+website/the-athanor/ide.html
+website/the-athanor/notebook.html
+website/the-athanor/methods.html
+website/the-athanor/voyager-test.html
+website/the-athanor/plan-chest.html
+website/the-athanor/blog/agents-md-contract.html
+website/the-athanor/blog/eval-harness-vs-proxy.html
