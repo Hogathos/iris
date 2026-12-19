@@ -252,7 +252,7 @@
   <main>
     <section class="section dark" aria-labelledby="run-id">
       <div class="wrap bench">
-        <p class="annotation status">Shipped today: local file and SQLite read-back only. The check library, Steer, and Phylax described below are work in progress, not shipped features.</p>
+        <p class="annotation status">Shipped today: local file and SQLite read-back only. The check library, Steer, and Aspis described below are work in progress, not shipped features.</p>
         <div class="run-header annotation">
           <h2 id="run-id" class="annotation">RUN 9f3c1a77</h2>
           <p>3 claims checked · run paused · Illustrative example</p>
@@ -375,13 +375,13 @@ fail   → Incorrect, pause the run</code></pre>
       </div>
     </section>
 
-    <section class="section paper" aria-labelledby="phylax-heading">
+    <section class="section paper" aria-labelledby="aspis-heading">
       <div class="wrap">
         <div class="prose">
-          <p class="section-index annotation">04: PHYLAX · WORK IN PROGRESS, NOT SHIPPED</p>
-          <h2 id="phylax-heading">Phylax watches while the run is live</h2>
-          <p>Phylax is a hardened daemon, kept small, kept separate, built on the assumption that the thing it watches may not cooperate.</p>
-          <p>While a run is live, Phylax watches two things in the background:</p>
+          <p class="section-index annotation">04: ASPIS · WORK IN PROGRESS, NOT SHIPPED</p>
+          <h2 id="aspis-heading">Aspis watches while the run is live</h2>
+          <p>Aspis is a hardened daemon, kept small, kept separate, built on the assumption that the thing it watches may not cooperate.</p>
+          <p>While a run is live, Aspis watches two things in the background:</p>
         </div>
         <ul class="watch split list" role="list">
           <li>
@@ -406,7 +406,7 @@ fail   → Incorrect, pause the run</code></pre>
         </div>
         <p class="annotation">Design illustration</p>
         <pre class="ledger"><code>09:41:07 journal.write  call → file.write mode.txt  #a41f…
-09:41:07 phylax.watch   process tree +3 · net → api.example  #b902…
+09:41:07 aspis.watch   process tree +3 · net → api.example  #b902…
 09:41:08 verify.read    mode.txt = "draft" ≠ claim "review"  #c77d…
 09:41:08 verdict        Incorrect · run paused  #d310…</code></pre>
       </div>
@@ -416,7 +416,7 @@ fail   → Incorrect, pause the run</code></pre>
       <div class="wrap">
         <p class="section-index annotation">06: LIMITS</p>
         <h2 id="limits-heading">What Iris cannot verify</h2>
-        <p class="prose">Iris reads back what is on the machine in front of it. That is the whole of its reach: shipped today is local file and SQLite read-back only, and the check library, Steer, and Phylax sections above describe work in progress, not shipped features.</p>
+        <p class="prose">Iris reads back what is on the machine in front of it. That is the whole of its reach: shipped today is local file and SQLite read-back only, and the check library, Steer, and Aspis sections above describe work in progress, not shipped features.</p>
         <p class="annotation">What remains Unverified</p>
         <ul class="limits prose">
           <li><strong>Remote effects stay Unverified</strong> unless local proof establishes them. A report sent to an API either leaves a local trace that can be read, or it is Unverified, Iris will not take the agent's word, or its own hope, for what happened on someone else's server.</li>
