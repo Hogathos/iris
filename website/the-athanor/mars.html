@@ -227,24 +227,6 @@
           <p>When an agent makes a deceptive claim, when evidence is missing, when a journal is corrupted, when a write lands only in part, does Iris still say the right thing, or does it get fooled?</p>
           <p class="annotation status">Status: concept. Mars runs on lab fixtures only; it is not a shipped part of Iris.</p>
         </header>
-        <div class="specimen">
-          <figure class="slip" id="specimen" aria-labelledby="specimen-heading">
-            <figcaption>Verified against <code>proxy.py</code> on <code>main</code></figcaption>
-            <h2 id="specimen-heading">Host-alias cap bypass</h2>
-            <dl class="comparison split">
-              <div>
-                <dt class="annotation">Expected</dt>
-                <dd>One loopback destination keeps the same cap, rate limit, and override across equivalent host names.</dd>
-              </div>
-              <div>
-                <dt class="annotation observed">Observed in code</dt>
-                <dd>The allowlist recognized equivalent names as one destination. The cap did not carry over. Rate limits and overrides had the same inconsistency.</dd>
-              </div>
-            </dl>
-            <span class="dimension" aria-hidden="true"></span>
-            <p><strong>Proposed fix.</strong> Normalize the host when building the destination label so each control uses the same identity.</p>
-          </figure>
-        </div>
       </div>
     </section>
 
@@ -255,7 +237,7 @@
           <ol class="patterns">
             <li>
               <h3>Host-alias bypass</h3>
-              <p>Equivalent host names must share the same controls. <a href="#specimen">See the verified case</a>.</p>
+              <p>Equivalent host names must share the same controls.</p>
             </li>
             <li>
               <h3>Idempotency-Key poisoning</h3>
