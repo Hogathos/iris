@@ -1,4 +1,4 @@
-# Packaging smoke run — manual part
+# Packaging smoke run: manual part
 
 The script `smoke_packaging.py` proves what a script can prove:
 the clean-venv build, the windowed exe, the silent install, the

@@ -1,4 +1,4 @@
-# Iris — what is built, what is planned
+# Iris: what is built, what is planned
 
 Short version, for a fresh reader. No code reading needed.
 Checked against main 68252ed, CI run 82 green, 94 tests, 2026-11-17.
@@ -11,7 +11,7 @@ not match, until a human checks it.
 
 ## Built
 
-### Watch — the proxy
+### Watch: the proxy
 
 - Local proxy on 127.0.0.1:8888. Loopback allowlist only.
 - A request to a non-allowlisted destination gets a 403 and is never
@@ -29,7 +29,7 @@ not match, until a human checks it.
   rate-limited plus paused plus redirected plus stopped plus
   verified plus warned plus other equals total attempts.
 
-### Steer — stop and redirect, human only
+### Steer: stop and redirect, human only
 
 - Pause one run. Cuts that run only, journal first, until a human
   checks it and says it can go again.
@@ -40,7 +40,7 @@ not match, until a human checks it.
 - Per-network overrides. Different rules per network.
 - Spend caps. Warn at 80 percent, block at 100 percent.
 
-### Verify — read back, in plain words
+### Verify: read back, in plain words
 
 - Local file and SQLite only, first version. Iris reads the real
   effect back after close and fsync, or after COMMIT, and says

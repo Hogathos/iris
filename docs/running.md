@@ -20,7 +20,7 @@ python proxy.py --port 8888 --relay-timeout 300   # long-idle tunnels
 ```
 
 `--relay-timeout <seconds>` (float, default `30.0`) is how long a CONNECT
-tunnel may stay silent — no bytes in either direction — before the proxy
+tunnel may stay silent, no bytes in either direction, before the proxy
 closes it and logs it as a failure. Any byte resets the silence clock, so
 busy tunnels are unaffected. Raise it when an upstream turn legitimately
 goes quiet for longer than 30 s before answering, e.g. a long grounded

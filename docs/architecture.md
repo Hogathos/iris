@@ -64,12 +64,12 @@ upstream.
 renders [trace-diagram.md](../trace-diagram.md): headline numbers,
 per-trace verdicts, and a Mermaid flowchart. Traces sort A-first by
 trace ID, long traces collapse middle retries, and POST attempts show
-method, path, bytes, and argument count only — never argument values
+method, path, bytes, and argument count only, never argument values
 or bodies.
 
 ## Schema note (why db.py differs from raw v0.3)
 
-The v0.3 `attempts` table is reused in the same `attempts.db` file —
+The v0.3 `attempts` table is reused in the same `attempts.db` file:
 all 11 original columns verbatim. The sketch needs a log of destination host,
 endpoint/method, and bytes in/out. The v0.3 table has no column for
 that, so `db.py` appends only those fields:
@@ -81,7 +81,7 @@ way. Existing databases are migrated in place with `ALTER TABLE`
 schema change.
 
 `input_tokens` is recorded only when the upstream JSON response itself
-reports `usage`; `cost_dollars` stays 0.0 — never invented.
+reports `usage`; `cost_dollars` stays 0.0, never invented.
 Authorization headers, API keys, and request/response bodies are
 forwarded but never logged.
 
