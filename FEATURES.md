@@ -1,7 +1,7 @@
 # Iris: what is built, what is planned
 
 Short version, for a fresh reader. No code reading needed.
-Checked against main 68252ed, CI run 82 green, 94 tests, 2026-11-17.
+Checked against main 59573c8, 518 tests collected (python -m unittest discover -s tests), 2026-12-19.
 
 ## What Iris is, one sentence
 
