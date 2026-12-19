@@ -118,5 +118,4 @@ not match, until a human checks it.
 
 ## Where it lives
 
-Iris lives in `agent-observability-proxy/` in this repo.
-The repo also holds other, unrelated projects, see below.
+Iris lives at the root of this repo.
