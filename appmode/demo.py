@@ -21,6 +21,8 @@ import threading
 import time
 import uuid
 
+from typing import Any
+
 import db as db_module
 
 _LOG = logging.getLogger(__name__)
@@ -523,66 +525,17 @@ def _read_notes(path):
 
 
 def _verify_with_snapshot(state, trace_id: str, claim: dict, done_clause: dict) -> tuple[str, dict, str | None]:
-    """Call verify_read_back and capture the exact local-file text Verify checked."""
+    """Call verify_read_back and capture the exact local-file text Verify read."""
     if not isinstance(claim, dict) or claim.get("kind") != "local-file":
         verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
         return verdict, card, None
-    orig_rbf = getattr(state, "_read_back_file", None)
-    if not callable(orig_rbf):
+    capture = getattr(state, "_capture_local_file_snapshot", None)
+    if not callable(capture):
         verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
         return verdict, card, None
-
-    had_instance_attr = "_read_back_file" in getattr(state, "__dict__", {})
-    captured: list[str] = []
-
-    def _wrapped_read_back_file(active_claim):
-        if active_claim is not claim:
-            return orig_rbf(active_claim)
-        path = active_claim.get("path", "")
-        expected = active_claim.get("expected_text")
-        before_ok = False
-        before_text = ""
-        st_before = None
-        try:
-            st_before = os.stat(path)
-            with open(path, "r") as handle:
-                before_text = handle.read()
-            before_ok = True
-        except (OSError, UnicodeDecodeError):
-            pass
-        result = orig_rbf(active_claim)
-        st_after = None
-        try:
-            st_after = os.stat(path)
-        except OSError:
-            pass
-        if (
-            before_ok
-            and st_before is not None
-            and st_after is not None
-            and st_before.st_size == st_after.st_size
-            and st_before.st_mtime_ns == st_after.st_mtime_ns
-            and isinstance(result, tuple)
-            and len(result) >= 4
-        ):
-            r_verdict, _r_what, _r_source, r_why = result[0], result[1], result[2], result[3]
-            if (r_verdict == "Correct" and before_text == expected) or (
-                r_verdict == "Incorrect" and r_why == "file text contradicted the claim" and before_text != expected
-            ):
-                captured.append(before_text)
-        return result
-
-    state._read_back_file = _wrapped_read_back_file
-    try:
+    cm: Any = capture(claim)
+    with cm as captured:
         verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
-    finally:
-        if had_instance_attr:
-            state._read_back_file = orig_rbf
-        else:
-            try:
-                delattr(state, "_read_back_file")
-            except AttributeError:
-                pass
     return verdict, card, (captured[-1] if captured else None)
 
 
@@ -601,9 +554,14 @@ def _found_text_for(claim_num: int, verdict: str, card, checked_snapshot: str | 
         if why.lower() == "file does not exist":
             return "Iris looked in the demo notebook. The notebook file does not exist."
         if claim_num == 3:
-            raw = card.get("checked_text") if isinstance(card, dict) and "checked_text" in card else checked_snapshot
+            raw = checked_snapshot
+            if raw is None and isinstance(card, dict) and isinstance(card.get("checked_text"), str):
+                raw = card["checked_text"]
             if raw is None:
-                return "Iris looked in the demo notebook. Its contents did not match the claim."
+                return (
+                    "Iris looked in the demo notebook. Its contents did not match the claim "
+                    "(the checked snapshot could not be established)."
+                )
             try:
                 actual = json.loads(raw)
             except (json.JSONDecodeError, ValueError):

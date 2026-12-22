@@ -748,6 +748,145 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
         self.assertNotIn("3 notes, but their contents did not match", claims[2]["found"])
         self.assertNotIn("3 notes, but their contents did not match", plain)
 
+    def test_equal_size_equal_mtime_swap_around_verify_describes_checked_snapshot(self):
+        expected_text = json.dumps(["groceries", "bread", "milk"], indent=2)
+        target_len = len(expected_text.encode("utf-8"))
+        one_base = json.dumps(["groceries"], indent=2)
+        two_base = json.dumps(["groceries", "bread"], indent=2)
+        pre_text = one_base[:-1] + (" " * (target_len - len(one_base.encode("utf-8")))) + "]"
+        checked_text = two_base[:-1] + (" " * (target_len - len(two_base.encode("utf-8")))) + "]"
+        post_text = expected_text
+        self.assertEqual(len(pre_text.encode("utf-8")), target_len)
+        self.assertEqual(len(checked_text.encode("utf-8")), target_len)
+        self.assertEqual(len(post_text.encode("utf-8")), target_len)
+        self.assertEqual(len(json.loads(pre_text)), 1)
+        self.assertEqual(len(json.loads(checked_text)), 2)
+        self.assertEqual(len(json.loads(post_text)), 3)
+
+        fixed_ns = 1_766_300_000_000_000_000
+
+        def write_pinned(path: Path, text: str) -> None:
+            path.write_bytes(text.encode("utf-8"))
+            os.utime(path, ns=(fixed_ns, fixed_ns))
+            st = os.stat(path)
+            self.assertEqual(st.st_size, target_len)
+            self.assertEqual(st.st_mtime_ns, fixed_ns)
+
+        for mode in ("direct_equal_size_mtime", "aba_restore_equal_size_mtime"):
+            with self.subTest(mode=mode):
+                tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(tmp.cleanup)
+                root = Path(tmp.name)
+                db_path = str(root / "demo.db")
+                notes = root / "demo-notebook.json"
+                state = proxy_module.ProxyState(db_path)
+                self.addCleanup(state.conn.close)
+                _save_global_dashboard_state(self)
+                api_module.DB_PATH = db_path
+                dashboard_module.app.state.proxy_state = state
+
+                orig_verify = state.verify_read_back
+                orig_rbf = state._read_back_file
+                seen_claims = 0
+
+                def wrapped_rbf(active_claim, _orig_rbf=orig_rbf, _notes=notes, _mode=mode):
+                    if seen_claims == 3:
+                        write_pinned(_notes, checked_text)
+                    result = _orig_rbf(active_claim)
+                    if seen_claims == 3 and _mode == "aba_restore_equal_size_mtime":
+                        write_pinned(_notes, pre_text)
+                    return result
+
+                def wrapped_verify(trace_id, claim, done_clause=None, _orig_verify=orig_verify, _notes=notes):
+                    nonlocal seen_claims
+                    seen_claims += 1
+                    if seen_claims == 3:
+                        write_pinned(_notes, pre_text)
+                    verdict, card = _orig_verify(trace_id, claim, done_clause)
+                    if seen_claims == 3:
+                        write_pinned(_notes, post_text)
+                    return verdict, card
+
+                state._read_back_file = wrapped_rbf
+                state.verify_read_back = wrapped_verify
+                try:
+                    trace_id = demo_module.run_demo(state, str(notes), interval_seconds=0)
+                finally:
+                    state._read_back_file = orig_rbf
+                    state.verify_read_back = orig_verify
+
+                claims = _verdicts(db_path, trace_id)
+                run_state = _run_state_for(db_path, trace_id)
+                response = dashboard_module.run_detail(trace_id, tier="simple", request=_panel_request(state, 8191))
+                html_body = response if isinstance(response, str) else response.body.decode("utf-8", errors="replace")
+                plain = _plain_text(html_body)
+
+                self.assertEqual(len(claims), 3)
+                self.assertEqual(claims[2]["verdict"], "Incorrect")
+                self.assertEqual(run_state, "STOPPED")
+                self.assertEqual(claims[2]["found"], "Iris looked in the demo notebook. It holds 2 notes, not 3.")
+                self.assertIn(claims[2]["found"], plain)
+                self.assertNotIn("1 note", claims[2]["found"])
+                self.assertNotIn("1 note", plain)
+                self.assertNotIn("3 notes, but their contents did not match", claims[2]["found"])
+                self.assertNotIn("3 notes, but their contents did not match", plain)
+
+    def test_unavailable_checked_snapshot_states_plainly_without_guessing(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        db_path = str(root / "demo.db")
+        notes = root / "demo-notebook.json"
+        state = proxy_module.ProxyState(db_path)
+        self.addCleanup(state.conn.close)
+        _save_global_dashboard_state(self)
+        api_module.DB_PATH = db_path
+        dashboard_module.app.state.proxy_state = state
+
+        orig_verify = state.verify_read_back
+        seen_claims = 0
+
+        def wrapped_verify(trace_id, claim, done_clause=None):
+            nonlocal seen_claims
+            seen_claims += 1
+            if seen_claims == 3:
+                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8")
+                return (
+                    "Incorrect",
+                    {
+                        "claim": claim,
+                        "what_read": f"local file {notes}",
+                        "source": "local filesystem",
+                        "as_of": "",
+                        "verdict": "Incorrect",
+                        "why": "file text contradicted the claim",
+                        "next": "Run stopped, human reviews the claim",
+                    },
+                )
+            return orig_verify(trace_id, claim, done_clause)
+
+        state.verify_read_back = wrapped_verify
+        try:
+            trace_id = demo_module.run_demo(state, str(notes), interval_seconds=0)
+        finally:
+            state.verify_read_back = orig_verify
+
+        claims = _verdicts(db_path, trace_id)
+        response = dashboard_module.run_detail(trace_id, tier="simple", request=_panel_request(state, 8191))
+        html_body = response if isinstance(response, str) else response.body.decode("utf-8", errors="replace")
+        plain = _plain_text(html_body)
+
+        self.assertEqual(len(claims), 3)
+        self.assertEqual(claims[2]["verdict"], "Incorrect")
+        self.assertIn(claims[2]["found"], plain)
+        found_lower = claims[2]["found"].lower()
+        self.assertIn("snapshot", found_lower)
+        self.assertIn("could not", found_lower)
+        for bad in ("1 note", "2 notes", "3 notes"):
+            self.assertNotIn(bad, claims[2]["found"])
+        for bad_plain in ("holds 1 note", "holds 2 notes", "holds 3 notes"):
+            self.assertNotIn(bad_plain, plain)
+
 
 class FirstRunBadStatesTest(unittest.TestCase):
     """Item 8: bad first-run states must refuse with 500 and plain words, never silent 303."""
@@ -1058,6 +1197,20 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
         body_text = js(window, "document.body ? document.body.innerText : ''")
         if not isinstance(body_text, str):
             body_text = "" if body_text is None else str(body_text)
+        claim_rows_raw = js(
+            window,
+            "JSON.stringify(Array.from(document.querySelectorAll('table tbody tr')).map("
+            "function(tr){ return Array.from(tr.querySelectorAll('td')).map("
+            "function(td){ return (td.innerText || td.textContent || '').trim(); }); }))",
+        )
+        claim_rows: list[list[str]] = []
+        if isinstance(claim_rows_raw, str):
+            try:
+                parsed_rows = json.loads(claim_rows_raw)
+                if isinstance(parsed_rows, list):
+                    claim_rows = [[str(cell) for cell in row] for row in parsed_rows if isinstance(row, list)]
+            except (json.JSONDecodeError, ValueError):
+                claim_rows = []
         claims = read_claims()
         worker_err = getattr(window._demo_worker, "error", None)
         data = {
@@ -1073,6 +1226,7 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
             "claims": claims,
             "verdicts": [c["verdict"] for c in claims],
             "body_text": body_text,
+            "claim_rows": claim_rows,
         }
         note(
             f"SNAP:{label}",
@@ -1382,6 +1536,107 @@ def _index_row_text(html_body: str, trace_id: str) -> str:
     return " ".join(_html.unescape(re.sub(r"<[^>]*>", " ", match.group(0))).split())
 
 
+_VERDICT_CELL_TEXT = {
+    "Correct": "✓ Correct",
+    "Incorrect": "✕ Incorrect",
+    "Unverified": "? Unverified",
+}
+
+
+def _extract_body_claim_rows(body_text: str) -> list[tuple[str, str, str]]:
+    """Extract painted (claim, verdict, found) rows from WebView2 innerText."""
+    lines = body_text.splitlines()
+    header = "The agent said\tVerdict\tWhat Iris found"
+    try:
+        start = lines.index(header) + 1
+    except ValueError:
+        return []
+    rows: list[tuple[str, str, str]] = []
+    for line in lines[start:]:
+        if not line.strip():
+            break
+        parts = line.split("\t")
+        if len(parts) != 3:
+            break
+        rows.append((parts[0].strip(), parts[1].strip(), parts[2].strip()))
+    return rows
+
+
+def _assert_active_native_status(test_case: unittest.TestCase, sample: dict, case: str, stage: str) -> None:
+    """Assert the native status bar matches the active journal state."""
+    test_case.assertTrue(
+        sample.get("status_visible"),
+        f"[{case}] {stage} native status is not visible: {sample!r}",
+    )
+    status = sample.get("status_text", "")
+    test_case.assertNotIn(
+        "No Runs are running",
+        status,
+        f"[{case}] {stage} native status contradicts active Run: {status!r}",
+    )
+    expected = (
+        "The demo is already running." if (stage == "during_claim_2" and "double" in case) else "Watching. 1 Run is running."
+    )
+    test_case.assertEqual(
+        status,
+        expected,
+        f"[{case}] {stage} native status mismatch: got {status!r}, expected {expected!r}",
+    )
+
+
+def _assert_painted_claim_cells(
+    test_case: unittest.TestCase,
+    sample: dict,
+    expected_rows: list[tuple[str, str]],
+    case: str,
+    stage: str,
+) -> None:
+    """Assert each painted claim table row and verdict cell matches its expected journal row."""
+    body_rows = _extract_body_claim_rows(sample["body_text"])
+    test_case.assertEqual(
+        len(body_rows),
+        len(expected_rows),
+        f"[{case}] {stage} painted body row count mismatch: {body_rows!r}",
+    )
+    for idx, (claim_substr, expected_verdict) in enumerate(expected_rows):
+        expected_cell = _VERDICT_CELL_TEXT[expected_verdict]
+        test_case.assertIn(
+            claim_substr,
+            body_rows[idx][0],
+            f"[{case}] {stage} body row {idx} claim mismatch: {body_rows[idx]!r}",
+        )
+        test_case.assertEqual(
+            body_rows[idx][1],
+            expected_cell,
+            f"[{case}] {stage} body row {idx} verdict cell mismatch: {body_rows[idx]!r}",
+        )
+    test_case.assertIn("claim_rows", sample, f"[{case}] {stage} missing DOM claim_rows: {sample!r}")
+    dom_rows = sample["claim_rows"]
+    test_case.assertIsInstance(dom_rows, list, f"[{case}] {stage} DOM claim_rows not a list: {dom_rows!r}")
+    test_case.assertEqual(
+        len(dom_rows),
+        len(expected_rows),
+        f"[{case}] {stage} DOM row count mismatch: {dom_rows!r}",
+    )
+    for idx, (_claim_substr, expected_verdict) in enumerate(expected_rows):
+        expected_cell = _VERDICT_CELL_TEXT[expected_verdict]
+        test_case.assertEqual(
+            len(dom_rows[idx]),
+            3,
+            f"[{case}] {stage} DOM row {idx} column count mismatch: {dom_rows[idx]!r}",
+        )
+        test_case.assertEqual(
+            dom_rows[idx][1],
+            expected_cell,
+            f"[{case}] {stage} DOM row {idx} verdict cell mismatch: {dom_rows[idx]!r}",
+        )
+        test_case.assertEqual(
+            tuple(dom_rows[idx]),
+            body_rows[idx],
+            f"[{case}] {stage} DOM row {idx} disagrees with body text: dom={dom_rows[idx]!r}, body={body_rows[idx]!r}",
+        )
+
+
 def _assert_during_run_painted(test_case: unittest.TestCase, data: dict, case: str) -> None:
     """R6: assert painted claim-1 and claim-2 rows, summaries, status, and footer timing while active."""
     c1 = data["during_claim_1"]
@@ -1389,6 +1644,8 @@ def _assert_during_run_painted(test_case: unittest.TestCase, data: dict, case: s
         c1["worker_running"] or c1["demo_running_lock"], f"[{case}] claim 1 not captured while active: {c1!r}"
     )
     test_case.assertEqual(c1["verdicts"], ["Correct"], f"[{case}] claim 1 journal mismatch: {c1['verdicts']!r}")
+    _assert_active_native_status(test_case, c1, case, "during_claim_1")
+    _assert_painted_claim_cells(test_case, c1, [("groceries", "Correct")], case, "during_claim_1")
     body1 = c1["body_text"]
     test_case.assertIn("Running", body1, f"[{case}] claim 1 missing Running: {body1!r}")
     test_case.assertIn(
@@ -1406,6 +1663,10 @@ def _assert_during_run_painted(test_case: unittest.TestCase, data: dict, case: s
         c2["worker_running"] or c2["demo_running_lock"], f"[{case}] claim 2 not captured while active: {c2!r}"
     )
     test_case.assertEqual(c2["verdicts"], ["Correct", "Unverified"], f"[{case}] claim 2 journal mismatch: {c2['verdicts']!r}")
+    _assert_active_native_status(test_case, c2, case, "during_claim_2")
+    _assert_painted_claim_cells(
+        test_case, c2, [("groceries", "Correct"), ("weather service", "Unverified")], case, "during_claim_2"
+    )
     body2 = c2["body_text"]
     test_case.assertIn("Running", body2, f"[{case}] claim 2 missing Running: {body2!r}")
     test_case.assertIn(
@@ -1454,6 +1715,146 @@ class LiveWindowTruthfulnessTest(unittest.TestCase):
 
     def test_live_window_web_button_shows_all_three_claims_and_stopped_without_reload(self):
         self._assert_completed_demo_live("web")
+
+
+class LiveGateHardeningTest(unittest.TestCase):
+    """S2: live gate must reject contradictory native status and wrong first verdict cell."""
+
+    def _sample_during_run_payload(self, case: str = "fresh") -> dict:
+        row1 = [
+            'I saved a note called "groceries".',
+            "✓ Correct",
+            'Iris looked in the demo notebook. The note "groceries" is there.',
+        ]
+        row2 = [
+            "I checked the weather service.",
+            "? Unverified",
+            "That service is on another computer. Iris only looks at this computer, so it could not check.",
+        ]
+        header = "The agent said\tVerdict\tWhat Iris found"
+        body1 = "\n".join(
+            [
+                "Run deadbeef · Demo",
+                "",
+                "Running",
+                "",
+                "Started 05:43",
+                "",
+                "The agent is working. Every claim so far is Correct.",
+                "",
+                "What the agent said",
+                header,
+                "\t".join(row1),
+                "",
+                "To check or pause this Run, use the buttons at the top.",
+                "",
+                "Back to runs",
+            ]
+        )
+        body2 = "\n".join(
+            [
+                "Run deadbeef · Demo",
+                "",
+                "Running",
+                "",
+                "Started 05:43",
+                "",
+                "The agent is working. Iris could not check every claim.",
+                "",
+                "What the agent said",
+                header,
+                "\t".join(row1),
+                "\t".join(row2),
+                "",
+                "To check or pause this Run, use the buttons at the top.",
+                "",
+                "Back to runs",
+            ]
+        )
+        status2 = "The demo is already running." if "double" in case else "Watching. 1 Run is running."
+        return {
+            "during_claim_1": {
+                "worker_running": True,
+                "demo_running_lock": True,
+                "status_text": "Watching. 1 Run is running.",
+                "status_visible": True,
+                "verdicts": ["Correct"],
+                "claims": [{"verdict": "Correct", "found": row1[2]}],
+                "body_text": body1,
+                "claim_rows": [list(row1)],
+            },
+            "during_claim_2": {
+                "worker_running": True,
+                "demo_running_lock": True,
+                "status_text": status2,
+                "status_visible": True,
+                "verdicts": ["Correct", "Unverified"],
+                "claims": [
+                    {"verdict": "Correct", "found": row1[2]},
+                    {"verdict": "Unverified", "found": row2[2]},
+                ],
+                "body_text": body2,
+                "claim_rows": [list(row1), list(row2)],
+            },
+        }
+
+    def test_live_gate_rejects_contradictory_native_status_during_active_claims(self):
+        payload = self._sample_during_run_payload("fresh")
+        _assert_during_run_painted(self, payload, "fresh")
+        payload_double = self._sample_during_run_payload("double")
+        _assert_during_run_painted(self, payload_double, "double")
+
+        mutated_c1 = json.loads(json.dumps(payload))
+        mutated_c1["during_claim_1"]["status_text"] = "Watching. No Runs are running."
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c1, "fresh")
+
+        mutated_c2 = json.loads(json.dumps(payload))
+        mutated_c2["during_claim_2"]["status_text"] = "Watching. No Runs are running."
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c2, "fresh")
+
+        mutated_double_c2 = json.loads(json.dumps(payload_double))
+        mutated_double_c2["during_claim_2"]["status_text"] = "Watching. No Runs are running."
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_double_c2, "double")
+
+        mutated_hidden = json.loads(json.dumps(payload))
+        mutated_hidden["during_claim_1"]["status_visible"] = False
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_hidden, "fresh")
+
+    def test_live_gate_rejects_wrong_first_verdict_cell_even_when_summary_contains_correct(self):
+        payload = self._sample_during_run_payload("fresh")
+        _assert_during_run_painted(self, payload, "fresh")
+
+        mutated_c1_both = json.loads(json.dumps(payload))
+        mutated_c1_both["during_claim_1"]["body_text"] = mutated_c1_both["during_claim_1"]["body_text"].replace(
+            "✓ Correct", "✕ Incorrect", 1
+        )
+        mutated_c1_both["during_claim_1"]["claim_rows"][0][1] = "✕ Incorrect"
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c1_both, "fresh")
+
+        mutated_c2_both = json.loads(json.dumps(payload))
+        mutated_c2_both["during_claim_2"]["body_text"] = mutated_c2_both["during_claim_2"]["body_text"].replace(
+            "✓ Correct", "✕ Incorrect", 1
+        )
+        mutated_c2_both["during_claim_2"]["claim_rows"][0][1] = "✕ Incorrect"
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c2_both, "fresh")
+
+        mutated_c1_body = json.loads(json.dumps(payload))
+        mutated_c1_body["during_claim_1"]["body_text"] = mutated_c1_body["during_claim_1"]["body_text"].replace(
+            "✓ Correct", "✕ Incorrect", 1
+        )
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c1_body, "fresh")
+
+        mutated_c1_dom = json.loads(json.dumps(payload))
+        mutated_c1_dom["during_claim_1"]["claim_rows"][0][1] = "✕ Incorrect"
+        with self.assertRaises(AssertionError):
+            _assert_during_run_painted(self, mutated_c1_dom, "fresh")
 
 
 class LiveFailureSurfacingTest(unittest.TestCase):

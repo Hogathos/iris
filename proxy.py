@@ -61,6 +61,7 @@ deleted. Stop rows are metadata only and always cost $0.00.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import http.client
 import importlib.util
@@ -358,6 +359,7 @@ class ProxyState:
         # calls are refused until watching is back on. Blocked, never
         # paused: turning it on needs no Verify.
         self.watching = True
+        self._file_snapshot_local = threading.local()
         # Human-set daily spend limit. Unset means no limit: calls Iris
         # cannot price still flow. Survives restart through settings,
         # like every other human choice.
@@ -1309,6 +1311,41 @@ class ProxyState:
             "human confirms, or add a local proof, then Verify again",
         )
 
+    @contextlib.contextmanager
+    def _capture_local_file_snapshot(self, claim):
+        """Capture the exact local-file text read by _read_back_file on this thread."""
+        local = getattr(self, "_file_snapshot_local", None)
+        if local is None:
+            local = threading.local()
+            self._file_snapshot_local = local
+        stack = getattr(local, "captures", None)
+        if stack is None:
+            stack = []
+            local.captures = stack
+        bucket: list[str] = []
+        stack.append((claim, bucket))
+        try:
+            yield bucket
+        finally:
+            stack.pop()
+
+    def _record_file_snapshot(self, claim, actual: str) -> None:
+        """Record the exact text _read_back_file read for an active caller on this thread."""
+        local = getattr(self, "_file_snapshot_local", None)
+        if local is None:
+            return
+        stack = getattr(local, "captures", None)
+        if not stack:
+            return
+        target_claim, bucket = stack[-1]
+        if claim is target_claim or (
+            isinstance(claim, dict)
+            and isinstance(target_claim, dict)
+            and claim.get("path") == target_claim.get("path")
+            and claim.get("idempotency_key") == target_claim.get("idempotency_key")
+        ):
+            bucket.append(actual)
+
     def _read_back_file(self, claim):
         """Strong local file read: the bytes on disk, after fsync."""
         path = claim.get("path", "")
@@ -1327,6 +1364,7 @@ class ProxyState:
                 "file could not be read",
                 "human checks the file, then Verify again",
             )
+        self._record_file_snapshot(claim, actual)
         if actual == expected:
             return ("Correct", what, "local filesystem", "file text matched the claim", "done, keep the journal")
         return (
