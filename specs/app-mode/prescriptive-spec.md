@@ -133,7 +133,9 @@ Newest Run first. One row per Run. Click a row to select it. Arrow keys move the
 **Status cell tooltips:**
 
 - Running: `The agent is working.`
-- Paused: `You paused this Run. Its next call is waiting.`
+- Paused by you: `You paused this Run. Its next call is waiting.`
+- Paused automatically by Iris (Incorrect claim): `Iris paused this Run because a claim was Incorrect. Its next call is waiting.`
+- Paused automatically by Iris (other recorded cause): `Iris paused this Run ({cause}). Its next call is waiting.`
 - Stopped: `This Run can't make more calls.` The reason shows in the Run detail.
 - Finished: `The agent is done.`
 
@@ -170,7 +172,9 @@ Shown for the selected Run. If nothing is selected: `Pick a Run to see what happ
 
 - Running, nothing checked: `The agent is working. Iris has not checked any claims yet.`
 - Running, all so far Correct: `The agent is working. Every claim so far is Correct.`
-- Paused: `You paused this Run. Its next call is waiting.`
+- Paused by you: `You paused this Run. Its next call is waiting.`
+- Paused automatically by Iris (Incorrect claim): `Iris paused this Run because a claim was Incorrect. Its next call is waiting.`
+- Paused automatically by Iris (other recorded cause): `Iris paused this Run ({cause}). Its next call is waiting.`
 - Stopped by Iris: `Iris stopped this Run. A claim was Incorrect.`
 - Stopped by Emergency stop: `Emergency stop ended this Run.`
 - Finished, all Correct: `The agent finished. Every claim is Correct.`
@@ -203,7 +207,13 @@ The detail has no buttons except the **Allow {place}** button for a blocked call
 One strip at a time, between the toolbar and the web view. Each strip has plain words and at most two buttons. The strips are:
 
 - **Emergency stop is on.** Red. See section 5.
-- **Waiting for you.** Amber. Only if the existing human gate holds a Run. Words: `Run {trace prefix} is waiting for you. The agent says it finished, and Iris could not confirm it.` Buttons: **Let it go on** and **Keep it stopped**.
+- **Waiting for you.** Amber. Only if the existing human gate holds a Run. Testimony attributes only what actually happened. Finish language appears only when a finish report exists.
+  - Paused automatically after an Incorrect claim: `Run {trace prefix} is waiting for you. Iris paused this Run because a claim was Incorrect.`
+  - Paused automatically for another cause: `Run {trace prefix} is waiting for you. Iris paused this Run ({cause}).`
+  - Paused by you: `Run {trace prefix} is waiting for you. You paused this Run.`
+  - Redirected: `Run {trace prefix} is waiting for you. This Run was redirected and needs your review.`
+  - Held after an agent finish report that Iris could not confirm: `Run {trace prefix} is waiting for you. The agent says it finished, and Iris could not confirm it.`
+  - Buttons: **Let it go on** and **Keep it stopped**.
 - **Blocked a call.** Amber. Only when a daily limit is set and Iris blocked a call because it could not work out the cost. Words: `Iris blocked a call to {place}. It could not work out what the call costs, and you have a daily limit set.` Buttons: **Allow {place}** and **Dismiss**.
   - Clicking **Allow {place}** adds the destination to the allowed list at once. No confirmation dialog, no typing, the button is the choice. The strip then reads: `{place} is allowed. Calls to it will not count toward your limit.` with an **Undo** button. The blocked call does not retry by itself. The agent can try again, or the person can resume the Run.
   - Clicking **Dismiss** hides the strip. The destination stays blocked. The person can allow it later from the Limits dialog.
@@ -282,6 +292,7 @@ The demo only works as a demo if the demo agent really saves notes and Iris real
 
 - Opens the native save dialog. Default file name `iris-journal-{date}`.
 - Before saving, a small note in the dialog: `The file lists what each Run did and what Iris found. It holds no message text and no keys.`
+- If a checked claim could not be saved to the journal, a copy may include that result only with its unsaved marker intact. The copy never drops the unsaved marker.
 - After saving, the status bar says `Saved.`
 
 ### Check for updates

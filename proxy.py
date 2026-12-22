@@ -61,7 +61,9 @@ deleted. Stop rows are metadata only and always cost $0.00.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import contextlib
+import copy
 import datetime
 import http.client
 import importlib.util
@@ -1206,7 +1208,6 @@ class ProxyState:
         both Verify rows when the check library calls; a direct engine
         call leaves them empty.
         """
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         key = claim.get("idempotency_key", "-") if isinstance(claim, dict) else "-"
         # No trace: the journal holds no row for this Run that counts
         # as a trace, so there is no proxy row, no bytes, no effect to
@@ -1246,6 +1247,7 @@ class ProxyState:
             )
         else:
             verdict, what_read, source, why, nxt = self._read_back(claim, done_clause)
+        as_of = datetime.datetime.now(datetime.timezone.utc).isoformat()
         status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
         self._control_row(
             trace_id,
@@ -1261,11 +1263,15 @@ class ProxyState:
         )
         if verdict == "Incorrect":
             self.pause_run(trace_id, reason="Steer pause")
+        try:
+            claim_snapshot = copy.deepcopy(claim)
+        except Exception:
+            claim_snapshot = claim
         card = {
-            "claim": claim,
+            "claim": claim_snapshot,
             "what_read": what_read,
             "source": source,
-            "as_of": now,
+            "as_of": as_of,
             "verdict": verdict,
             "why": why,
             "next": nxt,
@@ -1396,13 +1402,41 @@ class ProxyState:
                 "human checks the database, then Verify again",
             )
         actual = [list(row) for row in rows]
-        if actual == (claim.get("expected_rows") or []):
+        expected_raw = claim.get("expected_rows") or []
+        if actual == expected_raw:
             return ("Correct", what, "local SQLite", "row matched the claim in a fresh transaction", "done, keep the journal")
+
+        def _row_key(row):
+            vals = row if isinstance(row, (list, tuple)) else [row]
+            key = []
+            for item in vals:
+                try:
+                    hash(item)
+                    key.append((type(item).__name__, item))
+                except TypeError:
+                    key.append((type(item).__name__, repr(item)))
+            return tuple(key)
+
+        exp_counts = Counter(_row_key(r) for r in expected_raw)
+        act_counts = Counter(_row_key(r) for r in actual)
+        missing = exp_counts - act_counts
+        extra = act_counts - exp_counts
+        if not missing and not extra:
+            if [list(r) if isinstance(r, (list, tuple)) else [r] for r in expected_raw] != actual:
+                why = "rows returned in a different order than claimed in a fresh transaction"
+            else:
+                why = "rows did not match the claim in a fresh transaction"
+        elif not missing and extra:
+            why = "extra rows returned in a fresh transaction"
+        elif missing and not extra:
+            why = "row missing in a fresh transaction"
+        else:
+            why = "expected rows missing and extra rows returned in a fresh transaction"
         return (
             "Incorrect",
             what,
             "local SQLite",
-            "row missing in a fresh transaction",
+            why,
             "Run stopped, human reviews the claim",
         )
 

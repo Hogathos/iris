@@ -562,11 +562,23 @@ class _DemoWorker:
         self._thread = None
         self._stop = threading.Event()
         self.error = None
+        self.error_trace = None
+        self._has_error_trace = False
+
+    def clear_error(self):
+        """Clear any recorded worker error and its associated demo trace."""
+        self.error = None
+        self.error_trace = None
+        self._has_error_trace = False
 
     def start(self, func):
         """Run func on a daemon thread. One run at a time."""
+        from appmode import demo as demo_module
+
         self.stop()
         self.error = None
+        self.error_trace = demo_module.latest_demo_trace()
+        self._has_error_trace = True
         self._stop.clear()
         self._thread = threading.Thread(target=self._guarded, args=(func,), daemon=True, name="iris-demo")
         self._thread.start()
@@ -576,11 +588,15 @@ class _DemoWorker:
         return self._thread is not None and self._thread.is_alive()
 
     def _guarded(self, func):
+        from appmode import demo as demo_module
+
         try:
             if not self._stop.is_set():
                 func()
         except Exception as exc:
             self.error = exc
+            self.error_trace = demo_module.latest_demo_trace()
+            self._has_error_trace = True
 
     def stop(self):
         """Ask the demo to stop. The current claim finishes first."""
@@ -1063,16 +1079,26 @@ class IrisWindow(QWidget):
         if self._current_run() is not None:
             return
         try:
-            running = [run for run in self._runs_now() if run.get("state_word") == "Running"]
+            runs = self._runs_now()
+            running = [run for run in runs if run.get("state_word") == "Running"]
         except Exception:
             return
         if len(running) == 1:
             tid = running[0]["trace_id"]
             if tid == latest:
                 self._followed_demo_trace = latest
+            self._last_index_runs_sig = tuple(
+                (r["trace_id"], r["state_word"], r["verdict"], len(r.get("claims") or ())) for r in runs
+            )
             self.view.setUrl(
                 QUrl(self._controller.panel_url("advanced" if self._advanced else "simple").replace("/?", f"/runs/{tid}?"))
             )
+            return
+        sig = tuple((r["trace_id"], r["state_word"], r["verdict"], len(r.get("claims") or ())) for r in runs)
+        prev = getattr(self, "_last_index_runs_sig", None)
+        self._last_index_runs_sig = sig
+        if sig and prev != sig:
+            self.view.reload()
 
     def _refresh_all(self):
         """One poll: selection, buttons, strip, and status."""
@@ -1145,6 +1171,34 @@ class IrisWindow(QWidget):
         """The status bar sentence, left side."""
         from appmode import demo as demo_module
 
+        is_running_now = self._demo_worker.is_running() or demo_module.demo_running()
+        latest_trace = demo_module.latest_demo_trace()
+        shared_demo_err = demo_module.last_demo_error()
+        if shared_demo_err is None:
+            self._seen_demo_error = None
+        if is_running_now:
+            self._demo_error = None
+            clear_err = getattr(self._demo_worker, "clear_error", None)
+            if callable(clear_err):
+                clear_err()
+            else:
+                self._demo_worker.error = None
+        elif (
+            getattr(self._demo_worker, "_has_error_trace", False)
+            and latest_trace is not None
+            and latest_trace != getattr(self._demo_worker, "error_trace", None)
+        ):
+            self._demo_error = None
+            clear_err = getattr(self._demo_worker, "clear_error", None)
+            if callable(clear_err):
+                clear_err()
+            else:
+                self._demo_worker.error = None
+        elif (
+            self._demo_error and latest_trace is not None and latest_trace != getattr(self, "_demo_error_trace", latest_trace)
+        ):
+            self._demo_error = None
+
         if self._verifying is not None:
             return f"Checking Run {self._verifying}…"
         if self._demo_error:
@@ -1152,13 +1206,7 @@ class IrisWindow(QWidget):
         worker_error = getattr(self._demo_worker, "error", None)
         if worker_error is not None:
             return f"The demo did not run: {worker_error}"
-        shared_demo_err = demo_module.last_demo_error()
-        if (
-            shared_demo_err
-            and shared_demo_err != self._seen_demo_error
-            and not self._demo_worker.is_running()
-            and not demo_module.demo_running()
-        ):
+        if shared_demo_err and shared_demo_err != self._seen_demo_error and not is_running_now:
             return f"The demo did not run: {shared_demo_err}"
         if self._already_running_notice:
             if self._demo_worker.is_running() or demo_module.demo_running():
@@ -1213,18 +1261,19 @@ class IrisWindow(QWidget):
         except Exception:
             pass
 
-    def _strip_for(self, emergency=None, blocked_place=None, waiting=None, port=None):
+    def _strip_for(self, emergency=None, blocked_place=None, waiting=None, port=None, waiting_text=None):
         """The notice strip: one strip at a time, words and buttons.
 
         Returns (kind, words, buttons). Kind is one of emergency,
         waiting, blocked, allowed, port, or none. Waiting takes a
-        trace prefix. Blocked takes a place, and reads allowed when
-        the human already allowed it.
+        trace prefix and optional attributed message text. Blocked takes
+        a place, and reads allowed when the human already allowed it.
         """
         if emergency:
             return ("emergency", dashboard_module.STRIP_ESTOP, ["Turn off Emergency stop…"])
         if waiting:
-            return ("waiting", dashboard_module.STRIP_WAITING.format(prefix=waiting), ["Let it go on", "Keep it stopped"])
+            words = waiting_text or f"Run {waiting} is waiting for you. This Run is paused and needs your review."
+            return ("waiting", words, ["Let it go on", "Keep it stopped"])
         if blocked_place is not None:
             if self._place_allowed(blocked_place):
                 return ("allowed", dashboard_module.STRIP_ALLOWED.format(place=blocked_place), ["Undo"])
@@ -1268,7 +1317,35 @@ class IrisWindow(QWidget):
             runs = []
         waiting = [run for run in runs if run["state"] in ("PAUSED", "REDIRECTED")]
         if waiting:
-            return self._strip_for(waiting=waiting[0]["trace_id"][:8])
+            run = waiting[0]
+            prefix = run["trace_id"][:8]
+            rows = run.get("rows") or []
+            state = run["state"]
+            verdict = run.get("verdict", "")
+            has_finish_report = any(
+                row.get("outcome") == "finished" or "finish report" in (row.get("reason") or "").lower() for row in rows
+            )
+            if state == "REDIRECTED":
+                msg = f"Run {prefix} is waiting for you. This Run was redirected and needs your review."
+            elif has_finish_report:
+                msg = dashboard_module.STRIP_WAITING.format(prefix=prefix)
+            else:
+                pause_reason = ""
+                for row in reversed(list(rows)):
+                    if row.get("outcome") == "paused" and not (row.get("reason") or "").startswith("tunnel cut by"):
+                        pause_reason = (row.get("reason") or "").strip()
+                        break
+                if pause_reason == "human pause":
+                    msg = f"Run {prefix} is waiting for you. You paused this Run."
+                elif verdict == "Incorrect":
+                    msg = f"Run {prefix} is waiting for you. Iris paused this Run because a claim was Incorrect."
+                elif pause_reason == "Steer pause":
+                    msg = f"Run {prefix} is waiting for you. Iris paused this Run automatically."
+                elif pause_reason:
+                    msg = f"Run {prefix} is waiting for you. Iris paused this Run ({pause_reason})."
+                else:
+                    msg = f"Run {prefix} is waiting for you. This Run is paused and needs your review."
+            return self._strip_for(waiting=prefix, waiting_text=msg)
         proxy_state = self._controller.proxy_state
         if proxy_state is not None:
             try:
@@ -1664,6 +1741,23 @@ class IrisWindow(QWidget):
         """The journal as data: runs, claims, costs. No bodies, no keys."""
         import datetime
 
+        def _export_claim(claim):
+            found_text = claim.get("found", "") or ""
+            is_unsaved = bool(claim.get("unsaved"))
+            if is_unsaved and "not saved" not in found_text.lower() and "unsaved" not in found_text.lower():
+                found_text = f"{found_text} (Not saved to the journal.)"
+            entry = {
+                "claim": claim.get("claim", ""),
+                "verdict": claim.get("verdict", ""),
+                "looked_at": claim.get("looked_at", ""),
+                "found": found_text,
+            }
+            if is_unsaved:
+                entry["unsaved"] = True
+            elif claim.get("pending"):
+                entry["pending"] = True
+            return entry
+
         day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         runs = []
         for run in self._runs_now():
@@ -1677,15 +1771,7 @@ class IrisWindow(QWidget):
                     "status": run["state_word"],
                     "verdict": run["verdict"],
                     "cost": run["cost"],
-                    "claims": [
-                        {
-                            "claim": claim.get("claim", ""),
-                            "verdict": claim.get("verdict", ""),
-                            "looked_at": claim.get("looked_at", ""),
-                            "found": claim.get("found", ""),
-                        }
-                        for claim in run["claims"]
-                    ],
+                    "claims": [_export_claim(claim) for claim in run["claims"]],
                 }
             )
         return {"journal": runs, "as_of": day}

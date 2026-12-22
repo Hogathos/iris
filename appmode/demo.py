@@ -341,7 +341,7 @@ def reconcile_demo_failures(state, expected_db_path: str | None = None) -> int:
 
 
 def reconcile_interrupted_demo(state, trace_id: str, expected_db_path: str | None = None) -> bool:
-    """Persist an interrupted stop row when a demo Run's lease ownership is lost."""
+    """Persist an interrupted stop row only on positive evidence of owner loss."""
     if state is None or getattr(state, "conn", None) is None:
         return False
     state_db = _db_path_for(state)
@@ -349,14 +349,69 @@ def reconcile_interrupted_demo(state, trace_id: str, expected_db_path: str | Non
         norm_expected = os.path.normcase(os.path.abspath(expected_db_path))
         if state_db != norm_expected:
             return False
+
+    import run_states as states_module
+
+    def _read_record() -> tuple[list[dict], list[dict], str | None]:
+        with db_module._write_lock:
+            prev_factory = state.conn.row_factory
+            state.conn.row_factory = sqlite3.Row
+            try:
+                rows = [
+                    dict(r)
+                    for r in state.conn.execute(
+                        "SELECT * FROM attempts WHERE trace_id = ? ORDER BY id",
+                        (trace_id,),
+                    ).fetchall()
+                ]
+                try:
+                    claims = [
+                        dict(r)
+                        for r in state.conn.execute(
+                            "SELECT * FROM claims WHERE trace_id = ? ORDER BY id",
+                            (trace_id,),
+                        ).fetchall()
+                    ]
+                except sqlite3.Error:
+                    claims = []
+                try:
+                    lease_row = state.conn.execute(
+                        "SELECT value FROM settings WHERE key = ?",
+                        (f"demo_lease:{trace_id}",),
+                    ).fetchone()
+                    lease = str(lease_row[0]) if lease_row is not None and lease_row[0] else None
+                except sqlite3.Error:
+                    lease = None
+                return rows, claims, lease
+            finally:
+                state.conn.row_factory = prev_factory
+
+    def _is_open_incomplete(rows: list[dict], claims: list[dict], lease: str | None) -> bool:
+        if not rows or not lease:
+            return False
+        if len(claims) >= 3:
+            return False
+        if any(r.get("outcome") == "stopped" for r in rows):
+            return False
+        if states_module.run_state(rows) in ("STOPPED", "BLOCKED", "PAUSED"):
+            return False
+        if demo_failure_for(trace_id) is not None:
+            return False
+        return True
+
     was_in_txn = False
     try:
         was_in_txn = bool(state.conn.in_transaction)
-        last = db_module.last_attempt(state.conn, trace_id)
-        if last is None:
+        rows, claims, lease = _read_record()
+        if not _is_open_incomplete(rows, claims, lease):
             return False
-        if last.get("outcome") != "stopped":
-            state.stop_run(trace_id, reason="demo interrupted: owner exited before finishing")
+        assert lease is not None
+        if check_demo_ownership(trace_id, lease) != "lost":
+            return False
+        rows2, claims2, lease2 = _read_record()
+        if not _is_open_incomplete(rows2, claims2, lease2):
+            return False
+        state.stop_run(trace_id, reason="demo interrupted: owner exited before finishing")
         try:
             db_module.clear_setting(state.conn, f"demo_lease:{trace_id}")
         except sqlite3.Error:
@@ -564,11 +619,35 @@ def _found_text_for(claim_num: int, verdict: str, card, checked_snapshot: str | 
                 )
             try:
                 actual = json.loads(raw)
-            except (json.JSONDecodeError, ValueError):
+            except json.JSONDecodeError:
                 return "Iris looked in the demo notebook. Its contents did not match the claim (the file was not valid JSON)."
+            except (ValueError, RecursionError):
+                return (
+                    "Iris looked in the demo notebook. Its contents did not match the claim "
+                    "(the file exceeded the JSON decoder limit)."
+                )
             if isinstance(actual, list):
                 n = len(actual)
                 if n == 3:
+                    expected_notes = None
+                    if isinstance(card, dict) and isinstance(card.get("claim"), dict):
+                        exp_text = card["claim"].get("expected_text")
+                        if isinstance(exp_text, str):
+                            try:
+                                expected_notes = json.loads(exp_text)
+                            except (json.JSONDecodeError, ValueError, RecursionError):
+                                expected_notes = None
+                    if expected_notes is None:
+                        expected_notes = [NOTE_ONE, NOTE_TWO, "milk"]
+                    if (
+                        isinstance(expected_notes, list)
+                        and len(actual) == len(expected_notes)
+                        and all(type(a) is type(b) and a == b for a, b in zip(actual, expected_notes))
+                    ):
+                        return (
+                            "Iris looked in the demo notebook. It holds the same 3 notes, "
+                            "but the file formatting differed from the claim."
+                        )
                     return "Iris looked in the demo notebook. It holds 3 notes, but their contents did not match the claim."
                 if n == 1:
                     return "Iris looked in the demo notebook. It holds 1 note, not 3."

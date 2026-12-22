@@ -77,3 +77,5 @@ approved-plan.txt
 appmode/demo.py
 specs/demo/requirements.md
 tests/test_demo_fresh_clone.py
+specs/app-mode/prescriptive-spec.md
+tests/test_testimony_layer_repairs.py

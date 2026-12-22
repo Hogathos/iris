@@ -454,6 +454,13 @@ def _rows_claims_and_lease_for(trace_id: str) -> tuple[list, list, str | None]:
             lease = None
         conn.commit()
         return rows, claims, lease
+    except Exception:
+        try:
+            if conn.in_transaction:
+                conn.rollback()
+        except sqlite3.Error:
+            pass
+        raise
     finally:
         conn.close()
 
@@ -492,17 +499,57 @@ def _resolve_demo_run(trace_id: str, rows: list, claims: list, lease_lock_path: 
     """Single source of truth for Run state, verdict, counts, and completion."""
     if not _is_demo(rows):
         run_state = states_module.run_state(rows)
-        verdict = _run_verdict(trace_id, rows, claims=claims)
+        pending_keys: list[str] = []
+        committed_checks: list[dict] = []
+        for row in rows:
+            if row.get("outcome") != "verified":
+                continue
+            reason = row.get("reason") or ""
+            if reason.startswith("verify call "):
+                pending_keys.append(reason[len("verify call ") :].strip())
+                continue
+            status = row.get("status")
+            v: str | None = None
+            if status == "failure" or reason == "verify Incorrect":
+                v = "Incorrect"
+            elif reason == "verify Unverified" or status == "unknown":
+                v = "Unverified"
+            elif status == "success" or reason == "verify Correct":
+                v = "Correct"
+            if v is None:
+                continue
+            key = pending_keys.pop(0) if pending_keys else ""
+            idx = len(committed_checks) + 1
+            read_attempted = v in ("Correct", "Incorrect")
+            if v == "Correct":
+                found = "Verify read-back matched the claim."
+            elif v == "Incorrect":
+                found = "Verify read-back contradicted the claim."
+            else:
+                found = "Verify could not confirm the claim."
+            committed_checks.append(
+                {
+                    "claim": f"Verify check ({key})" if key and key != "-" else f"Verify check {idx}",
+                    "verdict": v,
+                    "looked_at": "local read-back" if read_attempted else "no read attempted",
+                    "found": found,
+                    "took_ms": None,
+                    "created_at": row.get("created_at") or "",
+                    "read_attempted": read_attempted,
+                }
+            )
+        display_claims = list(claims) + committed_checks[len(claims) :]
+        verdict = _run_verdict(trace_id, rows, claims=display_claims)
         state_word = states_module.status_word(run_state, finished=False)
         return {
             "rows": rows,
             "claims": claims,
-            "display_claims": list(claims),
+            "display_claims": display_claims,
             "state": run_state,
             "state_word": state_word,
             "verdict": verdict,
-            "checked_count": len(claims),
-            "saved_count": len(claims),
+            "checked_count": len(display_claims),
+            "saved_count": len(display_claims),
             "failed_reason": None,
             "stop_persisted": True,
             "stop_error": None,
@@ -522,63 +569,153 @@ def _resolve_demo_run(trace_id: str, rows: list, claims: list, lease_lock_path: 
             rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
             info = demo_module.demo_failure_for(trace_id)
 
-    base_state = states_module.run_state(rows)
-    saved_count = len(claims)
-    row_verdicts = _verify_verdicts_from_rows(rows)
-    checked_from_info = int(info["checked"]) if info is not None and "checked" in info else 0
-    checked_count = max(saved_count, len(row_verdicts), checked_from_info)
+    def _derive_demo_snapshot(cur_rows: list, cur_claims: list, cur_info: dict | None, cur_lease: str | None) -> dict:
+        base_state = states_module.run_state(cur_rows)
+        saved_count = len(cur_claims)
+        row_verdicts = _verify_verdicts_from_rows(cur_rows)
+        checked_from_info = int(cur_info["checked"]) if cur_info is not None and "checked" in cur_info else 0
+        checked_count = max(saved_count, len(row_verdicts), checked_from_info)
 
-    display_claims = list(claims)
-    if info is not None:
-        for unsaved in info.get("unsaved_claims") or []:
-            if len(display_claims) >= checked_count:
-                break
-            entry = dict(unsaved)
-            entry["unsaved"] = True
-            display_claims.append(entry)
+        display_claims = list(cur_claims)
+        if cur_info is not None:
+            for unsaved in cur_info.get("unsaved_claims") or []:
+                if len(display_claims) >= checked_count:
+                    break
+                entry = dict(unsaved)
+                entry["unsaved"] = True
+                display_claims.append(entry)
 
-    demo_said = (demo_module.CLAIM_ONE_SAID, demo_module.CLAIM_TWO_SAID, demo_module.CLAIM_THREE_SAID)
-    demo_looked = (demo_module.LOOKED_AT, "that service", demo_module.LOOKED_AT)
-    while len(display_claims) < len(row_verdicts):
-        idx = len(display_claims)
-        v = row_verdicts[idx]
-        said = demo_said[idx] if idx < len(demo_said) else f"Claim {idx + 1}"
-        looked_at = demo_looked[idx] if idx < len(demo_looked) else demo_module.LOOKED_AT
-        display_claims.append(
-            {
-                "claim": said,
-                "verdict": v,
-                "looked_at": looked_at,
-                "found": f"Verify returned {v}, but this claim row could not be saved to the journal.",
-                "took_ms": None,
-                "created_at": "",
-                "unsaved": True,
-            }
+        journal_failed = _journal_demo_failed_reason(cur_rows) is not None
+        journal_interrupted = _journal_demo_interrupted(cur_rows)
+        owner_lost = bool(cur_lease and demo_module.check_demo_ownership(trace_id, cur_lease) == "lost")
+        write_failed = bool(
+            journal_failed or journal_interrupted or cur_info is not None or base_state in ("STOPPED", "BLOCKED") or owner_lost
         )
 
-    failed_reason = _journal_demo_failed_reason(rows)
-    if not failed_reason and info is not None:
-        failed_reason = str(info.get("error") or "").strip() or "unexpected failure"
+        demo_said = (demo_module.CLAIM_ONE_SAID, demo_module.CLAIM_TWO_SAID, demo_module.CLAIM_THREE_SAID)
+        demo_looked = (demo_module.LOOKED_AT, "that service", demo_module.LOOKED_AT)
+        while len(display_claims) < len(row_verdicts):
+            idx = len(display_claims)
+            v = row_verdicts[idx]
+            said = demo_said[idx] if idx < len(demo_said) else f"Claim {idx + 1}"
+            looked_at = demo_looked[idx] if idx < len(demo_looked) else demo_module.LOOKED_AT
+            if write_failed:
+                display_claims.append(
+                    {
+                        "claim": said,
+                        "verdict": v,
+                        "looked_at": looked_at,
+                        "found": f"Verify returned {v}, but this claim row could not be saved to the journal.",
+                        "took_ms": None,
+                        "created_at": "",
+                        "unsaved": True,
+                    }
+                )
+            else:
+                display_claims.append(
+                    {
+                        "claim": said,
+                        "verdict": v,
+                        "looked_at": looked_at,
+                        "found": f"Verify returned {v}; saving this claim row to the journal is pending.",
+                        "took_ms": None,
+                        "created_at": "",
+                        "pending": True,
+                        "unsaved": False,
+                    }
+                )
 
-    stop_persisted = True
-    stop_error: str | None = None
-    if info is not None and not info.get("stop_persisted", True) and base_state != "STOPPED":
-        stop_persisted = False
-        stop_error = str(info.get("stop_error") or "journal is not writable")
+        failed_reason = _journal_demo_failed_reason(cur_rows)
+        if not failed_reason and cur_info is not None:
+            failed_reason = str(cur_info.get("error") or "").strip() or "unexpected failure"
 
-    interrupted = _journal_demo_interrupted(rows)
+        stop_persisted = True
+        stop_error: str | None = None
+        if cur_info is not None and not cur_info.get("stop_persisted", True) and base_state != "STOPPED":
+            stop_persisted = False
+            stop_error = str(cur_info.get("stop_error") or "journal is not writable")
+
+        return {
+            "base_state": base_state,
+            "saved_count": saved_count,
+            "row_verdicts": row_verdicts,
+            "checked_count": checked_count,
+            "display_claims": display_claims,
+            "failed_reason": failed_reason,
+            "stop_persisted": stop_persisted,
+            "stop_error": stop_error,
+            "interrupted": journal_interrupted,
+        }
+
+    snap = _derive_demo_snapshot(rows, claims, info, lease_lock_path)
+    base_state = snap["base_state"]
+    saved_count = snap["saved_count"]
+    row_verdicts = snap["row_verdicts"]
+    checked_count = snap["checked_count"]
+    display_claims = snap["display_claims"]
+    failed_reason = snap["failed_reason"]
+    stop_persisted = snap["stop_persisted"]
+    stop_error = snap["stop_error"]
+    interrupted = snap["interrupted"]
+
     if (
         not interrupted
         and failed_reason is None
         and base_state not in ("STOPPED", "BLOCKED", "PAUSED")
         and not _demo_finished(rows, display_claims, base_state)
         and lease_lock_path
+        and demo_module.check_demo_ownership(trace_id, lease_lock_path) == "lost"
     ):
-        if demo_module.check_demo_ownership(trace_id, lease_lock_path) == "lost":
-            interrupted = True
+        rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
+        info = demo_module.demo_failure_for(trace_id)
+        snap = _derive_demo_snapshot(rows, claims, info, lease_lock_path)
+        base_state = snap["base_state"]
+        saved_count = snap["saved_count"]
+        row_verdicts = snap["row_verdicts"]
+        checked_count = snap["checked_count"]
+        display_claims = snap["display_claims"]
+        failed_reason = snap["failed_reason"]
+        stop_persisted = snap["stop_persisted"]
+        stop_error = snap["stop_error"]
+        interrupted = snap["interrupted"]
+
+        still_lost = bool(
+            not interrupted
+            and failed_reason is None
+            and base_state not in ("STOPPED", "BLOCKED", "PAUSED")
+            and not _demo_finished(rows, display_claims, base_state)
+            and saved_count < 3
+            and lease_lock_path
+            and demo_module.check_demo_ownership(trace_id, lease_lock_path) == "lost"
+        )
+        if still_lost:
             if state is not None:
-                if demo_module.reconcile_interrupted_demo(state, trace_id, expected_db_path=api_module.DB_PATH):
-                    rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
+                reconciled = demo_module.reconcile_interrupted_demo(state, trace_id, expected_db_path=api_module.DB_PATH)
+                rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
+                info = demo_module.demo_failure_for(trace_id)
+                snap = _derive_demo_snapshot(rows, claims, info, lease_lock_path)
+                base_state = snap["base_state"]
+                saved_count = snap["saved_count"]
+                row_verdicts = snap["row_verdicts"]
+                checked_count = snap["checked_count"]
+                display_claims = snap["display_claims"]
+                failed_reason = snap["failed_reason"]
+                stop_persisted = snap["stop_persisted"]
+                stop_error = snap["stop_error"]
+                interrupted = snap["interrupted"]
+                if (
+                    not reconciled
+                    and not interrupted
+                    and failed_reason is None
+                    and base_state not in ("STOPPED", "BLOCKED", "PAUSED")
+                    and not _demo_finished(rows, display_claims, base_state)
+                    and saved_count < 3
+                    and lease_lock_path
+                    and demo_module.check_demo_ownership(trace_id, lease_lock_path) == "lost"
+                ):
+                    interrupted = True
+            else:
+                interrupted = True
 
     if interrupted:
         eff_state = "STOPPED"
@@ -646,10 +783,11 @@ def _demo_failed_reason(trace_id: str, rows) -> str | None:
 
 
 def _demo_finished(rows, claims, run_state: str) -> bool:
-    """True when a demo Run checked all 3 claims without stopping, pausing, or finding an Incorrect claim."""
+    """True when a demo Run saved all 3 claims without stopping, pausing, or finding an Incorrect claim."""
+    saved_claims = [claim for claim in claims if not claim.get("pending") and not claim.get("unsaved")]
     return bool(
         _is_demo(rows)
-        and len(claims) >= 3
+        and len(saved_claims) >= 3
         and run_state not in ("STOPPED", "BLOCKED", "PAUSED")
         and not any(claim.get("verdict") == "Incorrect" for claim in claims)
     )
@@ -666,14 +804,16 @@ def _run_label(trace_id: str, rows) -> str:
 
 
 def _run_verdict(trace_id: str, rows, claims=None) -> str:
-    """The roll-up: claims first, journal Verify rows as fallback."""
+    """The roll-up: preserve every outcome across claims and journal Verify rows."""
     if claims is None:
         try:
             claims = _claims_for(trace_id)
         except Exception:
             claims = []
-    if claims:
-        return states_module.claims_rollup(claims)
+    row_verdicts = _verify_verdicts_from_rows(rows)
+    combined = list(claims) + [{"verdict": v} for v in row_verdicts]
+    if combined:
+        return states_module.claims_rollup(combined)
     return states_module.verdict_for(rows)
 
 
@@ -811,9 +951,17 @@ def _went_to_cell(call_rows) -> str:
     return _esc(dests[0]) + f" +{len(dests) - 1} more"
 
 
-def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool) -> str:
+def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool, pause_reason: str = "") -> str:
     """The Run detail summary sentence, one of the pinned set."""
     if state_word == "Paused":
+        if pause_reason == "human pause":
+            return SUMMARY_PAUSED
+        if verdict == "Incorrect" or any(c.get("verdict") == "Incorrect" for c in (claims or [])):
+            return "Iris paused this Run because a claim was Incorrect. Its next call is waiting."
+        if pause_reason == "Steer pause":
+            return "Iris paused this Run automatically. Its next call is waiting."
+        if pause_reason:
+            return f"Iris paused this Run ({pause_reason}). Its next call is waiting."
         return SUMMARY_PAUSED
     if state_word == "Stopped":
         if stopped_by_button:
@@ -824,6 +972,10 @@ def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool)
             return SUMMARY_FINISHED
         return SUMMARY_FINISHED_UNVERIFIED
     if not claims:
+        if verdict == "Correct":
+            return SUMMARY_SO_FAR
+        if verdict == "Incorrect":
+            return SUMMARY_COULD_NOT
         return SUMMARY_NOTHING
     if verdict == "Correct":
         return SUMMARY_SO_FAR
@@ -862,7 +1014,7 @@ def _selected_trace(request, selected: str = "") -> str:
 def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str = "", blocked: str = ""):
     """Run summaries, newest first, with state, verdict, and cost."""
     try:
-        summaries = api_module.list_traces(limit=1000)["traces"]
+        summaries = api_module.list_traces(limit=None)["traces"]
     except Exception:
         return []
     runs = []
@@ -1099,13 +1251,38 @@ def _why_block(claims, verdict: str, stopped: bool) -> str:
     if not claims:
         lines = ["<p>Iris has not checked any claims yet.</p>"]
         return "".join(lines)
+    no_read_phrases = (
+        "no read attempted",
+        "only looks at this computer",
+        "on another computer",
+        "could not check",
+        "no trace",
+        "no approved done",
+        "remote with no local proof",
+        "no read profile",
+        "refused",
+    )
     parts = []
     for claim in claims:
+        looked_at = (claim.get("looked_at") or "").strip()
+        found = claim.get("found") or ""
+        found_lower = found.lower()
+        no_read = (
+            claim.get("read_attempted") is False
+            or looked_at.lower() in ("", "no read attempted", "that service")
+            or (claim.get("verdict") == "Unverified" and any(phrase in found_lower for phrase in no_read_phrases))
+        )
+        if no_read:
+            read_step = "No read attempted."
+        elif looked_at.lower() == "local read-back":
+            read_step = "Iris ran a local read-back check."
+        else:
+            read_step = f"Iris looked in {looked_at}."
         steps = [
             "The agent made a claim.",
             "Iris wrote the claim down before doing anything else.",
-            f"Iris looked in {claim.get('looked_at') or 'the journal'}.",
-            f"{claim.get('found') or 'It could not tell.'}",
+            read_step,
+            f"{found or 'It could not tell.'}",
             f"Verdict: {claim.get('verdict', 'Unverified')}.",
         ]
         if stopped and claim.get("verdict") == "Incorrect":
@@ -1361,17 +1538,20 @@ def _frame(
         "setTimeout(function(){btn.textContent=old;},2000);});});}"
         "bindCopy();"
         "(function(){"
+        "var isIndex=(window.location.pathname==='/'||window.location.pathname==='');"
         "var timer=null;"
         "var stopped=false;"
         "var seq=0;"
+        "function shouldPoll(){return !stopped&&(isIndex||document.body.getAttribute('data-live')==='1');}"
+        "function pollDelay(){return document.body.getAttribute('data-live')==='1'?400:800;}"
         "function stopPoll(){stopped=true;if(timer!==null){clearTimeout(timer);timer=null;}}"
         "function schedule(){"
-        "if(stopped||document.body.getAttribute('data-live')!=='1'){stopPoll();return;}"
+        "if(!shouldPoll()){stopPoll();return;}"
         "if(timer!==null){clearTimeout(timer);}"
-        "timer=setTimeout(tick,400);}"
+        "timer=setTimeout(tick,pollDelay());}"
         "function tick(){"
         "timer=null;"
-        "if(stopped||document.body.getAttribute('data-live')!=='1'){stopPoll();return;}"
+        "if(!shouldPoll()){stopPoll();return;}"
         "var mySeq=++seq;"
         "fetch(window.location.href,{cache:'no-store'})"
         ".then(function(r){return r.ok?r.text():null;})"
@@ -1389,11 +1569,11 @@ def _frame(
         "document.body.setAttribute('data-sig',nextSig);"
         "document.body.setAttribute('data-live',nextLive);"
         "bindCopy();}"
-        "if(nextLive!=='1'){stopPoll();}else{schedule();}"
+        "if(!isIndex&&nextLive!=='1'){stopPoll();}else{schedule();}"
         "}).catch(function(){"
         "if(!stopped&&mySeq===seq){schedule();}"
         "});}"
-        "if(document.body.getAttribute('data-live')==='1'){schedule();}"
+        "if(shouldPoll()){schedule();}"
         "})();"
         "</script>"
     )
@@ -1681,15 +1861,18 @@ def index(
 
     was_running = demo_module.demo_running()
     clean = show if show in ("all", "running", "problems") else "all"
-    runs = _collect_runs(show=clean, run=run, dest=dest, verdict=verdict, blocked=blocked)[:100]
+    all_runs = _collect_runs(show=clean, run=run, dest=dest, verdict=verdict, blocked=blocked)
+    runs = all_runs[:100]
     state = _state_of(request)
-    top = _running_sentence(runs, state)
-    alert = _alert_strip(runs, state, tier, selected="", dismiss=dismiss, estop_control=False)
+    top = _running_sentence(all_runs, state)
+    alert = _alert_strip(all_runs, state, tier, selected="", dismiss=dismiss, estop_control=False)
     body = _runs_list(runs, tier, clean)
+    if len(all_runs) > len(runs):
+        body += f'<p class="gray">Showing the newest {len(runs)} of {len(all_runs)} Runs.</p>'
     last_err = demo_module.last_demo_error()
-    if not runs and last_err:
+    if not all_runs and last_err:
         body = f'<div class="alert-red"><p>Iris could not run the demo: {_esc(last_err)}</p></div>' + body
-    live = was_running or demo_module.demo_running() or any(r["state_word"] == "Running" for r in runs)
+    live = was_running or demo_module.demo_running() or any(r["state_word"] == "Running" for r in all_runs)
     return _frame("Runs", tier, "runs", top, alert, body, live=live)
 
 

@@ -120,18 +120,33 @@ def run_state(rows) -> str:
 
 
 def verdict_for(rows) -> str:
-    """One verdict per Run: the latest Verify verdict, else Unverified.
+    """One verdict per Run: roll-up of all Verify verdicts, else Unverified.
 
-    A claim without a read back was never checked, so the honest
-    default is Unverified, never Correct.
+    Any Incorrect wins over Unverified and Correct. Any Unverified wins
+    over Correct. A claim without a read back was never checked, so the
+    honest default is Unverified, never Correct.
     """
-    for row in reversed(list(rows)):
-        if row["outcome"] == "verified":
-            if row["status"] == "success":
-                return "Correct"
-            if row["status"] == "failure":
-                return "Incorrect"
-    return "Unverified"
+    verdicts: list[str] = []
+    for row in rows:
+        if row["outcome"] != "verified":
+            continue
+        reason = row["reason"] or ""
+        if reason.startswith("verify call"):
+            continue
+        status = row["status"]
+        if status == "failure" or reason == "verify Incorrect":
+            verdicts.append("Incorrect")
+        elif reason == "verify Unverified" or status == "unknown":
+            verdicts.append("Unverified")
+        elif status == "success" or reason == "verify Correct":
+            verdicts.append("Correct")
+    if not verdicts:
+        return "Unverified"
+    if "Incorrect" in verdicts:
+        return "Incorrect"
+    if "Unverified" in verdicts:
+        return "Unverified"
+    return "Correct"
 
 
 def claims_rollup(claims) -> str:

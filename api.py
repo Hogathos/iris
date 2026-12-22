@@ -411,15 +411,17 @@ def dashboard() -> str:
 
 
 @app.get("/traces")
-def list_traces(limit: int = 20) -> dict:
+def list_traces(limit: int | None = 20) -> dict:
     """Newest traces first; one summary row per trace_id."""
-    if not 1 <= limit <= 1000:
+    if limit is not None and not 1 <= limit <= 1000:
         raise HTTPException(status_code=422, detail="limit must be 1..1000")
     conn = _connect()
     if conn is None:
         return {"traces": []}
     try:
         cols = ", ".join(f"a.{c}" for c in TRACE_COLUMNS)
+        limit_clause = "LIMIT ?" if limit is not None else ""
+        params = (limit,) if limit is not None else ()
         rows = conn.execute(
             f"""
             SELECT {cols}, t.attempt_count FROM attempts a
@@ -430,9 +432,9 @@ def list_traces(limit: int = 20) -> dict:
                 GROUP BY trace_id
             ) t ON t.latest_id = a.id
             ORDER BY a.id DESC
-            LIMIT ?
+            {limit_clause}
             """,
-            (limit,),
+            params,
         ).fetchall()
         by_trace = {}
         for r in conn.execute("SELECT trace_id, dest_host, outcome, status, cost_dollars, method FROM attempts"):
