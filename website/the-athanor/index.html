@@ -349,13 +349,14 @@
 <body>
   <header class="masthead dark">
     <div class="wrap">
-      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming GRCC Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
+      <p class="header-spine">The Athanor. <strong>Charles Brugh (Hogathos)</strong>. Incoming Grand Rapids Community College (GRCC) Network Administration student, Winter 2027. Building Iris to verify what AI agents claim they did. Sysadmin to DevOps to agent operations.</p>
       <div class="masthead-row">
         <div class="nameplate">
           <a class="plate-home" href="index.html" aria-current="page">
             <h1>The Athanor</h1>
             <p>A worktable for verifying what AI agents do.</p>
           </a>
+          <p class="annotation">An athanor is a furnace built to hold a low, steady heat until the work is done.</p>
         </div>
         <nav class="site-links" aria-label="Main navigation">
           <a href="maker.html">About Charles</a>
@@ -372,7 +373,7 @@
       <div class="wrap">
         <p class="prose">Iris checks what an AI agent says it did. It reads the affected file or record independently and records the result in the journal. The verdict is Correct, Incorrect, or Unverified.</p>
         <p class="prose">I test a backup by restoring it. When an agent says it changed a file, I want to see what it saved.</p>
-        <p class="prose">Iris checks a claim against a local file or a local SQLite database, and gives a plain verdict. It does not verify remote services yet, it gives no score, and the public demo is not ready.</p>
+        <p class="prose">Iris checks a claim against a local file or a local SQLite database (a small database kept in a single file), and gives a plain verdict. It does not verify remote services yet, it gives no score, and the public demo is not ready.</p>
 
         <figure class="specimen">
           <figcaption id="specimen-caption">Iris specimen · Local file comparison · Illustrative example</figcaption>
@@ -448,7 +449,7 @@
         <li><a href="methods.html">Methods</a> How I check a claim against a saved result</li>
         <li><a href="voyager-test.html">Voyager Test</a> Can a new reader explain why this matters?</li>
         <li><a href="plan-chest.html">Plan Chest</a> The seven steps I keep on file</li>
-        <li><a href="notebook.html">Notebook</a> Dated findings, including the outcome of Weave PR #3192</li>
+        <li><a href="notebook.html">Notebook</a> Dated findings, including the outcome of Weave pull request #3192, a fix I proposed to that open-source project</li>
       </ul>
     </section>
 
@@ -533,10 +534,10 @@
     <section class="wrap paper weighted" aria-labelledby="services-heading">
       <h2 id="services-heading">Services</h2>
       <p class="prose">I do fixed-scope remote IT jobs for small teams.</p>
-      <p class="prose"><strong>Website audit and QA bug reports, $300.</strong><br>One website. The scope is fixed in writing before I start. I check the public surfaces and the paths a visitor can reach, and I deliver a written report: each finding with its ruling first, the evidence on the face, and what I did not check named in the report. Every finding is written so you can check it yourself. No monthly contract. I do not keep your passwords or your admin access after the job.</p>
-      <p class="prose"><strong>Email records fix, $150.</strong><br>One domain, one email provider, up to three services that send mail as you. I check the records that show which senders are allowed, fix what is missing or wrong, test real mail, and write a one-page report of what changed. You approve every record in writing before I change it. No promise that mail lands in the inbox. No monthly contract. I do not keep your passwords or your admin access after the job.</p>
+      <p class="prose"><strong>Website audit and QA bug reports, $300.</strong><br>One website. The scope is fixed in writing before I start. I check the public surfaces and the paths a visitor can reach, and I deliver a written report: each finding with its ruling first, the evidence on the face, and what I did not check named in the report. Every finding is written so you can check it yourself. No monthly contract. I do not keep your passwords or your admin access after the job. <a href="https://www.upwork.com/freelancers/~018f262a3b7f734461">A sample report, with client details removed, is on my Upwork profile</a>.</p>
+      <p class="prose"><strong>Email records fix, $150.</strong><br>One domain, one email provider, up to three services that send mail as you. I check the records that show which senders are allowed (SPF, DKIM, and DMARC), fix what is missing or wrong, test real mail, and write a one-page report of what changed. You approve every record in writing before I change it. No promise that mail lands in the inbox. No monthly contract. I do not keep your passwords or your admin access after the job.</p>
       <p class="prose"><strong>Backup setup and test restore, $275.</strong><br>One backup target. I set it up, run a real restore, and report what came back. A backup that has never been restored is a hope, not a backup.</p>
-      <p class="prose">Software tools may gather test data. I review the evidence, test the result, and sign the report.</p>
+      <p class="prose">Software tools may gather test data; the report names the tools and what they gathered. I review the evidence, test the result, and sign the report.</p>
       <p class="prose">Contact: <a href="mailto:hello@charlesbrugh.com">hello@charlesbrugh.com</a></p>
       <p class="prose">Support: <a href="https://ko-fi.com/thehog33">Ko-fi</a> · <a href="https://github.com/sponsors/Hogathos">GitHub Sponsors</a></p>
     </section>
@@ -551,7 +552,7 @@
           <time datetime="2026-12-11">11 Dec 2026</time>
           <div>
             <h3><a href="notebook.html#policy-gates">Policy gates</a> <span class="annotation">· Log</span></h3>
-            <p>Coral and Prismor check a tool call before it runs. Neither checks the agent's claim against what actually happened. Iris does that check.</p>
+            <p>Coral and Prismor are control planes: they check a tool call before it runs. Neither checks the agent's claim against what actually happened. Iris does that check.</p>
           </div>
         </li>
         <li>
@@ -565,7 +566,7 @@
           <time datetime="2026-11-16">16 Nov 2026</time>
           <div>
             <h3><a href="https://github.com/Hogathos/iris/blob/main/specs/verify-read-back-local/requirements.md">Local read-back for files and SQLite</a> <span class="annotation">· Method</span></h3>
-            <p>The read profiles define which observations support each verdict.</p>
+            <p>The read-back rules define which observations support each verdict.</p>
           </div>
         </li>
       </ol>
