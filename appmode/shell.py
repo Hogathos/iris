@@ -247,6 +247,32 @@ class AppController:
         # stop flags must not leak into the new run.
         self._stopped = False
         self._beacon_stop.clear()
+        folder = os.path.dirname(os.path.abspath(self.db_path)) or "."
+        cur = folder
+        while cur:
+            if os.path.exists(cur):
+                if not os.path.isdir(cur):
+                    self._fail(
+                        f"Iris could not start: a file already exists at {cur}, where the journal folder "
+                        f"needs to be. Move or rename that file, then start Iris again."
+                    )
+                    return False
+                break
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except (FileExistsError, NotADirectoryError):
+            self._fail(
+                f"Iris could not start: a file already exists at {folder}, where the journal folder "
+                f"needs to be. Move or rename that file, then start Iris again."
+            )
+            return False
+        except (PermissionError, OSError) as exc:
+            self._fail(f"Iris could not start: the folder {folder} could not be made ({exc}).")
+            return False
         try:
             self._open_beacon()
         except FileExistsError:
@@ -645,6 +671,12 @@ class IrisWindow(QWidget):
         self._verifying = None
         self._last_result = None
         self._demo_error = None
+        self._followed_demo_trace: str | None = None
+        self._already_running_notice: bool = False
+        self._last_navigated_error: str | None = None
+        from appmode import demo as demo_module
+
+        self._seen_demo_error: str | None = demo_module.last_demo_error()
         self._dismissed = set()
         self._allowed_here = set()
         self._port_error = False
@@ -730,7 +762,7 @@ class IrisWindow(QWidget):
             from PySide6.QtCore import QTimer
 
             self._poll = QTimer(self)
-            self._poll.setInterval(1000)
+            self._poll.setInterval(500)
             self._poll.timeout.connect(self._refresh_all)
         except Exception:
             self._poll = None
@@ -949,11 +981,17 @@ class IrisWindow(QWidget):
         Failures inside the demo land on the worker's error, which the
         status bar reads on its next poll.
         """
-        if self._demo_worker.is_running():
-            self._demo_error = "The demo is already running."
+        from appmode import demo as demo_module
+
+        if self._demo_worker.is_running() or demo_module.demo_running():
+            self._already_running_notice = True
             self._refresh_status()
             return
         self._demo_error = None
+        self._already_running_notice = False
+        self._last_navigated_error = None
+        self._seen_demo_error = None
+        demo_module.clear_demo_error()
         func = getattr(self._seams, "run_demo", None)
         if func is None:
             state = self._controller.proxy_state
@@ -1006,20 +1044,34 @@ class IrisWindow(QWidget):
         return None
 
     def _maybe_autoselect(self):
-        """With one running Run and none selected, select it."""
+        """Follow the latest demo Run, surface idle errors, or select the sole running Run."""
+        from appmode import demo as demo_module
+
+        latest = demo_module.latest_demo_trace()
+        if latest and latest != self._followed_demo_trace and self._run_row(latest) is not None:
+            self._followed_demo_trace = latest
+            self.view.setUrl(
+                QUrl(self._controller.panel_url("advanced" if self._advanced else "simple").replace("/?", f"/runs/{latest}?"))
+            )
+            return
+        if self._current_run() is None and not self._demo_worker.is_running() and not demo_module.demo_running():
+            err = demo_module.last_demo_error()
+            if err and err != self._seen_demo_error and err != self._last_navigated_error and not self._runs_now():
+                self._last_navigated_error = err
+                self.view.reload()
+                return
         if self._current_run() is not None:
             return
         try:
-            running = [run for run in self._runs_now() if run["state"] in ("FLOWING", "WARNED", "REDIRECTED")]
+            running = [run for run in self._runs_now() if run.get("state_word") == "Running"]
         except Exception:
             return
         if len(running) == 1:
+            tid = running[0]["trace_id"]
+            if tid == latest:
+                self._followed_demo_trace = latest
             self.view.setUrl(
-                QUrl(
-                    self._controller.panel_url("advanced" if self._advanced else "simple").replace(
-                        "/?", f"/runs/{running[0]['trace_id']}?"
-                    )
-                )
+                QUrl(self._controller.panel_url("advanced" if self._advanced else "simple").replace("/?", f"/runs/{tid}?"))
             )
 
     def _refresh_all(self):
@@ -1046,8 +1098,12 @@ class IrisWindow(QWidget):
             return
         run = self._run_row(trace_id)
         state = run["state"] if run is not None else "FLOWING"
-        self.verify_button.setEnabled(True)
-        self.verify_button.setToolTip(VERIFY_TOOLTIP)
+        if run is not None and run["state"] == "STOPPED":
+            self.verify_button.setEnabled(False)
+            self.verify_button.setToolTip("This Run is stopped. Its verdict stands.")
+        else:
+            self.verify_button.setEnabled(True)
+            self.verify_button.setToolTip(VERIFY_TOOLTIP)
         self.pause_button.setEnabled(state not in ("STOPPED", "BLOCKED"))
         if state == "PAUSED":
             self.pause_button.setText("Resume")
@@ -1087,6 +1143,8 @@ class IrisWindow(QWidget):
 
     def _status_sentence(self):
         """The status bar sentence, left side."""
+        from appmode import demo as demo_module
+
         if self._verifying is not None:
             return f"Checking Run {self._verifying}…"
         if self._demo_error:
@@ -1094,6 +1152,18 @@ class IrisWindow(QWidget):
         worker_error = getattr(self._demo_worker, "error", None)
         if worker_error is not None:
             return f"The demo did not run: {worker_error}"
+        shared_demo_err = demo_module.last_demo_error()
+        if (
+            shared_demo_err
+            and shared_demo_err != self._seen_demo_error
+            and not self._demo_worker.is_running()
+            and not demo_module.demo_running()
+        ):
+            return f"The demo did not run: {shared_demo_err}"
+        if self._already_running_notice:
+            if self._demo_worker.is_running() or demo_module.demo_running():
+                return "The demo is already running."
+            self._already_running_notice = False
         if self._emergency_on():
             return "Emergency stop is on."
         proxy_state = self._controller.proxy_state
@@ -1110,12 +1180,18 @@ class IrisWindow(QWidget):
             if time.time() - when < RESULT_HOLD_SECONDS:
                 if verdict == "Incorrect":
                     return f"Run {prefix} stopped. See what Iris found below."
+                if verdict == "human_approved":
+                    return f"Run {prefix}: human approval stamped (not a read-back verdict)."
+                if verdict == "stopped_refused":
+                    return f"Run {prefix} is stopped. Human approval cannot override a stopped Run."
+                if verdict == "verify_refused":
+                    return f"Run {prefix}: Verify was refused. Only a paused or redirected Run can be stamped."
                 return f"Run {prefix}: {verdict}. See what Iris found below."
         try:
             runs = self._runs_now()
         except Exception:
             runs = []
-        count = sum(1 for run in runs if run["state"] in ("FLOWING", "WARNED", "REDIRECTED"))
+        count = sum(1 for run in runs if run.get("state_word") == "Running")
         if count == 1:
             return "Watching. 1 Run is running."
         if count > 1:
@@ -1348,6 +1424,11 @@ class IrisWindow(QWidget):
 
     def _on_verify_for(self, trace_id):
         """Verify one Run: ask, stamp, and hold the result on screen."""
+        run = self._run_row(trace_id)
+        if run is not None and run["state"] == "STOPPED":
+            self._note_result(trace_id[:8], "stopped_refused")
+            self._refresh_all()
+            return
         words = self._ask_words()
         if words is None or not words.strip():
             return
@@ -1358,7 +1439,9 @@ class IrisWindow(QWidget):
         finally:
             self._verifying = None
         if done:
-            self._note_result(trace_id[:8], "Correct")
+            self._note_result(trace_id[:8], "human_approved")
+        else:
+            self._note_result(trace_id[:8], "verify_refused")
         self._refresh_all()
 
     def _on_pause(self):
@@ -2020,7 +2103,7 @@ class IrisWindow(QWidget):
     def _running_now(self):
         """True when at least one Run is still going."""
         try:
-            return any(run["state"] in ("FLOWING", "WARNED", "REDIRECTED") for run in self._runs_now())
+            return any(run.get("state_word") == "Running" for run in self._runs_now())
         except Exception:
             return False
 

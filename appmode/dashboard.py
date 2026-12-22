@@ -16,6 +16,7 @@ them: Iris never guesses.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import html
 import os
 import secrets
@@ -427,6 +428,23 @@ def _claims_for(trace_id: str) -> list:
         conn.close()
 
 
+def _rows_and_claims_for(trace_id: str) -> tuple[list, list]:
+    """Every journal row and checked claim for one Run, from one snapshot. Read only."""
+    conn = sqlite3.connect(api_module.DB_PATH)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("BEGIN")
+        rows = [dict(r) for r in conn.execute("SELECT * FROM attempts WHERE trace_id = ? ORDER BY id", (trace_id,))]
+        try:
+            claims = db_module.load_claims(conn, trace_id)
+        except Exception:
+            claims = []
+        conn.commit()
+        return rows, claims
+    finally:
+        conn.close()
+
+
 def _is_demo(rows) -> bool:
     """True when a journal row marks this Run as the demo."""
     return any((row.get("reason") or "").startswith("verify call demo") for row in rows)
@@ -435,6 +453,30 @@ def _is_demo(rows) -> bool:
 def _is_sample(rows) -> bool:
     """True when a journal row marks this Run as made-up sample data."""
     return any((row.get("reason") or "").startswith("verify call sample") for row in rows)
+
+
+def _demo_failed_reason(trace_id: str, rows) -> str | None:
+    """Plain error text when a demo Run stopped because of a failure."""
+    for row in reversed(list(rows)):
+        reason = row.get("reason") or ""
+        if row.get("outcome") == "stopped" and reason.startswith("demo failed:"):
+            return reason[len("demo failed:") :].strip() or "unexpected failure"
+    from appmode import demo as demo_module
+
+    info = demo_module.demo_failure_for(trace_id)
+    if info is not None:
+        return str(info.get("error") or "").strip() or "unexpected failure"
+    return None
+
+
+def _demo_finished(rows, claims, run_state: str) -> bool:
+    """True when a demo Run checked all 3 claims without stopping, pausing, or finding an Incorrect claim."""
+    return bool(
+        _is_demo(rows)
+        and len(claims) >= 3
+        and run_state not in ("STOPPED", "BLOCKED", "PAUSED")
+        and not any(claim.get("verdict") == "Incorrect" for claim in claims)
+    )
 
 
 def _run_label(trace_id: str, rows) -> str:
@@ -447,12 +489,13 @@ def _run_label(trace_id: str, rows) -> str:
     return label
 
 
-def _run_verdict(trace_id: str, rows) -> str:
+def _run_verdict(trace_id: str, rows, claims=None) -> str:
     """The roll-up: claims first, journal Verify rows as fallback."""
-    try:
-        claims = _claims_for(trace_id)
-    except Exception:
-        claims = []
+    if claims is None:
+        try:
+            claims = _claims_for(trace_id)
+        except Exception:
+            claims = []
     if claims:
         return states_module.claims_rollup(claims)
     return states_module.verdict_for(rows)
@@ -650,7 +693,7 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
     for summary in summaries:
         trace_id = summary["trace_id"]
         try:
-            rows = _rows_for(trace_id)
+            rows, claims = _rows_and_claims_for(trace_id)
         except Exception:
             continue
         if not rows:
@@ -662,16 +705,14 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
         if blocked and not any(row["outcome"] == "blocked" for row in rows):
             continue
         state = states_module.run_state(rows)
-        run_verdict = _run_verdict(trace_id, rows)
+        run_verdict = _run_verdict(trace_id, rows, claims=claims)
         if verdict and verdict != run_verdict:
             continue
-        try:
-            claims = _claims_for(trace_id)
-        except Exception:
-            claims = []
         call_rows = [row for row in rows if _is_call_row(row)]
         cost = summary.get("cost")
         started = rows[0].get("created_at", "")
+        finished = _demo_finished(rows, claims, state)
+        state_word = states_module.status_word(state, finished=finished)
         runs.append(
             {
                 "trace_id": trace_id,
@@ -680,7 +721,7 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
                 "claims": claims,
                 "call_rows": call_rows,
                 "state": state,
-                "state_word": states_module.status_word(state),
+                "state_word": state_word,
                 "verdict": run_verdict,
                 "cost": cost,
                 "started": _started_word(started),
@@ -688,7 +729,7 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
             }
         )
     if show == "running":
-        runs = [run for run in runs if run["state"] in ("FLOWING", "WARNED", "REDIRECTED")]
+        runs = [run for run in runs if run["state_word"] == "Running"]
     elif show == "problems":
         runs = [run for run in runs if run["verdict"] in ("Incorrect", "Unverified")]
     return runs
@@ -711,7 +752,7 @@ def _running_sentence(runs, state) -> str:
         return "Emergency stop is on"
     if state is not None and not getattr(state, "watching", True):
         return "Watching is off"
-    count = sum(1 for run in runs if run["state"] in ("FLOWING", "WARNED", "REDIRECTED"))
+    count = sum(1 for run in runs if run["state_word"] == "Running")
     if count == 1:
         return f"Watching · 1 Run running · Cost {_top_cost(runs)}"
     if count > 1:
@@ -1106,19 +1147,77 @@ def _tier_gone(tier: str = ""):
     return None
 
 
-def _frame(title: str, tier: str, tab: str, top_status: str, alert: str, body: str, selected: str = "") -> str:
+def _frame(
+    title: str,
+    tier: str,
+    tab: str,
+    top_status: str,
+    alert: str,
+    body: str,
+    selected: str = "",
+    live: bool = False,
+    sig: str = "",
+) -> str:
     """The consumer page frame: the body, no top bar, no tabs."""
-    copy_script = (
+    sig = sig or hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+    live_flag = "1" if live else "0"
+    script = (
         "<script>"
+        "function bindCopy(){"
         "document.querySelectorAll('button.copy').forEach(function(btn){"
+        "if(btn.getAttribute('data-bound')==='1'){return;}"
+        "btn.setAttribute('data-bound','1');"
         "btn.addEventListener('click',function(){"
         "var text=btn.getAttribute('data-copy')||'';"
         "if(navigator.clipboard){navigator.clipboard.writeText(text);}"
         "var old=btn.textContent;btn.textContent='Copied';"
-        "setTimeout(function(){btn.textContent=old;},2000);});});"
+        "setTimeout(function(){btn.textContent=old;},2000);});});}"
+        "bindCopy();"
+        "(function(){"
+        "var timer=null;"
+        "var stopped=false;"
+        "var seq=0;"
+        "function stopPoll(){stopped=true;if(timer!==null){clearTimeout(timer);timer=null;}}"
+        "function schedule(){"
+        "if(stopped||document.body.getAttribute('data-live')!=='1'){stopPoll();return;}"
+        "if(timer!==null){clearTimeout(timer);}"
+        "timer=setTimeout(tick,400);}"
+        "function tick(){"
+        "timer=null;"
+        "if(stopped||document.body.getAttribute('data-live')!=='1'){stopPoll();return;}"
+        "var mySeq=++seq;"
+        "fetch(window.location.href,{cache:'no-store'})"
+        ".then(function(r){return r.ok?r.text():null;})"
+        ".then(function(h){"
+        "if(stopped||mySeq!==seq){return;}"
+        "if(!h){schedule();return;}"
+        "var doc=new DOMParser().parseFromString(h,'text/html');"
+        "if(!doc||!doc.body){schedule();return;}"
+        "var nextSig=doc.body.getAttribute('data-sig')||'';"
+        "var nextLive=doc.body.getAttribute('data-live')||'0';"
+        "var curSig=document.body.getAttribute('data-sig')||'';"
+        "var curLive=document.body.getAttribute('data-live')||'0';"
+        "if(nextSig!==curSig||nextLive!==curLive){"
+        "document.body.innerHTML=doc.body.innerHTML;"
+        "document.body.setAttribute('data-sig',nextSig);"
+        "document.body.setAttribute('data-live',nextLive);"
+        "bindCopy();}"
+        "if(nextLive!=='1'){stopPoll();}else{schedule();}"
+        "}).catch(function(){"
+        "if(!stopped&&mySeq===seq){schedule();}"
+        "});}"
+        "if(document.body.getAttribute('data-live')==='1'){schedule();}"
+        "})();"
         "</script>"
     )
-    return "<html><head><title>Iris</title>" + _STYLE + "</head><body>" + body + copy_script + "</body></html>"
+    return (
+        "<html><head><title>Iris</title>"
+        + _STYLE
+        + f'</head><body data-live="{live_flag}" data-sig="{_esc(sig)}">'
+        + body
+        + script
+        + "</body></html>"
+    )
 
 
 def _runs_list(runs, tier: str, show: str) -> str:
@@ -1232,25 +1331,26 @@ def _runs_list(runs, tier: str, show: str) -> str:
     return head + "<table><thead>" + head_row + "</thead><tbody>" + "".join(rows) + "</tbody></table>"
 
 
-def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
-    """The Run detail: header, summary, claim list, and maybe tabs."""
+def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, str, list]:
+    """Build the Run detail body HTML, its status word, and snapshot claims."""
     try:
-        rows = _rows_for(trace_id)
+        rows, claims = _rows_and_claims_for(trace_id)
     except Exception:
-        rows = []
+        rows, claims = [], []
     if not rows:
         tierq = _tier_query(tier)
-        return f'<p>No such Run.</p><p><a href="/{tierq}">Back to runs</a></p>'
+        return f'<p>No such Run.</p><p><a href="/{tierq}">Back to runs</a></p>', "", []
     run_state = states_module.run_state(rows)
-    try:
-        claims = _claims_for(trace_id)
-    except Exception:
-        claims = []
     call_rows = [row for row in rows if _is_call_row(row)]
-    verdict = _run_verdict(trace_id, rows)
-    state_word = states_module.status_word(run_state)
+    verdict = _run_verdict(trace_id, rows, claims=claims)
+    finished = _demo_finished(rows, claims, run_state)
+    state_word = states_module.status_word(run_state, finished=finished)
+    failed_reason = _demo_failed_reason(trace_id, rows)
     label = _run_label(trace_id, rows)
-    summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows))
+    if failed_reason:
+        summary = f"The demo did not finish because of an error. Only {len(claims)} of 3 claims were checked."
+    else:
+        summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows))
     tierq = _tier_query(tier)
     try:
         summary_cost = api_module.summarize_costs(rows)["cost"]
@@ -1259,6 +1359,12 @@ def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
     parts = [f"<h2>{_esc(label)}</h2>", f"<p>{_esc(state_word)}</p>"]
     parts.append(f"<p>Started {_esc(_started_word(rows[0].get('created_at', '')))}</p>")
     parts.append(f"<p>{_esc(summary)}</p>")
+    if failed_reason:
+        parts.append(
+            '<div class="alert-red"><p>'
+            + _esc(f"The demo stopped before finishing: {failed_reason}. Only {len(claims)} of 3 claims were checked.")
+            + "</p></div>"
+        )
     simple = _is_simple(tier)
     if simple:
         parts.append("<h3>What the agent said</h3>")
@@ -1306,7 +1412,19 @@ def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
         )
     parts.append("<p>To check or pause this Run, use the buttons at the top.</p>")
     parts.append(f'<p><a href="/{tierq}">Back to runs</a></p>')
-    return "".join(parts)
+    return "".join(parts), state_word, claims
+
+
+def _build_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, str]:
+    """Build the Run detail body HTML and its status word."""
+    body, state_word, _claims = _render_run_detail(trace_id, tier, state, request)
+    return body, state_word
+
+
+def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
+    """The Run detail: header, summary, claim list, and maybe tabs."""
+    body, _state_word = _build_run_detail(trace_id, tier, state, request)
+    return body
 
 
 @consumer_router.get("/", response_class=HTMLResponse)
@@ -1327,13 +1445,20 @@ def index(
     gone = _tier_gone(tier)
     if gone is not None:
         return gone
+    from appmode import demo as demo_module
+
+    was_running = demo_module.demo_running()
     clean = show if show in ("all", "running", "problems") else "all"
     runs = _collect_runs(show=clean, run=run, dest=dest, verdict=verdict, blocked=blocked)[:100]
     state = _state_of(request)
     top = _running_sentence(runs, state)
     alert = _alert_strip(runs, state, tier, selected="", dismiss=dismiss, estop_control=False)
     body = _runs_list(runs, tier, clean)
-    return _frame("Runs", tier, "runs", top, alert, body)
+    last_err = demo_module.last_demo_error()
+    if not runs and last_err:
+        body = f'<div class="alert-red"><p>Iris could not run the demo: {_esc(last_err)}</p></div>' + body
+    live = was_running or demo_module.demo_running() or any(r["state_word"] == "Running" for r in runs)
+    return _frame("Runs", tier, "runs", top, alert, body, live=live)
 
 
 @consumer_router.get("/runs/{trace_id}", response_class=HTMLResponse)
@@ -1350,11 +1475,16 @@ def run_detail(trace_id: str, tier: str = "", request=None):
     gone = _tier_gone(tier)
     if gone is not None:
         return gone
+    from appmode import demo as demo_module
+
+    was_running = demo_module.demo_running()
     state = _state_of(request) if request is not None else None
-    body = _run_detail_body(trace_id, tier, state, request)
+    body, state_word, claims = _render_run_detail(trace_id, tier, state, request)
     if body.startswith("<p>No such Run.</p>"):
         return HTMLResponse("<html><body>" + body + "</body></html>", status_code=404)
-    return _frame("Run", tier, "runs", "", "", body, selected=trace_id)
+    has_incorrect = any(claim.get("verdict") == "Incorrect" for claim in claims)
+    live = was_running or state_word == "Running" or (has_incorrect and state_word != "Stopped") or demo_module.demo_running()
+    return _frame("Run", tier, "runs", "", "", body, selected=trace_id, live=live)
 
 
 @consumer_router.post("/tools/run-demo")
@@ -1381,27 +1511,22 @@ def run_demo_button(request: Request, tier: str = Form(""), token: str = Form(""
         return _watch_only(request, tier)
     from appmode import demo as demo_module
 
-    if demo_module.demo_running():
+    folder = os.path.dirname(os.path.abspath(api_module.DB_PATH))
+    notebook = os.path.join(folder or ".", "demo-notebook.json")
+    try:
+        demo_module.start_demo_async(state, notebook, interval_seconds=2.0)
+    except demo_module.AlreadyRunning:
         return HTMLResponse(
             "<html><body><p>The demo is already running. Wait for it to finish, then look at its Run.</p>"
             f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
             status_code=409,
         )
-    folder = os.path.dirname(os.path.abspath(api_module.DB_PATH))
-    notebook = os.path.join(folder or ".", "demo-notebook.json")
-    try:
-        demo_module.ensure_folder(notebook)
-    except OSError as exc:
+    except (demo_module.DemoStartError, OSError, sqlite3.Error) as exc:
         return HTMLResponse(
-            "<html><body><p>Iris could not start the demo: the folder for its notebook "
-            f"could not be made ({_esc(exc)}). Make the folder writable, then try again.</p>"
+            f"<html><body><p>Iris could not start the demo: {_esc(exc)}</p>"
             f'<p><a href="/{tierq}">Back to runs</a></p></body></html>',
             status_code=500,
         )
-    thread = threading.Thread(
-        target=demo_module.run_demo, args=(state, notebook), kwargs={"interval_seconds": 2.0}, daemon=True, name="iris-demo"
-    )
-    thread.start()
     return RedirectResponse(_local_target("/" + _tier_query(tier)), status_code=303)
 
 

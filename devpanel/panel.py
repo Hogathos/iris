@@ -1305,23 +1305,8 @@ def run_demo_button(request: Request, tier: str = Form(""), token: str = Form(""
         return _watch_only(request, tier)
     from appmode import demo as demo_module
 
-    if demo_module.demo_running():
-        return HTMLResponse(
-            "<html><body><p>The demo is already running. Wait for it to finish, then look at its Run.</p>"
-            f'<p><a href="/{_tier_query(tier)}">Back to runs</a></p></body></html>',
-            status_code=409,
-        )
     folder = os.path.dirname(os.path.abspath(api_module.DB_PATH))
     notebook = os.path.join(folder or ".", "demo-notebook.json")
-    try:
-        demo_module.ensure_folder(notebook)
-    except OSError as exc:
-        return HTMLResponse(
-            "<html><body><p>Iris could not start the demo: the folder for its notebook "
-            f"could not be made ({_esc(exc)}). Make the folder writable, then try again.</p>"
-            f'<p><a href="/{_tier_query(tier)}">Back to runs</a></p></body></html>',
-            status_code=500,
-        )
     thread = threading.Thread(
         target=demo_module.run_demo, args=(state, notebook), kwargs={"interval_seconds": 2.0}, daemon=True, name="iris-demo"
     )
