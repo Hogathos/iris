@@ -91,7 +91,8 @@ changes.
   `appmode/shell.py` only. The duplicate `"Iris could not start:"`
   prefix in `appmode/__main__.py` is deferred outside this revision
   because `appmode/__main__.py` is not in `approved-plan.txt`.
-- 2026-12-21 (Live display updates): Consumer pages refresh live via
-  in-page sequential `fetch`/DOM sync plus shell navigation rather
-  than adding a new endpoint, preserving the exact 10-route consumer
-  table.
+- 2026-12-21 (Live display updates): The consumer window follows the
+  active Run and updates its displayed claims, summaries, and terminal
+  state live without requiring a manual reload, while preserving the
+  existing consumer surface without adding a new route. Rejected:
+  requiring a manual reload or adding a new consumer endpoint.

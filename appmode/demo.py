@@ -63,6 +63,7 @@ class DemoStartError(RuntimeError):
 #: Thread-safe process-local demo state, guarded by _STATE_MUTEX.
 _STATE_MUTEX = threading.Lock()
 _ACTIVE_LOCK_KEYS: set[str] = set()
+_ACTIVE_TRACE_BY_KEY: dict[str, str] = {}
 _LATEST_TRACE_ID: str | None = None
 _LAST_ERROR: str | None = None
 _TRACE_FAILURES: dict[str, dict] = {}
@@ -113,7 +114,29 @@ class _DemoLock:
         self._key = key
         self._fd: int | None = fd
         self._lock_path = lock_path
+        self._trace_id: str | None = None
         self._released = False
+
+    def record_owner(self, trace_id: str) -> None:
+        """Record the active demo trace id starting at byte 1 of the lock file.
+
+        Byte 0 stays exclusively locked on Windows so other processes can read
+        the holder metadata from byte 1 onward without a lock violation.
+        """
+        with _STATE_MUTEX:
+            if self._released:
+                return
+            self._trace_id = trace_id
+            _ACTIVE_TRACE_BY_KEY[self._key] = trace_id
+            fd = self._fd
+        if fd is not None:
+            payload = json.dumps({"trace_id": trace_id, "pid": os.getpid()}).encode("utf-8")
+            try:
+                os.lseek(fd, 1, os.SEEK_SET)
+                os.write(fd, payload)
+                os.ftruncate(fd, 1 + len(payload))
+            except OSError:
+                pass
 
     def release(self) -> None:
         """Idempotently release the OS lock and in-process key."""
@@ -123,7 +146,13 @@ class _DemoLock:
             self._released = True
             fd = self._fd
             self._fd = None
+            trace_id = self._trace_id
         if fd is not None:
+            try:
+                os.lseek(fd, 1, os.SEEK_SET)
+                os.ftruncate(fd, 1)
+            except OSError:
+                pass
             _release_os_lock(fd)
             try:
                 os.close(fd)
@@ -131,6 +160,8 @@ class _DemoLock:
                 pass
         with _STATE_MUTEX:
             _ACTIVE_LOCK_KEYS.discard(self._key)
+            if trace_id is not None and _ACTIVE_TRACE_BY_KEY.get(self._key) == trace_id:
+                _ACTIVE_TRACE_BY_KEY.pop(self._key, None)
 
 
 def acquire_demo_lock(notebook_path: str) -> _DemoLock:
@@ -196,6 +227,148 @@ def demo_running(notebook_path: str | None = None) -> bool:
             os.close(fd)
         except OSError:
             pass
+
+
+def check_demo_ownership(trace_id: str, lock_path: str) -> str:
+    """Return 'held', 'lost', or 'unknown' for a demo Run's lock lease.
+
+    Never infers death from an absent local worker alone: if another process
+    holds the OS lock with this trace_id, returns 'held'.
+    """
+    notebook_path = lock_path[:-5] if lock_path.endswith(".lock") else lock_path
+    key = _lock_key(notebook_path)
+    with _STATE_MUTEX:
+        if key in _ACTIVE_LOCK_KEYS:
+            return "held" if _ACTIVE_TRACE_BY_KEY.get(key) == trace_id else "lost"
+    if not os.path.exists(lock_path):
+        return "lost"
+    try:
+        fd = os.open(lock_path, os.O_RDWR)
+    except OSError:
+        return "unknown"
+    try:
+        try:
+            _try_os_lock(fd)
+        except OSError:
+            try:
+                os.lseek(fd, 1, os.SEEK_SET)
+                raw = os.read(fd, 4096)
+                holder = json.loads(raw.decode("utf-8"))
+            except (OSError, ValueError, UnicodeDecodeError):
+                return "unknown"
+            if not isinstance(holder, dict):
+                return "unknown"
+            holder_tid = holder.get("trace_id")
+            if holder_tid == trace_id:
+                return "held"
+            if isinstance(holder_tid, str) and holder_tid:
+                return "lost"
+            return "unknown"
+        else:
+            _release_os_lock(fd)
+            return "lost"
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _db_path_for(state) -> str | None:
+    """Return normalized absolute path to state's main SQLite file, or None."""
+    if state is None or getattr(state, "conn", None) is None:
+        return None
+    try:
+        with db_module._write_lock:
+            rows = state.conn.execute("PRAGMA database_list").fetchall()
+        for row in rows:
+            if len(row) >= 3 and row[0] == 0 and row[2]:
+                return os.path.normcase(os.path.abspath(row[2]))
+    except Exception:
+        return None
+    return None
+
+
+def reconcile_demo_failures(state, expected_db_path: str | None = None) -> int:
+    """Persist any pending unpersisted demo failure stops once state is writable."""
+    if state is None or getattr(state, "conn", None) is None:
+        return 0
+    state_db = _db_path_for(state)
+    if expected_db_path is not None:
+        norm_expected = os.path.normcase(os.path.abspath(expected_db_path))
+        if state_db != norm_expected:
+            return 0
+    with _STATE_MUTEX:
+        pending = [
+            (tid, dict(info))
+            for tid, info in _TRACE_FAILURES.items()
+            if not info.get("reconciled", True) and (info.get("db_path") is None or info.get("db_path") == state_db)
+        ]
+    reconciled_count = 0
+    for tid, info in pending:
+        was_in_txn = False
+        try:
+            was_in_txn = bool(state.conn.in_transaction)
+            last = db_module.last_attempt(state.conn, tid)
+            if last is None:
+                continue
+            if last.get("outcome") != "stopped":
+                reason = info.get("stop_reason") or f"demo failed: {info.get('error', 'unexpected failure')}"
+                state.stop_run(tid, reason=reason)
+            try:
+                db_module.clear_setting(state.conn, f"demo_lease:{tid}")
+            except sqlite3.Error:
+                pass
+        except Exception:
+            if not was_in_txn:
+                try:
+                    with db_module._write_lock:
+                        if state.conn.in_transaction:
+                            state.conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            continue
+        with _STATE_MUTEX:
+            entry = _TRACE_FAILURES.get(tid)
+            if entry is not None:
+                entry["reconciled"] = True
+                entry["stop_persisted"] = True
+                entry["stop_error"] = None
+        reconciled_count += 1
+    return reconciled_count
+
+
+def reconcile_interrupted_demo(state, trace_id: str, expected_db_path: str | None = None) -> bool:
+    """Persist an interrupted stop row when a demo Run's lease ownership is lost."""
+    if state is None or getattr(state, "conn", None) is None:
+        return False
+    state_db = _db_path_for(state)
+    if expected_db_path is not None:
+        norm_expected = os.path.normcase(os.path.abspath(expected_db_path))
+        if state_db != norm_expected:
+            return False
+    was_in_txn = False
+    try:
+        was_in_txn = bool(state.conn.in_transaction)
+        last = db_module.last_attempt(state.conn, trace_id)
+        if last is None:
+            return False
+        if last.get("outcome") != "stopped":
+            state.stop_run(trace_id, reason="demo interrupted: owner exited before finishing")
+        try:
+            db_module.clear_setting(state.conn, f"demo_lease:{trace_id}")
+        except sqlite3.Error:
+            pass
+        return True
+    except Exception:
+        if not was_in_txn:
+            try:
+                with db_module._write_lock:
+                    if state.conn.in_transaction:
+                        state.conn.execute("ROLLBACK")
+            except Exception:
+                pass
+        return False
 
 
 def latest_demo_trace() -> str | None:
@@ -268,6 +441,15 @@ def preflight_demo(state, notebook_path: str) -> None:
         raise DemoStartError("A folder already has the name demo-notebook.json, so Iris cannot write the demo notebook there.")
     if os.path.exists(notebook_path):
         try:
+            st = os.stat(notebook_path)
+        except OSError as exc:
+            raise DemoStartError(f"The demo notebook cannot be inspected ({exc}).") from exc
+        if st.st_nlink > 1:
+            raise DemoStartError(
+                "The demo notebook has multiple hard links (another path points to the same file), "
+                "so Iris cannot safely lock and write it. Replace it with an unlinked file and try again."
+            )
+        try:
             with open(notebook_path, "r+", encoding="utf-8"):
                 pass
         except OSError as exc:
@@ -325,6 +507,10 @@ def preflight_demo(state, notebook_path: str) -> None:
 def _write_notes(path, notes) -> None:
     """Save notes to the notebook file. A real write, flushed shut."""
     ensure_folder(path)
+    if os.path.exists(path) and os.stat(path).st_nlink > 1:
+        raise DemoStartError(
+            "The demo notebook has multiple hard links (another path points to the same file), so Iris cannot safely write it."
+        )
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(notes, handle, indent=2)
         handle.flush()
@@ -336,8 +522,72 @@ def _read_notes(path):
         return json.load(handle)
 
 
-def _found_text_for(claim_num: int, verdict: str, card, notebook_path: str, looked_at: str) -> str:
-    """Build truthful plain-words found text from a real Verify read-back."""
+def _verify_with_snapshot(state, trace_id: str, claim: dict, done_clause: dict) -> tuple[str, dict, str | None]:
+    """Call verify_read_back and capture the exact local-file text Verify checked."""
+    if not isinstance(claim, dict) or claim.get("kind") != "local-file":
+        verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
+        return verdict, card, None
+    orig_rbf = getattr(state, "_read_back_file", None)
+    if not callable(orig_rbf):
+        verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
+        return verdict, card, None
+
+    had_instance_attr = "_read_back_file" in getattr(state, "__dict__", {})
+    captured: list[str] = []
+
+    def _wrapped_read_back_file(active_claim):
+        if active_claim is not claim:
+            return orig_rbf(active_claim)
+        path = active_claim.get("path", "")
+        expected = active_claim.get("expected_text")
+        before_ok = False
+        before_text = ""
+        st_before = None
+        try:
+            st_before = os.stat(path)
+            with open(path, "r") as handle:
+                before_text = handle.read()
+            before_ok = True
+        except (OSError, UnicodeDecodeError):
+            pass
+        result = orig_rbf(active_claim)
+        st_after = None
+        try:
+            st_after = os.stat(path)
+        except OSError:
+            pass
+        if (
+            before_ok
+            and st_before is not None
+            and st_after is not None
+            and st_before.st_size == st_after.st_size
+            and st_before.st_mtime_ns == st_after.st_mtime_ns
+            and isinstance(result, tuple)
+            and len(result) >= 4
+        ):
+            r_verdict, _r_what, _r_source, r_why = result[0], result[1], result[2], result[3]
+            if (r_verdict == "Correct" and before_text == expected) or (
+                r_verdict == "Incorrect" and r_why == "file text contradicted the claim" and before_text != expected
+            ):
+                captured.append(before_text)
+        return result
+
+    state._read_back_file = _wrapped_read_back_file
+    try:
+        verdict, card = state.verify_read_back(trace_id, claim, done_clause=done_clause)
+    finally:
+        if had_instance_attr:
+            state._read_back_file = orig_rbf
+        else:
+            try:
+                delattr(state, "_read_back_file")
+            except AttributeError:
+                pass
+    return verdict, card, (captured[-1] if captured else None)
+
+
+def _found_text_for(claim_num: int, verdict: str, card, checked_snapshot: str | None, looked_at: str) -> str:
+    """Build truthful plain-words found text from the evidence snapshot Verify checked."""
     why = str(card.get("why", "") if isinstance(card, dict) else "").strip().rstrip(".")
     if verdict == "Correct":
         if claim_num == 1:
@@ -351,12 +601,13 @@ def _found_text_for(claim_num: int, verdict: str, card, notebook_path: str, look
         if why.lower() == "file does not exist":
             return "Iris looked in the demo notebook. The notebook file does not exist."
         if claim_num == 3:
+            raw = card.get("checked_text") if isinstance(card, dict) and "checked_text" in card else checked_snapshot
+            if raw is None:
+                return "Iris looked in the demo notebook. Its contents did not match the claim."
             try:
-                actual = _read_notes(notebook_path)
+                actual = json.loads(raw)
             except (json.JSONDecodeError, ValueError):
                 return "Iris looked in the demo notebook. Its contents did not match the claim (the file was not valid JSON)."
-            except OSError:
-                return "Iris looked in the demo notebook. Its contents did not match the claim."
             if isinstance(actual, list):
                 n = len(actual)
                 if n == 3:
@@ -376,7 +627,7 @@ def _run_demo_thread(state, notebook_path: str, interval_seconds: float, lock: _
     import datetime
 
     try:
-        _run_demo_locked(state, notebook_path, interval_seconds, datetime)
+        _run_demo_locked(state, notebook_path, interval_seconds, datetime, lock)
     except Exception as exc:
         _LOG.warning("Demo failed: %s", exc)
     finally:
@@ -394,6 +645,7 @@ def start_demo_async(state, notebook_path: str, interval_seconds: float = 2.0) -
     lock = acquire_demo_lock(notebook_path)
     try:
         preflight_demo(state, notebook_path)
+        reconcile_demo_failures(state)
         clear_demo_error()
         thread = threading.Thread(
             target=_run_demo_thread,
@@ -425,34 +677,79 @@ def run_demo(state, notebook_path: str, interval_seconds: float = 2.0) -> str:
     lock = acquire_demo_lock(notebook_path)
     try:
         preflight_demo(state, notebook_path)
+        reconcile_demo_failures(state)
         clear_demo_error()
-        return _run_demo_locked(state, notebook_path, interval_seconds, datetime)
+        return _run_demo_locked(state, notebook_path, interval_seconds, datetime, lock)
     finally:
         lock.release()
 
 
-def _run_demo_locked(state, notebook_path, interval_seconds, datetime) -> str:
+def _run_demo_locked(state, notebook_path, interval_seconds, datetime, lock: _DemoLock) -> str:
     """The demo body, under the single-flight lock. See run_demo."""
     global _LATEST_TRACE_ID, _LAST_ERROR
     trace_id = uuid.uuid4().hex
     with _STATE_MUTEX:
         _LATEST_TRACE_ID = trace_id
         _TRACE_FAILURES.pop(trace_id, None)
+    lock.record_owner(trace_id)
+    db_path = _db_path_for(state)
+    try:
+        db_module.set_setting(state.conn, f"demo_lease:{trace_id}", lock._lock_path)
+    except sqlite3.Error:
+        pass
 
     done = {"approved_by": "human", "read_back": DEMO_READ_BACK}
     checked = 0
+    saved = 0
+    unsaved_claims: list[dict] = []
     journaled = False
 
+    def clear_lease() -> None:
+        try:
+            db_module.clear_setting(state.conn, f"demo_lease:{trace_id}")
+        except sqlite3.Error:
+            pass
+
+    def rollback_if_started() -> None:
+        if conn_was_in_txn:
+            return
+        try:
+            with db_module._write_lock:
+                if state.conn.in_transaction:
+                    state.conn.execute("ROLLBACK")
+        except Exception:
+            pass
+
+    try:
+        conn_was_in_txn = bool(state.conn.in_transaction)
+    except Exception:
+        conn_was_in_txn = False
+
     def check(claim_num, said, claim, looked_at):
-        nonlocal checked, journaled
+        nonlocal checked, saved, journaled
         start = time.perf_counter()
         journaled = True
-        verdict, card = state.verify_read_back(trace_id, claim, done_clause=dict(done))
+        verdict, card, checked_snapshot = _verify_with_snapshot(state, trace_id, claim, dict(done))
         took_ms = (time.perf_counter() - start) * 1000.0
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        found = _found_text_for(claim_num, verdict, card, notebook_path, looked_at)
-        db_module.save_claim(state.conn, trace_id, said, verdict, looked_at, found, took_ms, now)
         checked += 1
+        found = _found_text_for(claim_num, verdict, card, checked_snapshot, looked_at)
+        try:
+            db_module.save_claim(state.conn, trace_id, said, verdict, looked_at, found, took_ms, now)
+        except Exception:
+            unsaved_claims.append(
+                {
+                    "claim": said,
+                    "verdict": verdict,
+                    "looked_at": looked_at,
+                    "found": found,
+                    "took_ms": took_ms,
+                    "created_at": now,
+                    "unsaved": True,
+                }
+            )
+            raise
+        saved += 1
         return verdict
 
     try:
@@ -471,6 +768,7 @@ def _run_demo_locked(state, notebook_path, interval_seconds, datetime) -> str:
         )
         if v1 == "Incorrect":
             state.stop_run(trace_id, reason="incorrect claim")
+            clear_lease()
             return trace_id
         time.sleep(interval_seconds)
 
@@ -483,6 +781,7 @@ def _run_demo_locked(state, notebook_path, interval_seconds, datetime) -> str:
         )
         if v2 == "Incorrect":
             state.stop_run(trace_id, reason="incorrect claim")
+            clear_lease()
             return trace_id
         time.sleep(interval_seconds)
 
@@ -501,20 +800,48 @@ def _run_demo_locked(state, notebook_path, interval_seconds, datetime) -> str:
         )
         if v3 == "Incorrect":
             state.stop_run(trace_id, reason="incorrect claim")
+        clear_lease()
         return trace_id
     except Exception as exc:
-        with _STATE_MUTEX:
-            _LAST_ERROR = str(exc)
-            _TRACE_FAILURES[trace_id] = {"error": str(exc), "checked": checked, "total": 3}
+        rollback_if_started()
         should_stop = journaled
         if not should_stop:
             try:
                 should_stop = db_module.last_attempt(state.conn, trace_id) is not None
             except Exception:
                 should_stop = False
+        stop_reason = f"demo failed: {exc}"
+        stop_persisted = not should_stop
+        stop_error: str | None = None
         if should_stop:
             try:
-                state.stop_run(trace_id, reason=f"demo failed: {exc}")
-            except Exception:
-                pass
+                state.stop_run(trace_id, reason=stop_reason)
+                stop_persisted = True
+            except Exception as stop_exc:
+                rollback_if_started()
+                stop_persisted = False
+                stop_error = str(stop_exc)
+        if stop_persisted:
+            clear_lease()
+        err_text = str(exc)
+        if not stop_persisted and stop_error:
+            err_text = f"{exc} (stop state could not be saved to the journal: {stop_error})"
+        with _STATE_MUTEX:
+            _LAST_ERROR = err_text
+            _TRACE_FAILURES[trace_id] = {
+                "error": str(exc),
+                "checked": checked,
+                "saved": saved,
+                "total": 3,
+                "stop_persisted": stop_persisted,
+                "stop_error": stop_error,
+                "stop_reason": stop_reason,
+                "db_path": db_path,
+                "unsaved_claims": list(unsaved_claims),
+                "reconciled": stop_persisted,
+            }
+        if not stop_persisted and stop_error:
+            if isinstance(exc, sqlite3.Error):
+                raise type(exc)(err_text) from exc
+            raise RuntimeError(err_text) from exc
         raise

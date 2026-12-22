@@ -27,7 +27,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if "--live-probe" not in sys.argv:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox")
 for _proxy_key in ("NO_PROXY", "no_proxy"):
     _seen = [p.strip() for p in os.environ.get(_proxy_key, "").split(",") if p.strip()]
@@ -379,7 +380,7 @@ def _run_state_for(db_path: str, trace_id: str) -> str:
 
 def _save_global_dashboard_state(test_case: unittest.TestCase) -> None:
     old_db = api_module.DB_PATH
-    old_state = dashboard_module.app.state.proxy_state
+    old_state = getattr(dashboard_module.app.state, "proxy_state", None)
     old_token = dashboard_module._server_token
     old_port = dashboard_module._server_port
     test_case.addCleanup(setattr, api_module, "DB_PATH", old_db)
@@ -617,10 +618,6 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
         seen = []
 
         def wrapped_read(pathname):
-            if case == "three_other":
-                notes.write_text(json.dumps(["groceries", "bread", "eggs"], indent=2), encoding="utf-8")
-            elif case == "bad_json":
-                notes.write_text("[invalid", encoding="utf-8")
             return orig_read(pathname)
 
         def wrapped_verify(trace_id, claim, done_clause=None):
@@ -639,11 +636,18 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
                 notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8")
             elif case == "change3" and idx == 3:
                 notes.write_text("[]", encoding="utf-8")
+            elif case == "three_other" and idx == 3:
+                notes.write_text(json.dumps(["groceries", "bread", "eggs"], indent=2), encoding="utf-8")
+            elif case == "bad_json" and idx == 3:
+                notes.write_text("[invalid", encoding="utf-8")
             try:
                 verdict, card = orig_verify(trace_id, claim, done_clause)
             finally:
                 if made_dir and notes.is_dir():
                     notes.rmdir()
+            if case == "restore_after_verify" and idx == 3:
+                # Overwrite with the exact 3 expected notes AFTER Verify returns Incorrect.
+                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8")
             seen.append((verdict, card))
             return verdict, card
 
@@ -734,6 +738,15 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
         self.assertEqual(run_state, "STOPPED")
         self.assertNotIn("Iris could not tell", claims[2]["found"])
         self.assertNotIn("It holds 2 notes, not 3.", claims[2]["found"])
+
+    def test_restoring_expected_notes_after_verify_does_not_corrupt_explanation(self):
+        claims, run_state, _html, plain = self._run_verdict_case("restore_after_verify")
+        self.assertEqual(len(claims), 3)
+        self.assertEqual(claims[2]["verdict"], "Incorrect")
+        self.assertEqual(run_state, "STOPPED")
+        self.assertEqual(claims[2]["found"], "Iris looked in the demo notebook. It holds 2 notes, not 3.")
+        self.assertNotIn("3 notes, but their contents did not match", claims[2]["found"])
+        self.assertNotIn("3 notes, but their contents did not match", plain)
 
 
 class FirstRunBadStatesTest(unittest.TestCase):
@@ -889,15 +902,437 @@ class FirstRunBadStatesTest(unittest.TestCase):
 
 # ---------------------------------------------------------------------------
 # Phase 1b live-surface & reproducing tests (Items 1, 2, 6, 7, live Item 8)
+# Tracked inline live probe (R5) — no dependency on ignored build/ directory.
 # ---------------------------------------------------------------------------
 
-_LIVE_PROBE_PATH = Path(__file__).resolve().parent.parent / "build" / "iris-demo-revision-20261216" / "live_probe.py"
+import gc  # noqa: E402
+import shutil  # noqa: E402
+
+_LIVE_PROBE_CASES = (
+    "fresh",
+    "zero",
+    "web",
+    "webcrash",
+    "crash",
+    "double",
+    "doublecrash",
+    "webreadonly",
+    "webrodb",
+    "manual",
+    "retrycrash",
+)
+
+
+def _cleanup_probe_dir(path: str, retries: int = 8) -> None:
+    """Remove a probe temp dir, retrying briefly while WebView2 releases lockfile."""
+    for _ in range(retries):
+        shutil.rmtree(path, ignore_errors=True)
+        if not os.path.exists(path):
+            return
+        time.sleep(0.15)
+
+
+def _run_live_probe_case(case: str, temp_dir: str) -> dict:
+    """Execute one off-desktop QWebView/WebView2 live probe case."""
+    from PySide6.QtWidgets import QApplication
+
+    import db as storage
+
+    start = time.monotonic()
+    db_path = Path(temp_dir) / "attempts.db"
+    notes = db_path.with_name("demo-notebook.json")
+    os.environ["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(temp_dir, "webview")
+
+    http_events: list[dict] = []
+    timeline: list[dict] = []
+
+    def elapsed() -> float:
+        return round(time.monotonic() - start, 3)
+
+    def note(event: str, detail=None) -> None:
+        entry = {"t": elapsed(), "event": event}
+        if detail is not None:
+            entry["detail"] = detail
+        timeline.append(entry)
+        print(f"[{entry['t']:6.3f}s] {case} {event}: {detail if detail is not None else ''}", flush=True)
+
+    @dashboard_module.app.middleware("http")
+    async def _record_http(request, call_next):
+        response = await call_next(request)
+        evt = {
+            "t": elapsed(),
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+        }
+        http_events.append(evt)
+        note("HTTP", f"{evt['method']} {evt['path']} -> {evt['status_code']}")
+        return response
+
+    def read_claims() -> list[dict]:
+        if not db_path.exists():
+            return []
+        try:
+            if db_path.stat().st_size == 0:
+                return []
+        except OSError:
+            return []
+        uri = f"file:{db_path.as_posix()}?mode=ro"
+        try:
+            with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute("SELECT trace_id, verdict, found FROM claims ORDER BY id").fetchall()
+                return [{"trace_id": r["trace_id"], "verdict": r["verdict"], "found": r["found"]} for r in rows]
+        except sqlite3.Error:
+            return []
+
+    def read_attempt_reasons() -> list[dict]:
+        if not db_path.exists():
+            return []
+        uri = f"file:{db_path.as_posix()}?mode=ro"
+        try:
+            with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute("SELECT trace_id, status, reason FROM attempts ORDER BY id").fetchall()
+                return [{"trace_id": r["trace_id"], "status": r["status"], "reason": r["reason"]} for r in rows]
+        except sqlite3.Error:
+            return []
+
+    def iris_demo_threads_alive() -> bool:
+        return any(t.name == "iris-demo" and t.is_alive() for t in threading.enumerate())
+
+    def summarize_runs(window) -> list[dict]:
+        out = []
+        for run in window._runs_now():
+            rows = run.get("rows") or []
+            out.append(
+                {
+                    "trace_id": run["trace_id"],
+                    "prefix": run["trace_id"][:8],
+                    "state": run.get("state"),
+                    "state_word": run.get("state_word"),
+                    "verdict": run.get("verdict"),
+                    "last_reason": rows[-1].get("reason") if rows else None,
+                }
+            )
+        return out
+
+    app = QApplication.instance() or QApplication([])
+
+    def pump(seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+
+    def wait_until(predicate, timeout: float, label: str, required: bool = True) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return True
+            app.processEvents()
+            time.sleep(0.02)
+        if required:
+            raise TimeoutError(f"Timed out after {timeout:.1f}s waiting for {label} (case={case})")
+        return False
+
+    def js(window, code: str, timeout: float = 3.0):
+        holder: list = []
+
+        def _cb(*args):
+            holder.append(args[0] if args else None)
+
+        try:
+            window.view.runJavaScript(code, _cb)
+        except Exception as exc:
+            return f"__JS_ERROR__:{exc!r}"
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if holder:
+                return holder[0]
+            app.processEvents()
+            time.sleep(0.01)
+        return "__JS_TIMEOUT__"
+
+    def snap(window, label: str) -> dict:
+        body_text = js(window, "document.body ? document.body.innerText : ''")
+        if not isinstance(body_text, str):
+            body_text = "" if body_text is None else str(body_text)
+        claims = read_claims()
+        worker_err = getattr(window._demo_worker, "error", None)
+        data = {
+            "label": label,
+            "t": elapsed(),
+            "url": window.view.url().toString(),
+            "status_text": window._status_text.text(),
+            "status_visible": window._status_text.isVisible(),
+            "verify_enabled": window.verify_button.isEnabled(),
+            "worker_running": window._demo_worker.is_running(),
+            "worker_error": repr(worker_err) if worker_err is not None else None,
+            "demo_running_lock": demo_module.demo_running(),
+            "claims": claims,
+            "verdicts": [c["verdict"] for c in claims],
+            "body_text": body_text,
+        }
+        note(
+            f"SNAP:{label}",
+            {
+                "url": data["url"],
+                "status_text": data["status_text"],
+                "verdicts": data["verdicts"],
+                "worker_running": data["worker_running"],
+                "worker_error": data["worker_error"],
+                "lock": data["demo_running_lock"],
+                "verify_enabled": data["verify_enabled"],
+                "body_excerpt": body_text.replace("\n", " | ")[:240],
+            },
+        )
+        return data
+
+    def extract_trace_id(url_text: str) -> str | None:
+        parsed = shell_module._run_from_url(url_text)
+        if parsed:
+            return parsed
+        match = re.search(r"/runs/([0-9a-fA-F-]+)", url_text)
+        return match.group(1) if match else None
+
+    if case == "zero":
+        db_path.touch()
+    if case == "webrodb":
+        storage.init_db(str(db_path)).close()
+        db_path.chmod(stat.S_IREAD)
+    if "readonly" in case:
+        notes.write_text("[]", encoding="utf-8")
+        notes.chmod(stat.S_IREAD)
+
+    panel_port = _free_port()
+    proxy_port = _free_port()
+    controller = shell_module.AppController(
+        db_path=str(db_path),
+        proxy_port=proxy_port,
+        panel_port=panel_port,
+        instance_name=f"iris-probe-{case}-{panel_port}",
+    )
+    if not controller.start():
+        raise RuntimeError(f"AppController failed to start: {controller.start_error}")
+
+    window = shell_module.IrisWindow(controller)
+    window.move(-30000, -30000)
+    window.show()
+
+    result: dict = {
+        "case": case,
+        "qt_qpa_platform": os.environ.get("QT_QPA_PLATFORM"),
+        "panel_port": panel_port,
+        "http_events": http_events,
+        "timeline": timeline,
+    }
+
+    try:
+        wait_until(lambda: window._demo_button.isVisible(), timeout=12.0, label="demo button visible")
+        # Warm up WebView2 before clicking so cold-start does not swallow the claim-1 live window.
+        wait_until(
+            lambda: js(window, "document.readyState") == "complete",
+            timeout=8.0,
+            label="initial WebView2 readyState complete",
+            required=False,
+        )
+        pump(0.4)
+        result["welcome"] = {
+            "demo_button_visible": window._demo_button.isVisible(),
+            "demo_button_text": window._demo_button.text(),
+            "view_title": window.view.title(),
+        }
+        note("WELCOME", result["welcome"])
+
+        if case.startswith("web"):
+            window._skip_link.click()
+            wait_until(
+                lambda: js(window, "Boolean(document.querySelector('form[action=\"/tools/run-demo\"] button'))") is True,
+                timeout=12.0,
+                label="web run-demo button in DOM",
+            )
+            result["before_click"] = snap(window, "before_click")
+            click_res = js(
+                window,
+                "var b = document.querySelector('form[action=\"/tools/run-demo\"] button'); "
+                "if (b) { b.click(); 'clicked'; } else { 'missing'; }",
+            )
+            note("WEB_CLICK", click_res)
+            if click_res != "clicked":
+                raise RuntimeError(f"Failed to click web run-demo button: {click_res!r}")
+            wait_until(
+                lambda: any(e["method"] == "POST" and e["path"] == "/tools/run-demo" for e in http_events),
+                timeout=12.0,
+                label="POST /tools/run-demo",
+            )
+            pump(0.15)
+        else:
+            window._demo_button.click()
+            note("NATIVE_CLICK", "clicked")
+
+        is_refusal_case = case in ("webreadonly", "webrodb")
+        if not is_refusal_case:
+            wait_until(lambda: len(read_claims()) >= 1, timeout=15.0, label="first claim recorded")
+            wait_until(
+                lambda: "groceries" in str(js(window, "document.body ? document.body.innerText : ''") or ""),
+                timeout=4.0,
+                label="first claim painted live",
+                required=False,
+            )
+            result["during_claim_1"] = snap(window, "during_claim_1")
+            result["during_run"] = result["during_claim_1"]
+
+            if "double" in case:
+                window.menuBar().actions()[0].menu().actions()[0].trigger()
+                status_after_menu = window._status_text.text()
+                result["status_after_menu"] = status_after_menu
+                note("AFTER_DOUBLE_MENU", status_after_menu)
+                result["after_double_menu"] = snap(window, "after_double_menu")
+
+            if "crash" in case:
+                wait_until(
+                    lambda: len(read_claims()) >= 1 and notes.exists(),
+                    timeout=10.0,
+                    label="claim 1 and notebook before chmod",
+                )
+                notes.chmod(stat.S_IREAD)
+                result["made_readonly_t"] = elapsed()
+                note("MADE_READONLY", str(notes))
+
+            wait_until(lambda: len(read_claims()) >= 2, timeout=10.0, label="second claim recorded")
+            wait_until(
+                lambda: "weather service" in str(js(window, "document.body ? document.body.innerText : ''") or ""),
+                timeout=4.0,
+                label="second claim painted live",
+                required=False,
+            )
+            result["during_claim_2"] = snap(window, "during_claim_2")
+
+        wait_until(
+            lambda: (
+                (not demo_module.demo_running()) and (not window._demo_worker.is_running()) and (not iris_demo_threads_alive())
+            ),
+            timeout=20.0,
+            label="demo worker completion",
+        )
+        pump(1.2)
+
+        result["pre_reload"] = snap(window, "pre_reload")
+        result["pre_reload_runs"] = summarize_runs(window)
+        result["post_run_demo_statuses"] = [
+            e["status_code"] for e in http_events if e["method"] == "POST" and e["path"] == "/tools/run-demo"
+        ]
+
+        if case == "retrycrash":
+            result["pre_reload_after_crash"] = result["pre_reload"]
+            result["crash_runs"] = result["pre_reload_runs"]
+
+        window.view.reload()
+        pump(1.0)
+        wait_until(
+            lambda: js(window, "document.readyState") == "complete",
+            timeout=8.0,
+            label="post-reload readyState complete",
+            required=False,
+        )
+        pump(0.3)
+        result["post_reload"] = snap(window, "post_reload")
+
+        if case == "manual":
+            verify_enabled_before = window.verify_button.isEnabled()
+            result["verify_enabled_before"] = verify_enabled_before
+            window._ask_words = lambda: demo_module.DEMO_READ_BACK
+            trace_id = extract_trace_id(window.view.url().toString())
+            result["manual_trace_id"] = trace_id
+
+            if verify_enabled_before:
+                window.verify_button.click()
+                pump(0.45)
+                result["status_after_button_click"] = window._status_text.text()
+                result["after_button_click"] = snap(window, "after_button_click")
+
+            if trace_id:
+                window._on_verify_for(trace_id)
+                pump(0.45)
+
+            result["status_after_verify"] = window._status_text.text()
+            result["claims_after_verify"] = read_claims()
+            result["journal_reasons_after_verify"] = read_attempt_reasons()
+            result["runs_after_verify"] = summarize_runs(window)
+            result["after_verify"] = snap(window, "after_verify")
+
+        if case == "retrycrash":
+            old_trace_ids = {c["trace_id"] for c in read_claims()}
+            result["old_trace_ids"] = sorted(old_trace_ids)
+            _restore_writable(notes)
+            window.menuBar().actions()[0].menu().actions()[0].trigger()
+            note("RETRY_MENU_TRIGGERED", "Iris > Run the demo")
+
+            wait_until(
+                lambda: (
+                    window._demo_worker.is_running()
+                    or demo_module.demo_running()
+                    or bool({c["trace_id"] for c in read_claims()} - old_trace_ids)
+                ),
+                timeout=10.0,
+                label="retry worker start",
+            )
+            wait_until(
+                lambda: (
+                    (not demo_module.demo_running())
+                    and (not window._demo_worker.is_running())
+                    and (not iris_demo_threads_alive())
+                ),
+                timeout=20.0,
+                label="retry worker completion",
+            )
+            pump(1.2)
+            result["pre_reload_after_retry"] = snap(window, "pre_reload_after_retry")
+            result["retry_runs"] = summarize_runs(window)
+            all_new_ids = sorted({c["trace_id"] for c in read_claims()} - old_trace_ids)
+            result["new_trace_ids"] = all_new_ids
+
+        return result
+    finally:
+        _restore_writable(notes)
+        _restore_writable(db_path)
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        try:
+            window.close()
+        except Exception as exc:
+            note("TEARDOWN_WINDOW_ERR", repr(exc))
+        try:
+            controller.stop()
+        except Exception as exc:
+            note("TEARDOWN_CTRL_ERR", repr(exc))
+        wait_until(lambda: not iris_demo_threads_alive(), timeout=5.0, label="iris-demo exit", required=False)
+        pump(0.4)
+        gc.collect()
+        pump(0.2)
+
+
+def _live_probe_main(argv: list[str]) -> int:
+    if len(argv) < 1 or argv[0] not in _LIVE_PROBE_CASES:
+        print(f"Usage: {__file__} --live-probe <{'|'.join(_LIVE_PROBE_CASES)}> [temp_dir]", file=sys.stderr)
+        return 2
+    case = argv[0]
+    if len(argv) >= 2:
+        payload = _run_live_probe_case(case, argv[1])
+        gc.collect()
+    else:
+        td = tempfile.mkdtemp(prefix=f"iris-live-{case}-")
+        try:
+            payload = _run_live_probe_case(case, td)
+            gc.collect()
+        finally:
+            _cleanup_probe_dir(td)
+    print("PROBE_JSON:" + json.dumps(payload, ensure_ascii=False), flush=True)
+    return 0
 
 
 def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
     """Run one off-desktop live QWebView/WebView2 probe in a clean child process."""
-    if not _LIVE_PROBE_PATH.is_file():
-        raise AssertionError(f"Live probe script missing: {_LIVE_PROBE_PATH}")
     env = os.environ.copy()
     env.pop("QT_QPA_PLATFORM", None)
     env["PYTHONIOENCODING"] = "utf-8"
@@ -910,7 +1345,7 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
         env[key] = ",".join(seen)
     repo_root = str(Path(__file__).resolve().parent.parent)
     proc = subprocess.run(
-        [sys.executable, "-u", str(_LIVE_PROBE_PATH), case],
+        [sys.executable, "-u", str(Path(__file__).resolve()), "--live-probe", case],
         cwd=repo_root,
         env=env,
         capture_output=True,
@@ -921,7 +1356,7 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
     )
     if proc.returncode != 0:
         raise AssertionError(
-            f"live_probe.py {case!r} exited {proc.returncode}\n"
+            f"live probe {case!r} exited {proc.returncode}\n"
             f"--- STDERR ---\n{proc.stderr[-2500:]}\n"
             f"--- STDOUT ---\n{proc.stdout[-2500:]}"
         )
@@ -929,7 +1364,7 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
         if line.startswith("PROBE_JSON:"):
             return json.loads(line[len("PROBE_JSON:") :])
     raise AssertionError(
-        f"live_probe.py {case!r} produced no PROBE_JSON line\n"
+        f"live probe {case!r} produced no PROBE_JSON line\n"
         f"--- STDERR ---\n{proc.stderr[-2500:]}\n"
         f"--- STDOUT ---\n{proc.stdout[-2500:]}"
     )
@@ -947,11 +1382,50 @@ def _index_row_text(html_body: str, trace_id: str) -> str:
     return " ".join(_html.unescape(re.sub(r"<[^>]*>", " ", match.group(0))).split())
 
 
+def _assert_during_run_painted(test_case: unittest.TestCase, data: dict, case: str) -> None:
+    """R6: assert painted claim-1 and claim-2 rows, summaries, status, and footer timing while active."""
+    c1 = data["during_claim_1"]
+    test_case.assertTrue(
+        c1["worker_running"] or c1["demo_running_lock"], f"[{case}] claim 1 not captured while active: {c1!r}"
+    )
+    test_case.assertEqual(c1["verdicts"], ["Correct"], f"[{case}] claim 1 journal mismatch: {c1['verdicts']!r}")
+    body1 = c1["body_text"]
+    test_case.assertIn("Running", body1, f"[{case}] claim 1 missing Running: {body1!r}")
+    test_case.assertIn(
+        "The agent is working. Every claim so far is Correct.",
+        body1,
+        f"[{case}] claim 1 summary mismatch: {body1!r}",
+    )
+    test_case.assertIn("groceries", body1, f"[{case}] claim 1 row missing: {body1!r}")
+    test_case.assertIn("Correct", body1, f"[{case}] claim 1 verdict missing: {body1!r}")
+    test_case.assertNotIn("weather service", body1, f"[{case}] claim 1 sample already shows claim 2: {body1!r}")
+    test_case.assertNotIn("That was the demo", body1, f"[{case}] premature footer during claim 1: {body1!r}")
+
+    c2 = data["during_claim_2"]
+    test_case.assertTrue(
+        c2["worker_running"] or c2["demo_running_lock"], f"[{case}] claim 2 not captured while active: {c2!r}"
+    )
+    test_case.assertEqual(c2["verdicts"], ["Correct", "Unverified"], f"[{case}] claim 2 journal mismatch: {c2['verdicts']!r}")
+    body2 = c2["body_text"]
+    test_case.assertIn("Running", body2, f"[{case}] claim 2 missing Running: {body2!r}")
+    test_case.assertIn(
+        "The agent is working. Iris could not check every claim.",
+        body2,
+        f"[{case}] claim 2 summary mismatch: {body2!r}",
+    )
+    test_case.assertIn("groceries", body2, f"[{case}] claim 2 missing claim 1 row: {body2!r}")
+    test_case.assertIn("weather service", body2, f"[{case}] claim 2 row missing: {body2!r}")
+    test_case.assertIn("Unverified", body2, f"[{case}] claim 2 verdict missing: {body2!r}")
+    test_case.assertNotIn("3 notes", body2, f"[{case}] claim 2 sample already shows claim 3: {body2!r}")
+    test_case.assertNotIn("That was the demo", body2, f"[{case}] premature footer during claim 2: {body2!r}")
+
+
 class LiveWindowTruthfulnessTest(unittest.TestCase):
     """Item 1: live QWebView must reflect all 3 claims and Stopped without reload."""
 
     def _assert_completed_demo_live(self, case: str) -> None:
         data = _run_live_probe(case)
+        _assert_during_run_painted(self, data, case)
         pre = data["pre_reload"]
         body = pre["body_text"]
         status = pre["status_text"]
@@ -965,6 +1439,7 @@ class LiveWindowTruthfulnessTest(unittest.TestCase):
             "Incorrect",
             "Stopped",
             "Iris stopped this Run. A claim was Incorrect.",
+            "That was the demo",
         ):
             self.assertIn(expected, body, f"[{case}] pre-reload body missing {expected!r}: {body!r}")
         self.assertNotIn("Every claim so far is Correct.", body, f"[{case}] pre-reload body stayed stale: {body!r}")
@@ -986,6 +1461,7 @@ class LiveFailureSurfacingTest(unittest.TestCase):
 
     def _assert_crash_surfaced(self, case: str) -> None:
         data = _run_live_probe(case)
+        _assert_during_run_painted(self, data, case)
         pre = data["pre_reload"]
         body = pre["body_text"]
         body_lower = body.lower()
@@ -994,7 +1470,9 @@ class LiveFailureSurfacingTest(unittest.TestCase):
 
         self.assertNotIn("Every claim so far is Correct.", body, f"[{case}] stale body: {body!r}")
         self.assertNotIn("Running", body, f"[{case}] body still shows Running: {body!r}")
+        self.assertNotIn("That was the demo", body, f"[{case}] footer shown after failure: {body!r}")
         self.assertIn("Stopped", body, f"[{case}] body must show Stopped: {body!r}")
+        self.assertIn("Only 2 of 3 claims were checked.", body, f"[{case}] notebook fault must say 2 checked: {body!r}")
         self.assertTrue(
             any(tok in body_lower for tok in ("fail", "permission", "denied", "could not")),
             f"[{case}] body missing failure notice: {body!r}",
@@ -1013,22 +1491,26 @@ class LiveFailureSurfacingTest(unittest.TestCase):
 
     def test_live_window_double_press_clears_already_running_on_completion(self):
         data = _run_live_probe("double")
+        _assert_during_run_painted(self, data, "double")
         pre = data["pre_reload"]
         status = pre["status_text"]
         body = pre["body_text"]
 
         self.assertNotIn("The demo is already running.", status, f"stale already-running status: {status!r}")
         self.assertIn("Stopped", body, f"body missing Stopped: {body!r}")
+        self.assertIn("That was the demo", body, f"completed body missing footer: {body!r}")
         for expected in ("groceries", "weather service", "3 notes"):
             self.assertIn(expected, body, f"body missing {expected!r}: {body!r}")
 
     def test_live_window_double_press_crash_shows_error_not_already_running(self):
         data = _run_live_probe("doublecrash")
+        _assert_during_run_painted(self, data, "doublecrash")
         pre = data["pre_reload"]
         status = pre["status_text"]
         status_lower = status.lower()
 
         self.assertNotIn("The demo is already running.", status, f"stale already-running status: {status!r}")
+        self.assertNotIn("That was the demo", pre["body_text"], f"footer shown after failure: {pre['body_text']!r}")
         self.assertTrue(
             any(tok in status_lower for tok in ("permission", "denied", "did not run")),
             f"status missing crash error: {status!r}",
@@ -1053,20 +1535,32 @@ class LiveFailureSurfacingTest(unittest.TestCase):
             trace_ids = _trace_ids_in_db(db_path)
             self.assertEqual(len(trace_ids), 1)
             detail = client.get(f"/runs/{trace_ids[0]}?tier=simple")
+            index_resp = client.get("/?tier=simple")
         self.assertEqual(detail.status_code, 200)
         plain = _plain_text(detail.text)
         plain_lower = plain.lower()
         self.assertIn("Stopped", plain, f"expected Stopped on mid-claim crash: {plain!r}")
         self.assertNotIn("Paused", plain, f"mid-claim crash must not stay Paused: {plain!r}")
         self.assertNotIn("Running", plain, f"mid-claim crash must not stay Running: {plain!r}")
+        self.assertNotIn("That was the demo", plain, f"footer shown after mid-claim insert failure: {plain!r}")
         self.assertTrue(
             any(tok in plain_lower for tok in ("fail", "could not", "error", "refused", "incomplete")),
             f"expected failure notice on mid-claim crash: {plain!r}",
         )
+        self.assertIn("3 of 3 claims were checked", plain, f"expected 3 checked count: {plain!r}")
+        self.assertIn("2 of 3 claims were saved", plain, f"expected 2 saved count: {plain!r}")
+        self.assertIn("3 notes", plain, f"expected unsaved third claim row on detail view: {plain!r}")
+        self.assertIn("Incorrect", plain, f"expected preserved Incorrect verdict on detail view: {plain!r}")
         self.assertTrue(
-            any(tok in plain_lower for tok in ("2 of 3", "2/3")),
-            f"expected partial claims indicator (2 of 3): {plain!r}",
+            "not saved" in plain_lower or "could not be saved" in plain_lower,
+            f"expected lost-row disclosure on detail view: {plain!r}",
         )
+        self.assertEqual(index_resp.status_code, 200)
+        row_text = _index_row_text(index_resp.text, trace_ids[0])
+        self.assertIn("Stopped", row_text, f"run list row not Stopped: {row_text!r}")
+        self.assertIn("Incorrect", row_text, f"run list row lost Incorrect outcome: {row_text!r}")
+        self.assertNotIn("Unverified", row_text, f"run list row downgraded Incorrect to Unverified: {row_text!r}")
+        self.assertNotIn("Running", row_text, f"run list row still Running: {row_text!r}")
 
 
 class ManualVerifySeparationTest(unittest.TestCase):
@@ -1160,7 +1654,7 @@ class RetryAfterCrashTest(unittest.TestCase):
             f"window did not navigate to new retry Run {new_tid}: {after_retry['url']!r}",
         )
         body = after_retry["body_text"]
-        for expected in ("Stopped", "groceries", "weather service", "3 notes"):
+        for expected in ("Stopped", "groceries", "weather service", "3 notes", "That was the demo"):
             self.assertIn(expected, body, f"retry view missing {expected!r}: {body!r}")
 
     def test_web_crash_then_retry_marks_old_run_stopped_on_index(self):
@@ -1232,5 +1726,235 @@ class LiveBadStateRefusalTest(unittest.TestCase):
         )
 
 
+class ClosedSpecRepairTest(unittest.TestCase):
+    """Focused self-checks for closed-spec repairs R1-A, R1-B, and R3."""
+
+    def test_query_only_mid_run_reaches_terminal_stopped_discloses_persistence_failure_and_reconciles(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        self.addCleanup(_wait_demo_threads_exit)
+        client, token = _setup_dashboard_client(self, db_path, state)
+        notebook = os.path.join(tmp.name, "demo-notebook.json")
+
+        from PySide6.QtCore import QUrl
+
+        _app()
+        window = shell_module.IrisWindow(_Controller(db_path, state))
+        self.addCleanup(window.close)
+
+        demo_module.start_demo_async(state, notebook, interval_seconds=0.3)
+        _wait_until(lambda: len(_verdicts(db_path)) == 1, timeout=15)
+        with db_module._write_lock:
+            state.conn.execute("PRAGMA query_only=ON")
+        _wait_demo_threads_exit()
+
+        trace_ids = _trace_ids_in_db(db_path)
+        self.assertEqual(len(trace_ids), 1)
+        tid = trace_ids[0]
+
+        with client:
+            detail = client.get(f"/runs/{tid}?tier=simple")
+            index_resp = client.get("/?tier=simple")
+            reload_detail = client.get(f"/runs/{tid}?tier=simple")
+
+        plain = _plain_text(detail.text)
+        self.assertIn("Stopped", plain, f"detail must be terminal Stopped: {plain!r}")
+        self.assertNotIn("Running", plain, f"detail must never show Running after exit: {plain!r}")
+        self.assertIn("Only 1 of 3 claims were checked", plain, f"expected 1 checked: {plain!r}")
+        self.assertIn("could not save", plain.lower(), f"persistence failure not disclosed on detail: {plain!r}")
+        self.assertNotIn("That was the demo", plain, f"footer shown on failed run: {plain!r}")
+
+        reload_plain = _plain_text(reload_detail.text)
+        self.assertIn("Stopped", reload_plain, f"reloaded detail must remain Stopped: {reload_plain!r}")
+        self.assertNotIn("Running", reload_plain, f"reloaded detail regressed to Running: {reload_plain!r}")
+
+        idx_plain = _plain_text(index_resp.text)
+        row_text = _index_row_text(index_resp.text, tid)
+        self.assertIn("Stopped", row_text, f"list row must be Stopped: {row_text!r}")
+        self.assertNotIn("Running", row_text, f"list row must not be Running: {row_text!r}")
+        self.assertIn("Unverified", row_text, f"list row must not stay Correct: {row_text!r}")
+        self.assertNotIn("Correct", row_text, f"list row must not report Correct on partial failure: {row_text!r}")
+        self.assertIn("could not save", idx_plain.lower(), f"persistence failure not disclosed on list: {idx_plain!r}")
+
+        # Native controls must agree with detail view and run list.
+        window.view.setUrl(QUrl(f"http://127.0.0.1:8191/runs/{tid}?tier=simple"))
+        window._refresh_all()
+        self.assertFalse(window.verify_button.isEnabled(), "Verify must be disabled on failed Run")
+        self.assertFalse(window.pause_button.isEnabled(), "Pause must be disabled on failed Run")
+        self.assertFalse(window._running_now(), "window must not report any Run as running")
+        sentence = window._status_sentence()
+        self.assertNotIn("1 Run is running.", sentence, f"status still says running: {sentence!r}")
+        self.assertTrue(
+            "could not save" in sentence.lower() or "did not run" in sentence.lower(),
+            f"status missing failure disclosure: {sentence!r}",
+        )
+
+        # Once journal becomes writable again, reconcile stored state and retry cleanly.
+        with db_module._write_lock:
+            state.conn.execute("PRAGMA query_only=OFF")
+        with client:
+            retry_resp = client.post("/tools/run-demo", data={"tier": "simple", "token": token})
+            self.assertEqual(retry_resp.status_code, 303)
+            _wait_until(
+                lambda: len([c for c in _verdicts(db_path) if c["trace_id"] != tid]) == 3,
+                timeout=15,
+            )
+            _wait_demo_threads_exit()
+            after_idx = client.get("/?tier=simple")
+
+        self.assertEqual(_run_state_for(db_path, tid), "STOPPED", "old trace not reconciled to STOPPED in SQLite")
+        old_row_after = _index_row_text(after_idx.text, tid)
+        self.assertIn("Stopped", old_row_after)
+        self.assertNotIn("Running", old_row_after)
+        self.assertNotIn("Running", _plain_text(after_idx.text).replace("Show: All Running Problems", ""))
+
+    def test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        a_db = root / "a.db"
+        notes = root / "demo-notebook.json"
+        repo_root = str(Path(__file__).resolve().parent.parent)
+
+        child_code = (
+            "import os, sys; "
+            f"sys.path.insert(0, {repo_root!r}); "
+            "from appmode import shell; "
+            "c = shell.AppController(db_path=sys.argv[1], panel_port=int(sys.argv[2]), "
+            "proxy_port=int(sys.argv[3]), instance_name='iris-exit-test'); "
+            "assert c.start(), c.start_error; "
+            "print(c.panel_port, flush=True); "
+            "line = sys.stdin.readline(); "
+            "os._exit(23) if line.strip() == 'exit' else c.stop()\n"
+        )
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        for key in ("NO_PROXY", "no_proxy"):
+            seen = [p.strip() for p in env.get(key, "").split(",") if p.strip()]
+            for host in ("127.0.0.1", "localhost"):
+                if host not in seen:
+                    seen.append(host)
+            env[key] = ",".join(seen)
+
+        panel_port = _free_port()
+        proxy_port = _free_port()
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", child_code, str(a_db), str(panel_port), str(proxy_port)],
+            cwd=repo_root,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line.isdigit(), f"child failed to start: {line!r}")
+            port = int(line)
+            data = _fetch_form_data(port)
+            status, _body = _http_call(port, data)
+            self.assertEqual(status, 303)
+            _wait_until(lambda: len(_verdicts(str(a_db))) >= 1, timeout=15)
+            tid = _trace_ids_in_db(str(a_db))[0]
+
+            # Negative control: while child A holds the lock, an observer with NO local worker
+            # must NOT mark the run interrupted — it must still read Running.
+            _save_global_dashboard_state(self)
+            api_module.DB_PATH = str(a_db)
+            dashboard_module.app.state.proxy_state = None
+            live_runs = {r["trace_id"]: r for r in dashboard_module._collect_runs()}
+            self.assertEqual(live_runs[tid]["state_word"], "Running")
+            live_detail = dashboard_module.run_detail(tid, tier="simple", request=_panel_request(None, 8191))
+            live_html = live_detail if isinstance(live_detail, str) else live_detail.body.decode("utf-8", errors="replace")
+            self.assertIn("Running", _plain_text(live_html))
+            self.assertNotIn("interrupted", _plain_text(live_html).lower())
+
+            # Abrupt exit via os._exit(23) releases the OS lock without writing a stop row.
+            proc.stdin.write("exit\n")
+            proc.stdin.flush()
+            proc.wait(timeout=10)
+            self.assertEqual(proc.returncode, 23)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream and not stream.closed:
+                    stream.close()
+
+        self.assertFalse(demo_module.demo_running(str(notes)), "OS lock was not released after os._exit")
+
+        # Reopen A's journal: ownership is now known lost -> shows interrupted and reconciles.
+        reopened = proxy_module.ProxyState(str(a_db))
+        self.addCleanup(reopened.conn.close)
+        _save_global_dashboard_state(self)
+        api_module.DB_PATH = str(a_db)
+        dashboard_module.app.state.proxy_state = reopened
+
+        runs_after = {r["trace_id"]: r for r in dashboard_module._collect_runs()}
+        self.assertEqual(runs_after[tid]["state"], "STOPPED")
+        self.assertEqual(runs_after[tid]["state_word"], "Stopped (interrupted)")
+        self.assertEqual(runs_after[tid]["verdict"], "Unverified")
+
+        detail_after = dashboard_module.run_detail(tid, tier="simple", request=_panel_request(reopened, 8191))
+        html_after = detail_after if isinstance(detail_after, str) else detail_after.body.decode("utf-8", errors="replace")
+        plain_after = _plain_text(html_after)
+        self.assertIn("Stopped (interrupted)", plain_after)
+        self.assertNotIn(">Running<", html_after)
+        self.assertIn("interrupted", plain_after.lower())
+        self.assertNotIn("That was the demo", plain_after)
+        self.assertEqual(_run_state_for(str(a_db), tid), "STOPPED")
+
+        from PySide6.QtCore import QUrl
+
+        _app()
+        window = shell_module.IrisWindow(_Controller(str(a_db), reopened))
+        self.addCleanup(window.close)
+        window.view.setUrl(QUrl(f"http://127.0.0.1:8191/runs/{tid}?tier=simple"))
+        window._refresh_all()
+        self.assertFalse(window.verify_button.isEnabled())
+        self.assertFalse(window.pause_button.isEnabled())
+        self.assertFalse(window._running_now())
+
+    def test_hard_linked_notebook_is_refused_before_writing(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        dir_a = root / "folder_a"
+        dir_b = root / "folder_b"
+        dir_a.mkdir()
+        dir_b.mkdir()
+        notes_a = dir_a / "demo-notebook.json"
+        notes_b = dir_b / "demo-notebook.json"
+        notes_a.write_text(json.dumps(["existing"]), encoding="utf-8")
+        os.link(notes_a, notes_b)
+        self.assertTrue(os.path.samefile(notes_a, notes_b))
+        self.assertEqual(os.stat(notes_a).st_nlink, 2)
+
+        db_path = str(dir_a / "attempts.db")
+        state = proxy_module.ProxyState(db_path)
+        self.addCleanup(state.conn.close)
+        self.addCleanup(_wait_demo_threads_exit)
+        client, token = _setup_dashboard_client(self, db_path, state)
+        with client:
+            resp = client.post("/tools/run-demo", data={"tier": "simple", "token": token})
+        _wait_demo_threads_exit()
+        self.assertEqual(resp.status_code, 500)
+        body = _plain_text(resp.text).lower()
+        self.assertIn("hard link", body, f"unexpected hard-link refusal wording: {body!r}")
+        self.assertFalse(demo_module.demo_running())
+        self.assertEqual(len(_verdicts(db_path)), 0)
+        self.assertEqual(json.loads(notes_a.read_text(encoding="utf-8")), ["existing"])
+
+        with self.assertRaises(demo_module.DemoStartError):
+            demo_module.run_demo(state, str(notes_b), interval_seconds=0)
+        self.assertEqual(json.loads(notes_b.read_text(encoding="utf-8")), ["existing"])
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--live-probe":
+        raise SystemExit(_live_probe_main(sys.argv[2:]))
     unittest.main()

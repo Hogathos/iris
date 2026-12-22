@@ -430,6 +430,12 @@ def _claims_for(trace_id: str) -> list:
 
 def _rows_and_claims_for(trace_id: str) -> tuple[list, list]:
     """Every journal row and checked claim for one Run, from one snapshot. Read only."""
+    rows, claims, _lease = _rows_claims_and_lease_for(trace_id)
+    return rows, claims
+
+
+def _rows_claims_and_lease_for(trace_id: str) -> tuple[list, list, str | None]:
+    """Every journal row, checked claim, and demo lease lock path from one snapshot."""
     conn = sqlite3.connect(api_module.DB_PATH)
     try:
         conn.row_factory = sqlite3.Row
@@ -439,10 +445,180 @@ def _rows_and_claims_for(trace_id: str) -> tuple[list, list]:
             claims = db_module.load_claims(conn, trace_id)
         except Exception:
             claims = []
+        lease: str | None = None
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = ?", (f"demo_lease:{trace_id}",)).fetchone()
+            if row is not None and row[0]:
+                lease = str(row[0])
+        except sqlite3.Error:
+            lease = None
         conn.commit()
-        return rows, claims
+        return rows, claims, lease
     finally:
         conn.close()
+
+
+def _verify_verdicts_from_rows(rows) -> list[str]:
+    """Return ordered Verify verdicts recorded in attempts for this Run."""
+    out: list[str] = []
+    for row in rows:
+        if row.get("outcome") != "verified":
+            continue
+        reason = row.get("reason") or ""
+        if reason in ("verify Correct", "verify Incorrect", "verify Unverified"):
+            out.append(reason[len("verify ") :])
+    return out
+
+
+def _journal_demo_failed_reason(rows) -> str | None:
+    """Plain error text when the journal itself records a demo failure stop."""
+    for row in reversed(list(rows)):
+        reason = row.get("reason") or ""
+        if row.get("outcome") == "stopped" and reason.startswith("demo failed:"):
+            return reason[len("demo failed:") :].strip() or "unexpected failure"
+    return None
+
+
+def _journal_demo_interrupted(rows) -> bool:
+    """True when the journal itself records an interrupted demo stop."""
+    for row in reversed(list(rows)):
+        reason = row.get("reason") or ""
+        if row.get("outcome") == "stopped" and reason.startswith("demo interrupted:"):
+            return True
+    return False
+
+
+def _resolve_demo_run(trace_id: str, rows: list, claims: list, lease_lock_path: str | None = None, state=None) -> dict:
+    """Single source of truth for Run state, verdict, counts, and completion."""
+    if not _is_demo(rows):
+        run_state = states_module.run_state(rows)
+        verdict = _run_verdict(trace_id, rows, claims=claims)
+        state_word = states_module.status_word(run_state, finished=False)
+        return {
+            "rows": rows,
+            "claims": claims,
+            "display_claims": list(claims),
+            "state": run_state,
+            "state_word": state_word,
+            "verdict": verdict,
+            "checked_count": len(claims),
+            "saved_count": len(claims),
+            "failed_reason": None,
+            "stop_persisted": True,
+            "stop_error": None,
+            "interrupted": False,
+            "completed": False,
+        }
+
+    from appmode import demo as demo_module
+
+    if state is None:
+        app_state = getattr(app, "state", None)
+        state = getattr(app_state, "proxy_state", None) if app_state is not None else None
+
+    info = demo_module.demo_failure_for(trace_id)
+    if info is not None and not info.get("reconciled", True) and state is not None:
+        if demo_module.reconcile_demo_failures(state, expected_db_path=api_module.DB_PATH) > 0:
+            rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
+            info = demo_module.demo_failure_for(trace_id)
+
+    base_state = states_module.run_state(rows)
+    saved_count = len(claims)
+    row_verdicts = _verify_verdicts_from_rows(rows)
+    checked_from_info = int(info["checked"]) if info is not None and "checked" in info else 0
+    checked_count = max(saved_count, len(row_verdicts), checked_from_info)
+
+    display_claims = list(claims)
+    if info is not None:
+        for unsaved in info.get("unsaved_claims") or []:
+            if len(display_claims) >= checked_count:
+                break
+            entry = dict(unsaved)
+            entry["unsaved"] = True
+            display_claims.append(entry)
+
+    demo_said = (demo_module.CLAIM_ONE_SAID, demo_module.CLAIM_TWO_SAID, demo_module.CLAIM_THREE_SAID)
+    demo_looked = (demo_module.LOOKED_AT, "that service", demo_module.LOOKED_AT)
+    while len(display_claims) < len(row_verdicts):
+        idx = len(display_claims)
+        v = row_verdicts[idx]
+        said = demo_said[idx] if idx < len(demo_said) else f"Claim {idx + 1}"
+        looked_at = demo_looked[idx] if idx < len(demo_looked) else demo_module.LOOKED_AT
+        display_claims.append(
+            {
+                "claim": said,
+                "verdict": v,
+                "looked_at": looked_at,
+                "found": f"Verify returned {v}, but this claim row could not be saved to the journal.",
+                "took_ms": None,
+                "created_at": "",
+                "unsaved": True,
+            }
+        )
+
+    failed_reason = _journal_demo_failed_reason(rows)
+    if not failed_reason and info is not None:
+        failed_reason = str(info.get("error") or "").strip() or "unexpected failure"
+
+    stop_persisted = True
+    stop_error: str | None = None
+    if info is not None and not info.get("stop_persisted", True) and base_state != "STOPPED":
+        stop_persisted = False
+        stop_error = str(info.get("stop_error") or "journal is not writable")
+
+    interrupted = _journal_demo_interrupted(rows)
+    if (
+        not interrupted
+        and failed_reason is None
+        and base_state not in ("STOPPED", "BLOCKED", "PAUSED")
+        and not _demo_finished(rows, display_claims, base_state)
+        and lease_lock_path
+    ):
+        if demo_module.check_demo_ownership(trace_id, lease_lock_path) == "lost":
+            interrupted = True
+            if state is not None:
+                if demo_module.reconcile_interrupted_demo(state, trace_id, expected_db_path=api_module.DB_PATH):
+                    rows, claims, lease_lock_path = _rows_claims_and_lease_for(trace_id)
+
+    if interrupted:
+        eff_state = "STOPPED"
+        state_word = "Stopped (interrupted)"
+    elif failed_reason is not None:
+        eff_state = "STOPPED"
+        state_word = "Stopped"
+    else:
+        eff_state = base_state
+        finished = _demo_finished(rows, display_claims, eff_state)
+        state_word = states_module.status_word(eff_state, finished=finished)
+
+    verdict = states_module.claims_rollup(display_claims) if display_claims else states_module.verdict_for(rows)
+    if "Incorrect" in row_verdicts:
+        verdict = "Incorrect"
+    if (failed_reason is not None or interrupted) and verdict == "Correct" and checked_count < 3:
+        verdict = "Unverified"
+
+    completed = bool(
+        failed_reason is None
+        and not interrupted
+        and not _stopped_by_button(rows)
+        and (state_word == "Finished" or (state_word == "Stopped" and verdict == "Incorrect"))
+    )
+
+    return {
+        "rows": rows,
+        "claims": claims,
+        "display_claims": display_claims,
+        "state": eff_state,
+        "state_word": state_word,
+        "verdict": verdict,
+        "checked_count": checked_count,
+        "saved_count": saved_count,
+        "failed_reason": failed_reason,
+        "stop_persisted": stop_persisted,
+        "stop_error": stop_error,
+        "interrupted": interrupted,
+        "completed": completed,
+    }
 
 
 def _is_demo(rows) -> bool:
@@ -693,7 +869,7 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
     for summary in summaries:
         trace_id = summary["trace_id"]
         try:
-            rows, claims = _rows_and_claims_for(trace_id)
+            rows, claims, lease = _rows_claims_and_lease_for(trace_id)
         except Exception:
             continue
         if not rows:
@@ -704,21 +880,22 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
             continue
         if blocked and not any(row["outcome"] == "blocked" for row in rows):
             continue
-        state = states_module.run_state(rows)
-        run_verdict = _run_verdict(trace_id, rows, claims=claims)
+        resolved = _resolve_demo_run(trace_id, rows, claims, lease_lock_path=lease)
+        rows = resolved["rows"]
+        state = resolved["state"]
+        state_word = resolved["state_word"]
+        run_verdict = resolved["verdict"]
         if verdict and verdict != run_verdict:
             continue
         call_rows = [row for row in rows if _is_call_row(row)]
         cost = summary.get("cost")
         started = rows[0].get("created_at", "")
-        finished = _demo_finished(rows, claims, state)
-        state_word = states_module.status_word(state, finished=finished)
         runs.append(
             {
                 "trace_id": trace_id,
                 "label": _run_label(trace_id, rows),
                 "rows": rows,
-                "claims": claims,
+                "claims": resolved["display_claims"],
                 "call_rows": call_rows,
                 "state": state,
                 "state_word": state_word,
@@ -726,6 +903,9 @@ def _collect_runs(show: str = "all", run: str = "", dest: str = "", verdict: str
                 "cost": cost,
                 "started": _started_word(started),
                 "calls": len(call_rows),
+                "stop_persisted": resolved["stop_persisted"],
+                "stop_error": resolved["stop_error"],
+                "interrupted": resolved["interrupted"],
             }
         )
     if show == "running":
@@ -815,8 +995,12 @@ def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "", estop
     return ""
 
 
-def _status_tip(state: str) -> str:
+def _status_tip(state: str, stop_persisted: bool = True, interrupted: bool = False) -> str:
     """The Status cell tooltip in plain words."""
+    if not stop_persisted:
+        return "This Run stopped with an error, and the stop state could not be saved to the journal yet."
+    if interrupted:
+        return "This demo Run was interrupted because its owner exited before finishing."
     if state == "FLOWING":
         return "The agent is working."
     if state == "WARNED":
@@ -841,11 +1025,14 @@ def _claims_table(claims, expanded: bool) -> str:
         return head + "</tbody></table><p>Iris has not checked any claims yet.</p>"
     rows = []
     for claim in claims:
+        found_text = claim.get("found", "") or ""
+        if claim.get("unsaved") and "not saved" not in found_text.lower():
+            found_text = f"{found_text} (Not saved to the journal.)"
         cell = (
             "<tr>"
             f"<td>{_esc(claim.get('claim', ''))}</td>"
             f"<td>{_verdict_cell(claim.get('verdict', ''))}</td>"
-            f"<td>{_esc(claim.get('found', ''))}</td>"
+            f"<td>{_esc(found_text)}</td>"
             "</tr>"
         )
         if expanded:
@@ -854,7 +1041,7 @@ def _claims_table(claims, expanded: bool) -> str:
             cell += (
                 '<tr><td></td><td colspan="2" class="gray">'
                 f"Looked at: {_esc(claim.get('looked_at', ''))}<br>"
-                f"Found: {_esc(claim.get('found', ''))}<br>"
+                f"Found: {_esc(found_text)}<br>"
                 f"Took: {took_word}</td></tr>"
             )
         rows.append(cell)
@@ -1250,16 +1437,31 @@ def _runs_list(runs, tier: str, show: str) -> str:
             "its AI service.</p>"
         )
         return head + empty
+    unpersisted = [r for r in runs if not r.get("stop_persisted", True)]
+    if unpersisted:
+        banner_parts = []
+        for r in unpersisted:
+            err = r.get("stop_error") or "journal is not writable"
+            banner_parts.append(
+                f"Iris could not save the Stopped state for {_esc(r['label'])} to the journal ({_esc(err)}); "
+                "it will be reconciled once the journal is writable."
+            )
+        head += '<div class="alert-red"><p>' + " ".join(banner_parts) + "</p></div>"
     rows = []
     for run in runs:
         tid = run["trace_id"]
+        tip = _status_tip(
+            run["state"],
+            stop_persisted=run.get("stop_persisted", True),
+            interrupted=run.get("interrupted", False),
+        )
         if simple:
             rows.append(
                 "<tr>"
                 f'<td><a href="/runs/{_esc(tid)}{tierq}" '
                 f'title="{_esc(RUN_TOOLTIP)}">{_esc(run["label"])}</a></td>'
                 f"<td>{_esc(run['started'])}</td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f"<td>{_money(run['cost'])}</td>"
@@ -1272,7 +1474,7 @@ def _runs_list(runs, tier: str, show: str) -> str:
                 f'title="{_esc(RUN_TOOLTIP)}">'
                 f"{_esc(run['label'])}</a></td>"
                 f"<td>{_esc(run['started'])}</td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
@@ -1288,7 +1490,7 @@ def _runs_list(runs, tier: str, show: str) -> str:
                 f'<td><a href="/runs/{_esc(tid)}{tierq}" '
                 f'title="{_esc(RUN_TOOLTIP)}">'
                 f"{_esc(run['label'])}</a></td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
@@ -1334,23 +1536,57 @@ def _runs_list(runs, tier: str, show: str) -> str:
 def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, str, list]:
     """Build the Run detail body HTML, its status word, and snapshot claims."""
     try:
-        rows, claims = _rows_and_claims_for(trace_id)
+        rows, claims, lease = _rows_claims_and_lease_for(trace_id)
     except Exception:
-        rows, claims = [], []
+        rows, claims, lease = [], [], None
     if not rows:
         tierq = _tier_query(tier)
         return f'<p>No such Run.</p><p><a href="/{tierq}">Back to runs</a></p>', "", []
-    run_state = states_module.run_state(rows)
+    resolved = _resolve_demo_run(trace_id, rows, claims, lease_lock_path=lease, state=state)
+    rows = resolved["rows"]
+    display_claims = resolved["display_claims"]
     call_rows = [row for row in rows if _is_call_row(row)]
-    verdict = _run_verdict(trace_id, rows, claims=claims)
-    finished = _demo_finished(rows, claims, run_state)
-    state_word = states_module.status_word(run_state, finished=finished)
-    failed_reason = _demo_failed_reason(trace_id, rows)
+    verdict = resolved["verdict"]
+    state_word = resolved["state_word"]
+    checked_count = resolved["checked_count"]
+    saved_count = resolved["saved_count"]
+    failed_reason = resolved["failed_reason"]
+    stop_persisted = resolved["stop_persisted"]
+    stop_error = resolved["stop_error"]
+    interrupted = resolved["interrupted"]
+    completed = resolved["completed"]
     label = _run_label(trace_id, rows)
-    if failed_reason:
-        summary = f"The demo did not finish because of an error. Only {len(claims)} of 3 claims were checked."
+    alert_msg: str | None = None
+    if interrupted:
+        summary = f"The demo was interrupted before finishing. Only {saved_count} of 3 claims were saved."
+        alert_msg = (
+            f"This demo Run was interrupted: its owner exited before finishing. Only {saved_count} of 3 claims were saved."
+        )
+    elif failed_reason:
+        if checked_count != saved_count:
+            lost = checked_count - saved_count
+            row_word = "row" if lost == 1 else "rows"
+            summary = (
+                f"The demo stopped with an error while saving a claim. "
+                f"{checked_count} of 3 claims were checked; {saved_count} of 3 claims were saved "
+                f"({lost} claim {row_word} could not be saved to the journal)."
+            )
+            alert_msg = (
+                f"The demo stopped before finishing: {failed_reason}. "
+                f"{checked_count} of 3 claims were checked; {saved_count} of 3 claims were saved. "
+                "The unsaved claim outcome is shown below from Verify."
+            )
+        else:
+            summary = f"The demo did not finish because of an error. Only {checked_count} of 3 claims were checked."
+            alert_msg = f"The demo stopped before finishing: {failed_reason}. Only {checked_count} of 3 claims were checked."
+        if not stop_persisted:
+            summary += " The Stopped state could not be saved to the journal yet."
+            alert_msg += (
+                f" Iris could not save the Stopped state to the journal ({stop_error}); "
+                "it will be reconciled once the journal is writable."
+            )
     else:
-        summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows))
+        summary = _summary_for(state_word, verdict, display_claims, _stopped_by_button(rows))
     tierq = _tier_query(tier)
     try:
         summary_cost = api_module.summarize_costs(rows)["cost"]
@@ -1359,24 +1595,20 @@ def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, s
     parts = [f"<h2>{_esc(label)}</h2>", f"<p>{_esc(state_word)}</p>"]
     parts.append(f"<p>Started {_esc(_started_word(rows[0].get('created_at', '')))}</p>")
     parts.append(f"<p>{_esc(summary)}</p>")
-    if failed_reason:
-        parts.append(
-            '<div class="alert-red"><p>'
-            + _esc(f"The demo stopped before finishing: {failed_reason}. Only {len(claims)} of 3 claims were checked.")
-            + "</p></div>"
-        )
+    if alert_msg:
+        parts.append('<div class="alert-red"><p>' + _esc(alert_msg) + "</p></div>")
     simple = _is_simple(tier)
     if simple:
         parts.append("<h3>What the agent said</h3>")
-        parts.append(_claims_table(claims, expanded=False))
+        parts.append(_claims_table(display_claims, expanded=False))
     else:
         parts.append("<h3>Claims</h3>")
-        parts.append(_claims_table(claims, expanded=False))
+        parts.append(_claims_table(display_claims, expanded=False))
         parts.append("<h3>Calls</h3>")
         parts.append("<p>Where the calls went. " + _went_to(call_rows) + "</p>")
         parts.append(_calls_table(call_rows))
         parts.append("<h3>Why</h3>")
-        parts.append(_why_block(claims, verdict, stopped=(state_word == "Stopped")))
+        parts.append(_why_block(display_claims, verdict, stopped=(resolved["state"] == "STOPPED")))
         if any(row.get("outcome") == "allowed" and row.get("status") == "unknown" for row in call_rows):
             parts.append("<p>This call went out and no answer came back. Check the result before trying it again.</p>")
         parts.append("<h3>Cost</h3>")
@@ -1400,7 +1632,7 @@ def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, s
                 + f'<button type="submit">Allow {_esc(place)}</button>'
                 "</form>"
             )
-    if _is_demo(rows):
+    if _is_demo(rows) and completed:
         parts.append(
             "<p>That was the demo. It never left this computer. To watch "
             "your own agent, give it this address: "
@@ -1412,7 +1644,7 @@ def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, s
         )
     parts.append("<p>To check or pause this Run, use the buttons at the top.</p>")
     parts.append(f'<p><a href="/{tierq}">Back to runs</a></p>')
-    return "".join(parts), state_word, claims
+    return "".join(parts), state_word, display_claims
 
 
 def _build_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, str]:
@@ -1483,7 +1715,8 @@ def run_detail(trace_id: str, tier: str = "", request=None):
     if body.startswith("<p>No such Run.</p>"):
         return HTMLResponse("<html><body>" + body + "</body></html>", status_code=404)
     has_incorrect = any(claim.get("verdict") == "Incorrect" for claim in claims)
-    live = was_running or state_word == "Running" or (has_incorrect and state_word != "Stopped") or demo_module.demo_running()
+    is_stopped = state_word.startswith("Stopped")
+    live = was_running or state_word == "Running" or (has_incorrect and not is_stopped) or demo_module.demo_running()
     return _frame("Run", tier, "runs", "", "", body, selected=trace_id, live=live)
 
 
