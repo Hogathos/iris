@@ -30,6 +30,7 @@ from urllib.parse import urlsplit, urlunsplit
 import api as api_module
 import db as db_module
 import proxy as proxy_module
+import run_states as states_module
 from appmode import connect as connect_module
 from appmode import restart as restart_module
 from appmode import dashboard as dashboard_module
@@ -1338,21 +1339,11 @@ class IrisWindow(QWidget):
             elif has_finish_report:
                 msg = dashboard_module.STRIP_WAITING.format(prefix=prefix)
             else:
-                pause_reason = ""
-                for row in reversed(list(rows)):
-                    if row.get("outcome") == "paused" and not (row.get("reason") or "").startswith("tunnel cut by"):
-                        pause_reason = (row.get("reason") or "").strip()
-                        break
-                if pause_reason == "human pause":
-                    msg = f"Run {prefix} is waiting for you. You paused this Run."
-                elif verdict == "Incorrect":
-                    msg = f"Run {prefix} is waiting for you. Iris paused this Run because a claim was Incorrect."
-                elif pause_reason == "Steer pause":
-                    msg = f"Run {prefix} is waiting for you. Iris paused this Run automatically."
-                elif pause_reason:
-                    msg = f"Run {prefix} is waiting for you. Iris paused this Run ({pause_reason})."
-                else:
+                info = states_module.pause_attribution(rows, verdict=verdict)
+                if info["actor"] == "unknown":
                     msg = f"Run {prefix} is waiting for you. This Run is paused and needs your review."
+                else:
+                    msg = f"Run {prefix} is waiting for you. {info['sentence']}"
             return self._strip_for(waiting=prefix, waiting_text=msg)
         proxy_state = self._controller.proxy_state
         if proxy_state is not None:

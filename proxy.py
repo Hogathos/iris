@@ -63,7 +63,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import contextlib
-import copy
 import datetime
 import http.client
 import importlib.util
@@ -279,6 +278,82 @@ def _usage_input_tokens(body: bytes, content_type: str) -> int:
 def _retry_reason(attempt: int) -> str:
     """Retry marker for a log row: 'retry' unless this is attempt 1."""
     return "retry" if attempt > 1 else ""
+
+
+class _ClaimCaptureError(TypeError):
+    """Raised when a claim value cannot be captured into an owned copy."""
+
+
+def _capture_claim_value(value, _active: set[int] | None = None):
+    """Capture an accepted claim value into an independent owned copy.
+
+    Accepted types (enumerated by type, not by example):
+      - None, exact bool, int, float, str, bytes (immutable; returned as-is)
+      - exact bytearray (copied to immutable bytes without locking caller buffer)
+      - memoryview (copied via tobytes() without releasing caller view)
+      - any other buffer-protocol object (copied to immutable bytes via a
+        temporary memoryview that is immediately released)
+      - exact list, tuple, dict containing accepted values (recursively copied
+        with cycle detection)
+
+    Any other type, released/failing buffer, unhashable key, cycle, or
+    excessive nesting raises _ClaimCaptureError.
+    """
+    if value is None:
+        return None
+    vtype = type(value)
+    if vtype in (bool, int, float, str, bytes):
+        return value
+    if vtype is bytearray:
+        return bytes(value)
+    if isinstance(value, memoryview):
+        try:
+            return value.tobytes()
+        except Exception as exc:
+            raise _ClaimCaptureError("memoryview could not be captured") from exc
+    if vtype in (list, tuple, dict):
+        if _active is None:
+            _active = set()
+        obj_id = id(value)
+        if obj_id in _active:
+            raise _ClaimCaptureError("cyclic container in claim")
+        _active.add(obj_id)
+        try:
+            if vtype is list:
+                return [_capture_claim_value(item, _active) for item in value]
+            if vtype is tuple:
+                return tuple(_capture_claim_value(item, _active) for item in value)
+            out: dict = {}
+            for k, v in value.items():
+                ck = _capture_claim_value(k, _active)
+                cv = _capture_claim_value(v, _active)
+                try:
+                    out[ck] = cv
+                except TypeError as exc:
+                    raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
+            return out
+        finally:
+            _active.discard(obj_id)
+    try:
+        mv = memoryview(value)
+    except TypeError as exc:
+        raise _ClaimCaptureError(f"unsupported claim value type: {vtype.__name__}") from exc
+    except Exception as exc:
+        raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
+    try:
+        return mv.tobytes()
+    except Exception as exc:
+        raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
+    finally:
+        mv.release()
+
+
+def _capture_claim(value):
+    """Capture a claim or done_clause into a fully owned copy, or raise _ClaimCaptureError."""
+    try:
+        return _capture_claim_value(value)
+    except RecursionError as exc:
+        raise _ClaimCaptureError("claim nesting too deep") from exc
 
 
 class ProxyState:
@@ -1207,12 +1282,21 @@ class ProxyState:
         both Verify rows when the check library calls; a direct engine
         call leaves them empty.
         """
+        capture_failed = False
         try:
-            captured_claim = copy.deepcopy(claim)
-        except Exception:
-            # Uncopyable caller objects fall back so _read_back can return Unverified.
-            captured_claim = claim
-        key = captured_claim.get("idempotency_key", "-") if isinstance(captured_claim, dict) else "-"
+            captured_claim = _capture_claim(claim)
+        except _ClaimCaptureError:
+            capture_failed = True
+            captured_claim = None
+        try:
+            captured_done_clause = _capture_claim(done_clause)
+        except _ClaimCaptureError:
+            captured_done_clause = None
+        if capture_failed:
+            raw_key = claim.get("idempotency_key") if type(claim) is dict else None
+            key = raw_key if type(raw_key) is str and raw_key else "-"
+        else:
+            key = captured_claim.get("idempotency_key", "-") if isinstance(captured_claim, dict) else "-"
         # No trace: the journal holds no row for this Run that counts
         # as a trace, so there is no proxy row, no bytes, no effect to
         # read. Local kinds keep their own read: a file, a database, or
@@ -1222,12 +1306,13 @@ class ProxyState:
         # are Verify talking about itself, so they do not count. A
         # Correct Verify does count: the read happened.
         no_trace = (
-            not db_module.has_trace(self.conn, trace_id)
+            not capture_failed
+            and not db_module.has_trace(self.conn, trace_id)
             and isinstance(captured_claim, dict)
             and captured_claim.get("kind") not in ("local-file", "sqlite", "pytest-rerun")
-            and isinstance(done_clause, dict)
-            and done_clause.get("approved_by") == "human"
-            and done_clause.get("read_back")
+            and isinstance(captured_done_clause, dict)
+            and captured_done_clause.get("approved_by") == "human"
+            and captured_done_clause.get("read_back")
         )
         self._control_row(
             trace_id,
@@ -1241,7 +1326,15 @@ class ProxyState:
             check_source=check_source,
             check_license=check_license,
         )
-        if no_trace:
+        if capture_failed:
+            verdict, what_read, source, why, nxt = (
+                "Unverified",
+                "no read attempted",
+                "journal: claim could not be captured safely",
+                "claim contains an unsupported or uncopyable value",
+                "human checks the claim inputs, then Verify again",
+            )
+        elif no_trace:
             verdict, what_read, source, why, nxt = (
                 "Unverified",
                 "no read attempted",
@@ -1250,7 +1343,7 @@ class ProxyState:
                 "human investigates",
             )
         else:
-            verdict, what_read, source, why, nxt = self._read_back(captured_claim, done_clause)
+            verdict, what_read, source, why, nxt = self._read_back(captured_claim, captured_done_clause)
         as_of = datetime.datetime.now(datetime.timezone.utc).isoformat()
         status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
         self._control_row(

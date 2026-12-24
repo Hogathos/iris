@@ -588,13 +588,20 @@ def _runs_list(runs, tier: str, show: str) -> str:
     rows = []
     for run in runs:
         tid = run["trace_id"]
+        tip = _status_tip(
+            run["state"],
+            stop_persisted=run.get("stop_persisted", True),
+            interrupted=run.get("interrupted", False),
+            rows=run.get("rows"),
+            verdict=run.get("verdict", ""),
+        )
         if simple:
             rows.append(
                 "<tr>"
                 f'<td><a href="/runs/{_esc(tid)}{tierq}" '
                 f'title="{_esc(RUN_TOOLTIP)}">{_esc(run["label"])}</a></td>'
                 f"<td>{_esc(run['started'])}</td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f"<td>{_money(run['cost'])}</td>"
@@ -607,7 +614,7 @@ def _runs_list(runs, tier: str, show: str) -> str:
                 f'title="{_esc(RUN_TOOLTIP)}">'
                 f"{_esc(run['label'])}</a></td>"
                 f"<td>{_esc(run['started'])}</td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
@@ -623,7 +630,7 @@ def _runs_list(runs, tier: str, show: str) -> str:
                 f'<td><a href="/runs/{_esc(tid)}{tierq}" '
                 f'title="{_esc(RUN_TOOLTIP)}">'
                 f"{_esc(run['label'])}</a></td>"
-                f'<td><span title="{_esc(_status_tip(run["state"]))}">'
+                f'<td><span title="{_esc(tip)}">'
                 f"{_esc(run['state_word'])}</span></td>"
                 f"<td>{_verdict_cell(run['verdict'])}</td>"
                 f'<td class="num" title="{_esc(CALLS_TOOLTIP)}">'
@@ -684,7 +691,7 @@ def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
     verdict = _run_verdict(trace_id, rows)
     state_word = states_module.status_word(run_state)
     label = _run_label(trace_id, rows)
-    summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows))
+    summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows), rows=rows)
     tierq = _tier_query(tier)
     try:
         summary_cost = api_module.summarize_costs(rows)["cost"]

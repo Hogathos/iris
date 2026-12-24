@@ -169,6 +169,105 @@ def claims_rollup(claims) -> str:
     return "Unverified"
 
 
+def _row_field(row, key: str, default: str = "") -> str:
+    """Read a string field from a dict or sqlite3.Row safely."""
+    try:
+        value = row[key]
+    except (KeyError, IndexError, TypeError):
+        return default
+    return default if value is None else str(value)
+
+
+def _is_completed_verify_row(row) -> bool:
+    """True when a journal row records a completed Verify verdict."""
+    if _row_field(row, "outcome") != "verified":
+        return False
+    reason = _row_field(row, "reason")
+    return not reason.startswith("verify call")
+
+
+def _is_incorrect_verify_row(row) -> bool:
+    """True when a journal row records a completed Incorrect Verify verdict."""
+    if not _is_completed_verify_row(row):
+        return False
+    return _row_field(row, "status") == "failure" or _row_field(row, "reason") == "verify Incorrect"
+
+
+def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -> dict[str, str]:
+    """Derive pause actor, recorded cause, and plain sentence from the latest recorded pause.
+
+    All UI surfaces (consumer list tooltip, consumer run-detail summary,
+    native notice strip, and dev panel tooltip/detail) share this single
+    resolver so attribution never drifts across surfaces and historical
+    verdicts never override the latest recorded pause.
+    """
+    row_list = list(rows) if rows is not None else []
+    pause_idx: int | None = None
+    for idx in range(len(row_list) - 1, -1, -1):
+        row = row_list[idx]
+        outcome = _row_field(row, "outcome")
+        row_reason = _row_field(row, "reason")
+        if outcome == "paused" and not row_reason.startswith("tunnel cut by") and "cap block" not in row_reason:
+            pause_idx = idx
+            break
+    if pause_idx is not None:
+        reason = _row_field(row_list[pause_idx], "reason").strip()
+    else:
+        reason = (pause_reason or "").strip()
+
+    if reason == "human pause":
+        return {
+            "actor": "human",
+            "cause": "human pause",
+            "reason": reason,
+            "sentence": "You paused this Run.",
+        }
+    if reason == "Steer pause":
+        if pause_idx is not None:
+            last_resume_idx = -1
+            for idx in range(pause_idx - 1, -1, -1):
+                if _event_for(row_list[idx]) == "resume":
+                    last_resume_idx = idx
+                    break
+            segment = row_list[last_resume_idx + 1 : pause_idx]
+            if any(_is_incorrect_verify_row(r) for r in segment):
+                incorrect_caused = True
+            elif any(_is_completed_verify_row(r) for r in segment):
+                incorrect_caused = False
+            elif last_resume_idx >= 0:
+                incorrect_caused = False
+            else:
+                incorrect_caused = verdict == "Incorrect"
+        else:
+            incorrect_caused = verdict == "Incorrect"
+        if incorrect_caused:
+            return {
+                "actor": "iris",
+                "cause": "incorrect",
+                "reason": reason,
+                "sentence": "Iris paused this Run because a claim was Incorrect.",
+            }
+        return {
+            "actor": "iris",
+            "cause": reason,
+            "reason": reason,
+            "sentence": f"Iris paused this Run ({reason}).",
+        }
+    if reason:
+        return {
+            "actor": "iris",
+            "cause": reason,
+            "reason": reason,
+            "sentence": f"Iris paused this Run ({reason}).",
+        }
+    return {
+        "actor": "unknown",
+        "cause": "",
+        "reason": "",
+        "sentence": "This Run is paused.",
+    }
+
+
 def status_word(state: str, finished: bool = False) -> str:
     """The Status cell word for a run state: plain words only.
 

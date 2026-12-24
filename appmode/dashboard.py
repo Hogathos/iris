@@ -728,7 +728,7 @@ def _resolve_demo_run(trace_id: str, rows: list, claims: list, lease_lock_path: 
         finished = _demo_finished(rows, display_claims, eff_state)
         state_word = states_module.status_word(eff_state, finished=finished)
 
-    verdict = states_module.claims_rollup(display_claims) if display_claims else states_module.verdict_for(rows)
+    verdict = _run_verdict(trace_id, rows, claims=display_claims)
     if "Incorrect" in row_verdicts:
         verdict = "Incorrect"
     if (failed_reason is not None or interrupted) and verdict == "Correct" and checked_count < 3:
@@ -951,18 +951,11 @@ def _went_to_cell(call_rows) -> str:
     return _esc(dests[0]) + f" +{len(dests) - 1} more"
 
 
-def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool, pause_reason: str = "") -> str:
+def _summary_for(state_word: str, verdict: str, claims, stopped_by_button: bool, pause_reason: str = "", rows=None) -> str:
     """The Run detail summary sentence, one of the pinned set."""
     if state_word == "Paused":
-        if pause_reason == "human pause":
-            return SUMMARY_PAUSED
-        if verdict == "Incorrect" or any(c.get("verdict") == "Incorrect" for c in (claims or [])):
-            return "Iris paused this Run because a claim was Incorrect. Its next call is waiting."
-        if pause_reason == "Steer pause":
-            return "Iris paused this Run automatically. Its next call is waiting."
-        if pause_reason:
-            return f"Iris paused this Run ({pause_reason}). Its next call is waiting."
-        return SUMMARY_PAUSED
+        info = states_module.pause_attribution(rows, pause_reason=pause_reason, verdict=verdict)
+        return f"{info['sentence']} Its next call is waiting."
     if state_word == "Stopped":
         if stopped_by_button:
             return SUMMARY_ESTOP
@@ -1163,21 +1156,8 @@ def _status_tip(
     if state in ("FLOWING", "WARNED", "REDIRECTED"):
         return "The agent is working."
     if state in ("PAUSED", "VERIFY_OK"):
-        reason = (pause_reason or "").strip()
-        if not reason and rows:
-            for row in reversed(list(rows)):
-                if row.get("outcome") == "paused" and not (row.get("reason") or "").startswith("tunnel cut by"):
-                    reason = (row.get("reason") or "").strip()
-                    break
-        if reason == "human pause":
-            return "You paused this Run. Its next call is waiting."
-        if verdict == "Incorrect":
-            return "Iris paused this Run because a claim was Incorrect. Its next call is waiting."
-        if reason == "Steer pause":
-            return "Iris paused this Run automatically. Its next call is waiting."
-        if reason:
-            return f"Iris paused this Run ({reason}). Its next call is waiting."
-        return "This Run is paused. Its next call is waiting."
+        info = states_module.pause_attribution(rows, pause_reason=pause_reason, verdict=verdict)
+        return f"{info['sentence']} Its next call is waiting."
     if state in ("STOPPED", "BLOCKED"):
         return "This Run can't make more calls."
     return "Where the Run is now."
@@ -1781,7 +1761,7 @@ def _render_run_detail(trace_id: str, tier: str, state, request) -> tuple[str, s
                 "it will be reconciled once the journal is writable."
             )
     else:
-        summary = _summary_for(state_word, verdict, display_claims, _stopped_by_button(rows))
+        summary = _summary_for(state_word, verdict, display_claims, _stopped_by_button(rows), rows=rows)
     tierq = _tier_query(tier)
     try:
         summary_cost = api_module.summarize_costs(rows)["cost"]
