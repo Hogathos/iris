@@ -9,6 +9,7 @@ hostnames. No external replay or verification-sink instruments.
 
 from __future__ import annotations
 
+import array
 import os
 import re
 import sqlite3
@@ -33,7 +34,11 @@ import db as db_module
 import proxy as proxy_module
 import run_states as states_module
 from appmode import dashboard as dashboard_module
+from appmode import demo as demo_module
 from appmode import shell as shell_module
+from devpanel import panel as panel_module
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 DONE_FILE = {"approved_by": "human", "read_back": "file text after fsync"}
 DONE_SQLITE = {"approved_by": "human", "read_back": "SELECT in a fresh transaction after COMMIT"}
@@ -71,8 +76,10 @@ def _panel_request(state=None, headers=None):
 def _save_dashboard_globals(tc: unittest.TestCase) -> None:
     old_db = api_module.DB_PATH
     old_state = getattr(dashboard_module.app.state, "proxy_state", None)
+    old_panel_state = getattr(panel_module.app.state, "proxy_state", None)
     tc.addCleanup(setattr, api_module, "DB_PATH", old_db)
     tc.addCleanup(setattr, dashboard_module.app.state, "proxy_state", old_state)
+    tc.addCleanup(setattr, panel_module.app.state, "proxy_state", old_panel_state)
 
 
 class _FakeController:
@@ -467,7 +474,7 @@ class TestimonyResidualsTest(unittest.TestCase):
 
             tip_steer = _paused_tooltip(_row_for_trace(html, tid_steer))
             self.assertNotIn("You paused", tip_steer)
-            self.assertIn("Iris paused this Run automatically.", tip_steer)
+            self.assertEqual(tip_steer, "Iris paused this Run (Steer pause). Its next call is waiting.")
 
             tip_human = _paused_tooltip(_row_for_trace(html, tid_human))
             self.assertNotIn("Iris paused", tip_human)
@@ -490,4 +497,570 @@ class TestimonyResidualsTest(unittest.TestCase):
         steer_rows = _rows_for(db_path, tid_steer)
         tip_verify_ok = dashboard_module._status_tip("VERIFY_OK", rows=steer_rows)
         self.assertNotIn("You paused", tip_verify_ok)
-        self.assertIn("Iris paused this Run automatically.", tip_verify_ok)
+        self.assertEqual(tip_verify_ok, "Iris paused this Run (Steer pause). Its next call is waiting.")
+
+    # ------------------------------------------------------------------
+    # Round 3 — Item 1 (TLA-004): type-driven claim capture boundary
+    # ------------------------------------------------------------------
+    def test_tla_004_buffer_params_paired_bytes_vs_memoryview_resist_all_three_mutations(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "blobs.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE blobs (id INTEGER, tag BLOB, label TEXT)")
+            econn.execute("INSERT INTO blobs (id, tag, label) VALUES (1, ?, 'one')", (b"one",))
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _make_cases():
+            # Returns (name, sql, params_factory, mutate_param, post_check)
+            def _case_bytes():
+                return b"one", None, None
+
+            def _case_mv_bytes():
+                mv = memoryview(b"one")
+                return mv, None, lambda: self.assertEqual(mv.tobytes(), b"one")
+
+            def _case_bytearray():
+                ba = bytearray(b"one")
+
+                def _mut():
+                    ba[:] = b"two"
+
+                def _post():
+                    ba.append(0)
+                    self.assertEqual(bytes(ba), b"two\x00")
+
+                return ba, _mut, _post
+
+            def _case_mv_bytearray():
+                ba = bytearray(b"one")
+                mv = memoryview(ba)
+
+                def _mut():
+                    ba[:] = b"two"
+
+                def _post():
+                    self.assertEqual(mv.tobytes(), b"two")
+                    mv.release()
+                    ba.append(0)
+
+                return mv, _mut, _post
+
+            def _case_array():
+                arr = array.array("B", b"one")
+
+                def _mut():
+                    arr[0] = ord("t")
+                    arr[1] = ord("w")
+                    arr[2] = ord("o")
+
+                return arr, _mut, None
+
+            return [
+                ("bytes", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: [v], _case_bytes),
+                ("mv_bytes", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: [v], _case_mv_bytes),
+                ("bytearray", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: [v], _case_bytearray),
+                ("mv_bytearray", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: [v], _case_mv_bytearray),
+                ("array_B", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: [v], _case_array),
+                ("tuple_mv_bytearray", "SELECT id, label FROM blobs WHERE tag = ?", lambda v: (v,), _case_mv_bytearray),
+                (
+                    "dict_mv_bytearray",
+                    "SELECT id, label FROM blobs WHERE tag = :tag",
+                    lambda v: {"tag": v},
+                    _case_mv_bytearray,
+                ),
+            ]
+
+        for name, sql, wrap, factory in _make_cases():
+            for point in ("call", "verdict", "after"):
+                with self.subTest(form=name, point=point):
+                    raw_val, mut_backing, post_check = factory()
+                    params = wrap(raw_val)
+                    claim = {
+                        "kind": "sqlite",
+                        "db": effect_db,
+                        "sql": sql,
+                        "params": params,
+                        "expected_rows": [[1, "one"]],
+                        "idempotency_key": f"buf-{name}-{point}",
+                    }
+                    tid = f"r3-004-{name}-{point}"
+                    fired: list[int] = []
+
+                    def _extract(card_claim):
+                        p = card_claim["params"]
+                        return p["tag"] if isinstance(p, dict) else p[0]
+
+                    if point in ("call", "verdict"):
+                        fn_name = f"mut_{name}_{point}".replace("-", "_")
+                        trg_name = f"trg_{name}_{point}".replace("-", "_")
+
+                        def _mutate(c=claim, mb=mut_backing, f=fired):
+                            f.append(1)
+                            c["expected_rows"][0][1] = "reused"
+                            c["expected_rows"].append([2, "extra"])
+                            if mb is not None:
+                                mb()
+                            elif isinstance(c["params"], list):
+                                c["params"][0] = b"two"
+                            elif isinstance(c["params"], dict):
+                                c["params"]["tag"] = b"two"
+                            return 1
+
+                        state.conn.create_function(fn_name, 0, _mutate)
+                        when_reason = "NEW.reason LIKE 'verify call %'" if point == "call" else "NEW.reason = 'verify Correct'"
+                        state.conn.execute(
+                            f"CREATE TRIGGER {trg_name} BEFORE INSERT ON attempts "
+                            f"WHEN NEW.trace_id = '{tid}' AND NEW.outcome = 'verified' AND {when_reason} "
+                            f"BEGIN SELECT {fn_name}(); END;"
+                        )
+
+                    verdict, card = state.verify_read_back(tid, claim, done_clause=DONE_SQLITE)
+                    if point in ("call", "verdict"):
+                        self.assertEqual(fired, [1])
+                    self.assertEqual(verdict, "Correct")
+                    self.assertIsNot(card["claim"], claim)
+                    self.assertEqual(card["claim"]["expected_rows"], [[1, "one"]])
+                    captured_param = _extract(card["claim"])
+                    self.assertIs(type(captured_param), bytes)
+                    self.assertEqual(captured_param, b"one")
+
+                    # Mutate after return as well (covers both point=="after" and post-return checks).
+                    claim["expected_rows"][0][1] = "after"
+                    if mut_backing is not None:
+                        mut_backing()
+                    elif isinstance(claim["params"], list):
+                        claim["params"][0] = b"thr"
+                    elif isinstance(claim["params"], dict):
+                        claim["params"]["tag"] = b"thr"
+                    self.assertEqual(card["claim"]["expected_rows"], [[1, "one"]])
+                    captured_after = _extract(card["claim"])
+                    self.assertIs(type(captured_after), bytes)
+                    self.assertEqual(captured_after, b"one")
+
+                    if post_check is not None:
+                        post_check()
+
+    def test_tla_004_uncapturable_values_fail_safe_unverified_without_aliasing(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        class _Custom:
+            pass
+
+        class _MutDict(dict):
+            pass
+
+        released = memoryview(bytearray(b"one"))
+        released.release()
+
+        cyclic: list = []
+        cyclic.append(cyclic)
+
+        mut_dict = _MutDict({"kind": "local-file", "path": "x", "expected_text": "y", "idempotency_key": "subdict"})
+
+        cases = [
+            ("custom_obj", {"kind": "sqlite", "db": "x", "sql": "SELECT 1", "params": [_Custom()], "idempotency_key": "k1"}),
+            ("released_mv", {"kind": "sqlite", "db": "x", "sql": "SELECT 1", "params": [released], "idempotency_key": "k2"}),
+            (
+                "cyclic_list",
+                {"kind": "sqlite", "db": "x", "sql": "SELECT 1", "expected_rows": cyclic, "idempotency_key": "k3"},
+            ),
+            ("top_level_obj", object()),
+            ("dict_subclass", mut_dict),
+        ]
+        for label, bad_claim in cases:
+            with self.subTest(case=label):
+                tid = f"r3-004-bad-{label}"
+                verdict, card = state.verify_read_back(tid, bad_claim, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict, "Unverified")
+                self.assertIsNot(card["claim"], bad_claim)
+                self.assertIsNone(card["claim"])
+                self.assertEqual(card["what_read"], "no read attempted")
+                rows = _rows_for(db_path, tid)
+                reasons = [r["reason"] for r in rows if r["outcome"] == "verified"]
+                self.assertEqual(len(reasons), 2)
+                self.assertTrue(reasons[0].startswith("verify call "))
+                self.assertEqual(reasons[1], "verify Unverified")
+
+    def test_tla_004_capture_property_detaches_nested_accepted_values(self):
+        capture = getattr(proxy_module, "_capture_claim", None)
+        self.assertIsNotNone(capture, "proxy._capture_claim must exist")
+        assert capture is not None
+
+        def _leaves():
+            return st.one_of(
+                st.none(),
+                st.booleans(),
+                st.integers(min_value=-1000, max_value=1000),
+                st.floats(allow_nan=False, allow_infinity=False),
+                st.text(max_size=12),
+                st.binary(max_size=12),
+                st.binary(max_size=12).map(bytearray),
+                st.binary(max_size=12).map(lambda b: memoryview(bytearray(b))),
+            )
+
+        nested_strategy = st.recursive(
+            _leaves(),
+            lambda children: st.one_of(
+                st.lists(children, max_size=4),
+                st.lists(children, max_size=4).map(tuple),
+                st.dictionaries(st.text(max_size=6), children, max_size=4),
+            ),
+            max_leaves=10,
+        )
+
+        def _normalize(val):
+            if val is None or type(val) in (bool, int, float, str, bytes):
+                return val
+            if type(val) is bytearray or isinstance(val, memoryview):
+                return bytes(val)
+            if type(val) is list:
+                return [_normalize(x) for x in val]
+            if type(val) is tuple:
+                return tuple(_normalize(x) for x in val)
+            if type(val) is dict:
+                return {k: _normalize(v) for k, v in val.items()}
+            return val
+
+        def _collect_container_ids(val, out: set[int]) -> None:
+            if type(val) in (list, dict):
+                out.add(id(val))
+                items = val.values() if type(val) is dict else val
+                for item in items:
+                    _collect_container_ids(item, out)
+            elif type(val) is tuple:
+                for item in val:
+                    _collect_container_ids(item, out)
+
+        def _assert_no_mutable_buffers(val) -> None:
+            self.assertNotIsInstance(val, (bytearray, memoryview))
+            if type(val) is dict:
+                for k, v in val.items():
+                    _assert_no_mutable_buffers(k)
+                    _assert_no_mutable_buffers(v)
+            elif type(val) in (list, tuple):
+                for item in val:
+                    _assert_no_mutable_buffers(item)
+
+        @given(nested_strategy)
+        @settings(max_examples=40, deadline=None)
+        def _check(val):
+            owned = capture(val)
+            _assert_no_mutable_buffers(owned)
+            orig_ids: set[int] = set()
+            owned_ids: set[int] = set()
+            _collect_container_ids(val, orig_ids)
+            _collect_container_ids(owned, owned_ids)
+            self.assertEqual(orig_ids & owned_ids, set())
+            self.assertEqual(_normalize(owned), _normalize(val))
+
+        _check()
+
+    # ------------------------------------------------------------------
+    # Round 3 — Item 2 (TLA-011 + A1 + A3): one pause resolver, every surface
+    # ------------------------------------------------------------------
+    def test_tla_011_a1_a3_all_four_surfaces_agree_across_pause_histories(self):
+        resolver = getattr(states_module, "pause_attribution", None)
+        self.assertIsNotNone(resolver, "run_states.pause_attribution must exist")
+        assert resolver is not None
+
+        def _setup_incorrect_steer(state, tid, ok_file, bad_file):
+            v, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": bad_file, "expected_text": "right"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v, "Incorrect")
+
+        def _setup_correct_human(state, tid, ok_file, bad_file):
+            v, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": ok_file, "expected_text": "ok"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v, "Correct")
+            self.assertTrue(state.pause_run(tid, reason="human pause"))
+
+        def _setup_correct_steer(state, tid, ok_file, bad_file):
+            v, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": ok_file, "expected_text": "ok"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v, "Correct")
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+
+        def _setup_incorrect_verify_retry_human(state, tid, ok_file, bad_file):
+            v, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": bad_file, "expected_text": "right"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v, "Incorrect")
+            self.assertTrue(state.verify_run(tid, done_clause=DONE_FILE))
+            allowed, _why = state.retry_run(tid)
+            self.assertTrue(allowed)
+            self.assertTrue(state.pause_run(tid, reason="human pause"))
+
+        def _setup_incorrect_retry_correct_steer(state, tid, ok_file, bad_file):
+            v1, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": bad_file, "expected_text": "right"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v1, "Incorrect")
+            self.assertTrue(state.verify_run(tid, done_clause=DONE_FILE))
+            allowed, _why = state.retry_run(tid)
+            self.assertTrue(allowed)
+            v2, _ = state.verify_read_back(
+                tid, {"kind": "local-file", "path": ok_file, "expected_text": "ok"}, done_clause=DONE_FILE
+            )
+            self.assertEqual(v2, "Correct")
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+
+        def _setup_policy_hold(state, tid, ok_file, bad_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=2, status="unknown", outcome="paused", reason="policy hold"
+            )
+
+        def _setup_blank_reason(state, tid, ok_file, bad_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=2, status="success", outcome="paused", reason=""
+            )
+
+        matrix = [
+            (
+                "incorrect_steer",
+                _setup_incorrect_steer,
+                "iris",
+                "Iris paused this Run because a claim was Incorrect. Its next call is waiting.",
+                "Iris paused this Run because a claim was Incorrect.",
+            ),
+            (
+                "correct_human",
+                _setup_correct_human,
+                "human",
+                "You paused this Run. Its next call is waiting.",
+                "You paused this Run.",
+            ),
+            (
+                "correct_steer",
+                _setup_correct_steer,
+                "iris",
+                "Iris paused this Run (Steer pause). Its next call is waiting.",
+                "Iris paused this Run (Steer pause).",
+            ),
+            (
+                "incorrect_verify_retry_human",
+                _setup_incorrect_verify_retry_human,
+                "human",
+                "You paused this Run. Its next call is waiting.",
+                "You paused this Run.",
+            ),
+            (
+                "incorrect_retry_correct_steer",
+                _setup_incorrect_retry_correct_steer,
+                "iris",
+                "Iris paused this Run (Steer pause). Its next call is waiting.",
+                "Iris paused this Run (Steer pause).",
+            ),
+            (
+                "policy_hold",
+                _setup_policy_hold,
+                "iris",
+                "Iris paused this Run (policy hold). Its next call is waiting.",
+                "Iris paused this Run (policy hold).",
+            ),
+            (
+                "blank_reason",
+                _setup_blank_reason,
+                "unknown",
+                "This Run is paused. Its next call is waiting.",
+                "This Run is paused and needs your review.",
+            ),
+        ]
+
+        for name, setup_fn, expected_actor, expected_tip_and_detail, expected_notice_tail in matrix:
+            with self.subTest(history=name):
+                tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(tmp.cleanup)
+                state, db_path = _fresh_state(tmp)
+                self.addCleanup(state.conn.close)
+                _save_dashboard_globals(self)
+                api_module.DB_PATH = db_path
+                dashboard_module.app.state.proxy_state = state
+                panel_module.app.state.proxy_state = state
+
+                ok_file = os.path.join(tmp.name, "ok.txt")
+                with open(ok_file, "w", encoding="utf-8") as handle:
+                    handle.write("ok")
+                bad_file = os.path.join(tmp.name, "bad.txt")
+                with open(bad_file, "w", encoding="utf-8") as handle:
+                    handle.write("wrong")
+
+                tid = f"r3011{name[:10].replace('_', '')}"
+                setup_fn(state, tid, ok_file, bad_file)
+                rows = _rows_for(db_path, tid)
+                prefix = tid[:8]
+
+                # Direct resolver contract.
+                resolved = resolver(rows)
+                self.assertEqual(resolved["actor"], expected_actor)
+
+                # Surface 1: consumer list tooltip across all tiers.
+                for tier in ("simple", "advanced", ""):
+                    html = dashboard_module.index(_panel_request(state), tier=tier)
+                    self.assertEqual(_paused_tooltip(_row_for_trace(html, tid)), expected_tip_and_detail)
+
+                # Surface 2: consumer run-detail summary across simple & advanced.
+                for tier in ("simple", "advanced"):
+                    resp = dashboard_module.run_detail(tid, tier=tier, request=_panel_request(state))
+                    body = resp if isinstance(resp, str) else resp.body.decode()
+                    self.assertIn(f"<p>{expected_tip_and_detail}</p>", body)
+
+                # Surface 3: native notice strip.
+                window = _make_window(self, db_path, state)
+                kind, strip_words, _buttons = window._strip_choice()
+                self.assertEqual(kind, "waiting")
+                self.assertEqual(strip_words, f"Run {prefix} is waiting for you. {expected_notice_tail}")
+
+                # Surface 4: dev panel list tooltip across all tiers and dev panel detail summary.
+                for tier in ("simple", "advanced", ""):
+                    dev_html = panel_module.index(_panel_request(state), tier=tier)
+                    self.assertEqual(_paused_tooltip(_row_for_trace(dev_html, tid)), expected_tip_and_detail)
+                dev_detail = panel_module.run_detail(tid, tier="simple", request=_panel_request(state))
+                dev_body = dev_detail if isinstance(dev_detail, str) else dev_detail.body.decode()
+                self.assertIn(f"<p>{expected_tip_and_detail}</p>", dev_body)
+
+    def test_tla_011_pause_attribution_property_latest_pause_governs(self):
+        resolver = getattr(states_module, "pause_attribution", None)
+        self.assertIsNotNone(resolver, "run_states.pause_attribution must exist")
+        assert resolver is not None
+
+        prefix_row_st = st.sampled_from(
+            [
+                {"outcome": "allowed", "status": "success", "reason": "", "method": "GET"},
+                {"outcome": "verified", "status": "failure", "reason": "verify Incorrect", "method": "VERIFY"},
+                {"outcome": "verified", "status": "success", "reason": "verify Correct", "method": "VERIFY"},
+                {"outcome": "paused", "status": "unknown", "reason": "Steer pause", "method": ""},
+                {"outcome": "paused", "status": "unknown", "reason": "human pause", "method": ""},
+                {"outcome": "paused", "status": "unknown", "reason": "policy hold", "method": ""},
+            ]
+        )
+        final_reason_st = st.sampled_from(["human pause", "Steer pause", "policy hold", ""])
+
+        @given(st.lists(prefix_row_st, max_size=8), st.booleans(), final_reason_st)
+        @settings(max_examples=40, deadline=None)
+        def _check(prefix_rows, add_correct_after_resume, final_reason):
+            rows = list(prefix_rows) + [
+                {"outcome": "", "status": "unknown", "reason": "retry allowed after verify", "method": "RETRY"}
+            ]
+            if add_correct_after_resume:
+                rows.append({"outcome": "verified", "status": "success", "reason": "verify Correct", "method": "VERIFY"})
+            rows.append({"outcome": "paused", "status": "unknown", "reason": final_reason, "method": ""})
+
+            got = resolver(rows)
+            if final_reason == "human pause":
+                self.assertEqual(got["actor"], "human")
+                self.assertEqual(got["sentence"], "You paused this Run.")
+            elif final_reason == "":
+                self.assertEqual(got["actor"], "unknown")
+                self.assertEqual(got["sentence"], "This Run is paused.")
+            else:
+                self.assertEqual(got["actor"], "iris")
+                self.assertEqual(got["sentence"], f"Iris paused this Run ({final_reason}).")
+
+        _check()
+
+    # ------------------------------------------------------------------
+    # Round 3 — Item 3 (A2): demo branch empty verdict is "Not checked yet"
+    # ------------------------------------------------------------------
+    def test_a2_demo_zero_completed_checks_is_not_checked_yet(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        _save_dashboard_globals(self)
+        api_module.DB_PATH = db_path
+        dashboard_module.app.state.proxy_state = state
+
+        tid = "r3a2demo00000001"
+        notebook = os.path.join(tmp.name, "demo-notebook.json")
+        lock = demo_module.acquire_demo_lock(notebook)
+        self.addCleanup(lock.release)
+        lock.record_owner(tid)
+        db_module.set_setting(state.conn, f"demo_lease:{tid}", lock._lock_path)
+        db_module.log_attempt(
+            state.conn,
+            trace_id=tid,
+            task_number=1,
+            attempt=1,
+            status="unknown",
+            outcome="verified",
+            reason="verify call demo claim 1",
+            method="VERIFY",
+        )
+
+        rows = _rows_for(db_path, tid)
+        # Engine default stays Unverified.
+        self.assertEqual(states_module.verdict_for(rows), "Unverified")
+
+        resolved = dashboard_module._resolve_demo_run(tid, rows, [], lease_lock_path=lock._lock_path, state=state)
+        self.assertEqual(resolved["verdict"], "Not checked yet")
+
+        for tier in ("simple", "advanced", ""):
+            html = dashboard_module.index(_panel_request(state), tier=tier)
+            row_html = _row_for_trace(html, tid)
+            self.assertIn("Not checked yet", row_html)
+            self.assertNotIn("? Unverified", row_html)
+
+        problems = {r["trace_id"]: r for r in dashboard_module._collect_runs(show="problems")}
+        self.assertNotIn(tid, problems)
+
+        detail_resp = dashboard_module.run_detail(tid, tier="simple", request=_panel_request(state))
+        detail_body = detail_resp if isinstance(detail_resp, str) else detail_resp.body.decode()
+        self.assertIn("Iris has not checked any claims yet.", detail_body)
+
+        window = _make_window(self, db_path, state)
+        exported = {entry["trace_id"]: entry for entry in window._journal_dict()["journal"]}
+        self.assertEqual(exported[tid]["verdict"], "Not checked yet")
+        self.assertEqual(exported[tid]["claims"], [])
+
+        # Completed-verdict precedence on demo Runs stays unchanged.
+        for label, seq, expected in [
+            ("unv_then_cor", [("Unverified", "unknown"), ("Correct", "success")], "Unverified"),
+            ("cor_then_unv", [("Correct", "success"), ("Unverified", "unknown")], "Unverified"),
+            ("inc_then_cor", [("Incorrect", "failure"), ("Correct", "success")], "Incorrect"),
+            ("cor_then_inc", [("Correct", "success"), ("Incorrect", "failure")], "Incorrect"),
+        ]:
+            with self.subTest(precedence=label):
+                ptid = f"r3a2p{label}"
+                db_module.log_attempt(
+                    state.conn,
+                    trace_id=ptid,
+                    task_number=1,
+                    attempt=1,
+                    status="unknown",
+                    outcome="verified",
+                    reason="verify call demo claim 1",
+                    method="VERIFY",
+                )
+                for idx, (verdict_word, status_word) in enumerate(seq, start=2):
+                    db_module.log_attempt(
+                        state.conn,
+                        trace_id=ptid,
+                        task_number=1,
+                        attempt=idx,
+                        status=status_word,
+                        outcome="verified",
+                        reason=f"verify {verdict_word}",
+                        method="VERIFY",
+                    )
+                prows = _rows_for(db_path, ptid)
+                pres = dashboard_module._resolve_demo_run(ptid, prows, [], state=state)
+                self.assertEqual(pres["verdict"], expected)
