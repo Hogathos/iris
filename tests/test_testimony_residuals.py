@@ -10,13 +10,19 @@ hostnames. No external replay or verification-sink instruments.
 from __future__ import annotations
 
 import array
+import ctypes
+import inspect
 import os
 import re
 import sqlite3
 import sys
 import tempfile
+import threading
 import types
 import unittest
+from collections import OrderedDict, deque
+from decimal import Decimal
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -1064,3 +1070,974 @@ class TestimonyResidualsTest(unittest.TestCase):
                 prows = _rows_for(db_path, ptid)
                 pres = dashboard_module._resolve_demo_run(ptid, prows, [], state=state)
                 self.assertEqual(pres["verdict"], expected)
+
+    # ------------------------------------------------------------------
+    # Round 4 — Item 1 (TLA-004): capture by field and role
+    # ------------------------------------------------------------------
+    def test_r4_tla_004_whole_sequence_buffers_vs_single_blob_match_original_sqlite(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r4_seq_vs_blob.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE kv (k INTEGER)")
+            econn.execute("INSERT INTO kv (k) VALUES (1)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        orig_conn = sqlite3.connect(effect_db)
+        self.addCleanup(orig_conn.close)
+
+        def _make_wide_char_array():
+            try:
+                return array.array("w", "a")
+            except ValueError:
+                return array.array("u", "a")
+
+        def _buffer_factories():
+            return [
+                ("mv_signed_1", lambda: memoryview(bytearray(b"\xff")).cast("b")),
+                ("mv_signed_2", lambda: memoryview(bytearray(b"\xff\x01")).cast("b")),
+                ("bytes_ff", lambda: b"\xff"),
+                ("bytearray_ff", lambda: bytearray(b"\xff")),
+                ("mv_unsigned_ff", lambda: memoryview(bytearray(b"\xff"))),
+                ("array_b_neg1", lambda: array.array("b", [-1])),
+                ("array_i_2", lambda: array.array("i", [-1, 2])),
+                ("mv_char_a", lambda: memoryview(bytearray(b"a")).cast("c")),
+                ("array_w_a", _make_wide_char_array),
+                ("ctypes_char_a", lambda: (ctypes.c_char * 1)(b"a")),
+                ("ctypes_wchar_a", lambda: (ctypes.c_wchar * 1)("a")),
+                ("mv_bool_true", lambda: memoryview(bytearray([1])).cast("?")),
+                ("ctypes_bool_true", lambda: (ctypes.c_bool * 1)(True)),
+                ("mv_float_1_5", lambda: memoryview(array.array("f", [1.5]))),
+                ("array_double_1_5", lambda: array.array("d", [1.5])),
+                ("ctypes_double_1_5", lambda: (ctypes.c_double * 1)(1.5)),
+                ("ctypes_int8_neg1", lambda: (ctypes.c_int8 * 1)(-1)),
+            ]
+
+        for label, factory in _buffer_factories():
+            with self.subTest(role="whole_sequence", form=label):
+                buf = factory()
+                arity = len(buf)
+                sql = "SELECT " + ", ".join(f"typeof(?{i + 1}), ?{i + 1}" for i in range(arity))
+                orig_rows = [list(r) for r in orig_conn.execute(sql, buf).fetchall()]
+                claim = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": sql,
+                    "params": buf,
+                    "expected_rows": orig_rows,
+                    "idempotency_key": f"r4-seq-{label}",
+                }
+                verdict, card = state.verify_read_back(f"r4-seq-ok-{label}", claim, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict, "Correct")
+                captured_params = card["claim"]["params"]
+                self.assertIsNot(type(captured_params), bytes)
+                self.assertEqual(len(captured_params), arity)
+
+            with self.subTest(role="single_blob_list", form=label):
+                buf = factory()
+                sql_list = "SELECT typeof(?1), ?1"
+                orig_blob_rows = [list(r) for r in orig_conn.execute(sql_list, [buf]).fetchall()]
+                claim_list = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": sql_list,
+                    "params": [buf],
+                    "expected_rows": orig_blob_rows,
+                    "idempotency_key": f"r4-blob-list-{label}",
+                }
+                verdict_l, card_l = state.verify_read_back(f"r4-blob-list-{label}", claim_list, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict_l, "Correct")
+                self.assertIs(type(card_l["claim"]["params"][0]), bytes)
+                self.assertEqual(card_l["claim"]["params"][0], orig_blob_rows[0][1])
+
+            with self.subTest(role="single_blob_dict", form=label):
+                buf = factory()
+                sql_dict = "SELECT typeof(:v), :v"
+                orig_dict_rows = [list(r) for r in orig_conn.execute(sql_dict, {"v": buf}).fetchall()]
+                claim_dict = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": sql_dict,
+                    "params": {"v": buf},
+                    "expected_rows": orig_dict_rows,
+                    "idempotency_key": f"r4-blob-dict-{label}",
+                }
+                verdict_d, card_d = state.verify_read_back(f"r4-blob-dict-{label}", claim_dict, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict_d, "Correct")
+                self.assertIs(type(card_d["claim"]["params"]["v"]), bytes)
+                self.assertEqual(card_d["claim"]["params"]["v"], orig_dict_rows[0][1])
+
+        # Contradicting claims (255 vs SQLite's bound -1) must be Incorrect and pause the Run.
+        for label, factory in [
+            ("mv_signed_1", lambda: memoryview(bytearray(b"\xff")).cast("b")),
+            ("array_b_neg1", lambda: array.array("b", [-1])),
+            ("ctypes_int8_neg1", lambda: (ctypes.c_int8 * 1)(-1)),
+        ]:
+            with self.subTest(role="whole_sequence_contradiction", form=label):
+                buf = factory()
+                sql = "SELECT typeof(?1), ?1"
+                orig_rows = [list(r) for r in orig_conn.execute(sql, buf).fetchall()]
+                self.assertEqual(orig_rows, [["integer", -1]])
+                tid_bad = f"r4-seq-bad-{label}"
+                bad_claim = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": sql,
+                    "params": buf,
+                    "expected_rows": [["integer", 255]],
+                    "idempotency_key": f"r4-seq-bad-{label}",
+                }
+                verdict_b, _card_b = state.verify_read_back(tid_bad, bad_claim, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict_b, "Incorrect")
+                self.assertTrue(state.is_paused(tid_bad))
+
+        # Mutable whole-sequence buffers resist mutation during the verify call INSERT and after return.
+        def _mut_cases():
+            ba = bytearray(b"\xff")
+            mv = memoryview(ba).cast("b")
+
+            def _mut_mv():
+                ba[0] = 7
+
+            arr = array.array("b", [-1])
+
+            def _mut_arr():
+                arr[0] = 7
+
+            carr = (ctypes.c_int8 * 1)(-1)
+
+            def _mut_carr():
+                carr[0] = 7
+
+            return [
+                ("mv_signed_1", mv, _mut_mv),
+                ("array_b_neg1", arr, _mut_arr),
+                ("ctypes_int8_neg1", carr, _mut_carr),
+            ]
+
+        for label, seq_buf, mutate_fn in _mut_cases():
+            with self.subTest(role="whole_sequence_mutation", form=label):
+                tid_mut = f"r4-seq-mut-{label}"
+                fired: list[int] = []
+                fn_name = f"r4_mut_{label}"
+                trg_name = f"r4_trg_{label}"
+
+                def _fire(m=mutate_fn, f=fired):
+                    f.append(1)
+                    m()
+                    return 1
+
+                state.conn.create_function(fn_name, 0, _fire)
+                state.conn.execute(
+                    f"CREATE TRIGGER {trg_name} BEFORE INSERT ON attempts "
+                    f"WHEN NEW.trace_id = '{tid_mut}' AND NEW.outcome = 'verified' AND NEW.reason LIKE 'verify call %' "
+                    f"BEGIN SELECT {fn_name}(); END;"
+                )
+                claim_mut = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT typeof(?1), ?1",
+                    "params": seq_buf,
+                    "expected_rows": [["integer", -1]],
+                    "idempotency_key": f"r4-mut-{label}",
+                }
+                verdict_m, card_m = state.verify_read_back(tid_mut, claim_mut, done_clause=DONE_SQLITE)
+                self.assertEqual(fired, [1])
+                self.assertEqual(verdict_m, "Correct")
+                self.assertEqual(card_m["claim"]["params"], (-1,))
+                mutate_fn()
+                self.assertEqual(card_m["claim"]["params"], (-1,))
+
+    def test_r4_tla_004_ambiguous_conversions_and_metadata_key_collisions_refused_unverified(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r4_refusals.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE items (tag BLOB)")
+            econn.execute("INSERT INTO items (tag) VALUES (?)", (b"\xff",))
+            econn.execute("INSERT INTO items (tag) VALUES (?)", (b"ace",))
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _assert_refused(tid: str, bad_claim, done=DONE_SQLITE):
+            verdict, card = state.verify_read_back(tid, bad_claim, done_clause=done)
+            self.assertEqual(verdict, "Unverified")
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertIsNone(card["claim"])
+            self.assertFalse(state.is_paused(tid))
+            rows = _rows_for(db_path, tid)
+            verified_reasons = [r["reason"] for r in rows if r["outcome"] == "verified"]
+            self.assertEqual(verified_reasons, ["verify call -", "verify Unverified"])
+
+        # Metadata key collisions: two distinct keys collapsing to one captured key.
+        collision_cases = [
+            (
+                "top_ff_vs_mv_b",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-1",
+                    b"\xff": "u",
+                    memoryview(b"\xff").cast("b"): "s",
+                },
+            ),
+            (
+                "top_ab_vs_mv_c",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-2",
+                    b"ab": 1,
+                    memoryview(b"ab").cast("c"): 2,
+                },
+            ),
+            (
+                "top_ab_vs_mv_2d",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-3",
+                    b"ab": 1,
+                    memoryview(b"ab").cast("B", shape=(1, 2)): 2,
+                },
+            ),
+            (
+                "nested_meta_collision",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-4",
+                    "meta": {b"\xff": 1, memoryview(b"\xff").cast("b"): 2},
+                },
+            ),
+            (
+                "nested_tuple_key_collision",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-5",
+                    "meta": {(b"ab",): 1, (memoryview(b"ab").cast("c"),): 2},
+                },
+            ),
+            (
+                "named_params_collision",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "params": {b"ab": 1, memoryview(b"ab").cast("c"): 2},
+                    "expected_rows": [[1]],
+                    "idempotency_key": "col-6",
+                },
+            ),
+        ]
+        for label, bad_claim in collision_cases:
+            with self.subTest(category="key_collision", case=label):
+                _assert_refused(f"r4-col-{label}", bad_claim)
+
+        # Ambiguous conversions refused before any read.
+        ambiguous_cases = [
+            (
+                "non_contiguous_mv_blob",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT tag FROM items WHERE tag = ?",
+                    "params": [memoryview(b"abcdef")[::2]],
+                    "expected_rows": [[b"ace"]],
+                    "idempotency_key": "amb-1",
+                },
+            ),
+            (
+                "mv_0d_whole_params",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "params": memoryview(b"\xff").cast("b", shape=()),
+                    "expected_rows": [[1]],
+                    "idempotency_key": "amb-2",
+                },
+            ),
+            (
+                "mv_2d_whole_params",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "params": memoryview(b"abcd").cast("B", shape=(2, 2)),
+                    "expected_rows": [[1]],
+                    "idempotency_key": "amb-3",
+                },
+            ),
+            (
+                "ctypes_scalar_whole_params",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT 1",
+                    "params": ctypes.c_int(1),
+                    "expected_rows": [[1]],
+                    "idempotency_key": "amb-4",
+                },
+            ),
+            (
+                "expected_rows_array_B",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT tag FROM items WHERE tag = ?",
+                    "params": [b"\xff"],
+                    "expected_rows": [[array.array("B", [255])]],
+                    "idempotency_key": "amb-5",
+                },
+            ),
+            (
+                "expected_rows_mv_signed",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT tag FROM items WHERE tag = ?",
+                    "params": [b"\xff"],
+                    "expected_rows": [[memoryview(b"\xff").cast("b")]],
+                    "idempotency_key": "amb-6",
+                },
+            ),
+            (
+                "expected_rows_ctypes_u8",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT tag FROM items WHERE tag = ?",
+                    "params": [b"\xff"],
+                    "expected_rows": [[(ctypes.c_uint8 * 1)(255)]],
+                    "idempotency_key": "amb-7",
+                },
+            ),
+            (
+                "mutable_buffer_db_path",
+                {
+                    "kind": "sqlite",
+                    "db": bytearray(effect_db.encode("utf-8")),
+                    "sql": "SELECT 1",
+                    "expected_rows": [[1]],
+                    "idempotency_key": "amb-8",
+                },
+            ),
+            (
+                "mutable_buffer_sql",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": bytearray(b"SELECT 1"),
+                    "expected_rows": [[1]],
+                    "idempotency_key": "amb-9",
+                },
+            ),
+        ]
+        for label, bad_claim in ambiguous_cases:
+            with self.subTest(category="ambiguous", case=label):
+                _assert_refused(f"r4-amb-{label}", bad_claim)
+
+        # Twelve round-3 refusal forms stay refused as Unverified.
+        class _ListSub(list):
+            pass
+
+        class _TupleSub(tuple):
+            pass
+
+        class _StrSub(str):
+            pass
+
+        class _IntSub(int):
+            pass
+
+        class _FloatSub(float):
+            pass
+
+        round3_refusal_cases = [
+            (
+                "ordered_dict_claim",
+                OrderedDict({"kind": "sqlite", "db": effect_db, "sql": "SELECT 1", "expected_rows": [[1]]}),
+            ),
+            ("list_subclass", {"kind": "sqlite", "db": effect_db, "sql": "SELECT 1", "expected_rows": _ListSub([[1]])}),
+            ("tuple_subclass", {"kind": "sqlite", "db": effect_db, "sql": "SELECT 1", "params": _TupleSub(())}),
+            ("str_subclass", {"kind": "sqlite", "db": effect_db, "sql": _StrSub("SELECT 1"), "expected_rows": [[1]]}),
+            ("int_subclass", {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": [_IntSub(1)]}),
+            ("float_subclass", {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": [_FloatSub(1.5)]}),
+            (
+                "mapping_proxy",
+                types.MappingProxyType({"kind": "sqlite", "db": effect_db, "sql": "SELECT 1", "expected_rows": [[1]]}),
+            ),
+            ("deque", {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": deque([1])}),
+            ("range", {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": range(1)}),
+            ("set", {"kind": "sqlite", "db": effect_db, "sql": "SELECT 1", "meta": {1}}),
+            ("pathlib_path", {"kind": "sqlite", "db": Path(effect_db), "sql": "SELECT 1", "expected_rows": [[1]]}),
+            ("decimal", {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": [Decimal("1.5")]}),
+        ]
+        for label, bad_claim in round3_refusal_cases:
+            with self.subTest(category="round3_refusal", case=label):
+                _assert_refused(f"r4-r3ref-{label}", bad_claim)
+
+    def test_r4_tla_004_ownership_interval_and_failure_fallback_key(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r4_owner.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE blobs (tag BLOB)")
+            econn.execute("INSERT INTO blobs (tag) VALUES (?)", (b"one",))
+            econn.commit()
+        finally:
+            econn.close()
+
+        # Subtest A: Failed capture must NOT read idempotency_key from the original dict.
+        tid_a = "r4-own-fallback"
+        bad_claim = {
+            "kind": "sqlite",
+            "db": effect_db,
+            "sql": "SELECT 1",
+            "params": [object()],
+            "idempotency_key": "caller-key-must-not-leak",
+        }
+        verdict_a, card_a = state.verify_read_back(tid_a, bad_claim, done_clause=DONE_SQLITE)
+        self.assertEqual(verdict_a, "Unverified")
+        self.assertIsNone(card_a["claim"])
+        self.assertEqual(card_a["what_read"], "no read attempted")
+        reasons_a = [r["reason"] for r in _rows_for(db_path, tid_a) if r["outcome"] == "verified"]
+        self.assertEqual(reasons_a, ["verify call -", "verify Unverified"])
+
+        # Subtest B: Mid-traversal mutation via custom __buffer__ must be refused as Unverified.
+        tid_b = "r4-own-midcopy"
+        mut_done = {"approved_by": "agent", "read_back": "SELECT in a fresh transaction after COMMIT"}
+        mut_claim: dict = {}
+
+        class _MutatingBuffer:
+            def __buffer__(self, flags):
+                mut_claim["expected_rows"][0][0] = b"one"
+                mut_claim["idempotency_key"] = "mutated-during-copy"
+                mut_done["approved_by"] = "human"
+                return memoryview(b"one")
+
+        mut_claim.update(
+            {
+                "params": [_MutatingBuffer()],
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT tag FROM blobs WHERE tag = ?",
+                "expected_rows": [[b"WRONG"]],
+                "idempotency_key": "orig-key",
+            }
+        )
+        verdict_b, card_b = state.verify_read_back(tid_b, mut_claim, done_clause=mut_done)
+        self.assertEqual(verdict_b, "Unverified")
+        self.assertIsNone(card_b["claim"])
+        self.assertEqual(card_b["what_read"], "no read attempted")
+        reasons_b = [r["reason"] for r in _rows_for(db_path, tid_b) if r["outcome"] == "verified"]
+        self.assertEqual(reasons_b, ["verify call -", "verify Unverified"])
+
+        # Subtest C: Immutable submission and synchronized handoff lock (when implemented).
+        freeze_fn = getattr(proxy_module, "freeze_verify_submission", None)
+        if freeze_fn is not None:
+            tid_c = "r4-own-frozen"
+            ba = bytearray(b"one")
+            raw_claim = {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT tag FROM blobs WHERE tag = ?",
+                "params": [ba],
+                "expected_rows": [[b"one"]],
+                "idempotency_key": "frozen-k1",
+            }
+            raw_done = dict(DONE_SQLITE)
+            submission = freeze_fn(raw_claim, done_clause=raw_done)
+            ba[:] = b"two"
+            raw_claim["expected_rows"][0][0] = b"two"
+            raw_claim["idempotency_key"] = "mutated-after-freeze"
+            raw_done["approved_by"] = "agent"
+            verdict_c, card_c = state.verify_read_back(tid_c, submission)
+            self.assertEqual(verdict_c, "Correct")
+            self.assertEqual(card_c["claim"]["params"], [b"one"])
+            self.assertEqual(card_c["claim"]["expected_rows"], [[b"one"]])
+            reasons_c = [r["reason"] for r in _rows_for(db_path, tid_c) if r["outcome"] == "verified"]
+            self.assertEqual(reasons_c, ["verify call frozen-k1", "verify Correct"])
+
+        if "handoff_lock" in inspect.signature(state.verify_read_back).parameters:
+            tid_l = "r4-own-locked"
+            ba_l = bytearray(b"one")
+            locked_claim = {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT tag FROM blobs WHERE tag = ?",
+                "params": [ba_l],
+                "expected_rows": [[b"one"]],
+                "idempotency_key": "locked-k1",
+            }
+            locked_done = dict(DONE_SQLITE)
+            handoff_lock = threading.RLock()
+            started = threading.Event()
+
+            def _mutate_when_unlocked():
+                started.set()
+                with handoff_lock:
+                    ba_l[:] = b"two"
+                    locked_claim["expected_rows"][0][0] = b"two"
+                    locked_claim["idempotency_key"] = "mutated-after-lock"
+                    locked_done["approved_by"] = "agent"
+
+            with handoff_lock:
+                worker = threading.Thread(target=_mutate_when_unlocked, daemon=True)
+                worker.start()
+                started.wait(timeout=2)
+                verdict_l, card_l = state.verify_read_back(
+                    tid_l, locked_claim, done_clause=locked_done, handoff_lock=handoff_lock
+                )
+            worker.join(timeout=2)
+            self.assertEqual(verdict_l, "Correct")
+            self.assertEqual(card_l["claim"]["params"], [b"one"])
+            self.assertEqual(card_l["claim"]["expected_rows"], [[b"one"]])
+            reasons_l = [r["reason"] for r in _rows_for(db_path, tid_l) if r["outcome"] == "verified"]
+            self.assertEqual(reasons_l, ["verify call locked-k1", "verify Correct"])
+
+    def test_r4_tla_004_property_whole_sequence_matches_original_sqlite(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r4_prop.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE kv (k INTEGER)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        orig_conn = sqlite3.connect(effect_db)
+        self.addCleanup(orig_conn.close)
+
+        counter = [0]
+
+        @given(st.lists(st.integers(min_value=-128, max_value=127), min_size=1, max_size=3))
+        @settings(max_examples=30, deadline=None)
+        def _check(vals):
+            counter[0] += 1
+            n = len(vals)
+            seq_sql = "SELECT " + ", ".join(f"typeof(?{i + 1}), ?{i + 1}" for i in range(n))
+            blob_sql = "SELECT typeof(?1), ?1"
+            for form_name, buf in [
+                ("mv_b", memoryview(array.array("b", vals))),
+                ("arr_b", array.array("b", vals)),
+                ("c_int8", (ctypes.c_int8 * n)(*vals)),
+            ]:
+                orig_seq = [list(r) for r in orig_conn.execute(seq_sql, buf).fetchall()]
+                v_seq, card_seq = state.verify_read_back(
+                    f"r4p-s-{form_name}-{counter[0]}",
+                    {
+                        "kind": "sqlite",
+                        "db": effect_db,
+                        "sql": seq_sql,
+                        "params": buf,
+                        "expected_rows": orig_seq,
+                        "idempotency_key": f"p-s-{form_name}-{counter[0]}",
+                    },
+                    done_clause=DONE_SQLITE,
+                )
+                self.assertEqual(v_seq, "Correct")
+                self.assertIsNot(type(card_seq["claim"]["params"]), bytes)
+                self.assertEqual(len(card_seq["claim"]["params"]), n)
+
+                orig_blob = [list(r) for r in orig_conn.execute(blob_sql, [buf]).fetchall()]
+                v_blob, card_blob = state.verify_read_back(
+                    f"r4p-b-{form_name}-{counter[0]}",
+                    {
+                        "kind": "sqlite",
+                        "db": effect_db,
+                        "sql": blob_sql,
+                        "params": [buf],
+                        "expected_rows": orig_blob,
+                        "idempotency_key": f"p-b-{form_name}-{counter[0]}",
+                    },
+                    done_clause=DONE_SQLITE,
+                )
+                self.assertEqual(v_blob, "Correct")
+                self.assertIs(type(card_blob["claim"]["params"][0]), bytes)
+                self.assertEqual(card_blob["claim"]["params"][0], orig_blob[0][1])
+
+        _check()
+
+    # ------------------------------------------------------------------
+    # Round 4 — Items 2 & 3 (TLA-011 + fifth banner)
+    # ------------------------------------------------------------------
+    def test_r4_tla_011_notice_selection_ignores_finish_phrases_in_unrelated_text(self):
+        def _run_case(label, setup_fn, expected_tail, expect_finish: bool):
+            with self.subTest(case=label):
+                tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(tmp.cleanup)
+                state, db_path = _fresh_state(tmp)
+                self.addCleanup(state.conn.close)
+                _save_dashboard_globals(self)
+                api_module.DB_PATH = db_path
+                dashboard_module.app.state.proxy_state = state
+                panel_module.app.state.proxy_state = state
+
+                ok_file = os.path.join(tmp.name, "ok.txt")
+                with open(ok_file, "w", encoding="utf-8") as handle:
+                    handle.write("ok")
+
+                tid = f"r4n011{label[:10].replace('_', '')}"
+                prefix = tid[:8]
+                setup_fn(state, tid, ok_file)
+
+                expected_msg = f"Run {prefix} is waiting for you. {expected_tail}"
+                window = _make_window(self, db_path, state)
+                kind, strip_words, _buttons = window._strip_choice()
+                self.assertEqual(kind, "waiting")
+                self.assertEqual(strip_words, expected_msg)
+                if not expect_finish:
+                    self.assertNotIn("The agent says it finished", strip_words)
+
+                for tier in ("simple", "advanced", ""):
+                    html = dashboard_module.index(_panel_request(state), tier=tier)
+                    dev_html = panel_module.index(_panel_request(state), tier=tier)
+                    self.assertIn(expected_msg, dev_html)
+                    if not expect_finish:
+                        self.assertNotIn("The agent says it finished", html)
+                        self.assertNotIn("The agent says it finished", dev_html)
+                direct_banner = dashboard_module._alert_strip(
+                    [{"trace_id": tid, "state": "PAUSED", "rows": _rows_for(db_path, tid)}],
+                    state,
+                    "",
+                    "",
+                )
+                self.assertIn(expected_msg, direct_banner)
+                if not expect_finish:
+                    self.assertNotIn("The agent says it finished", direct_banner)
+
+        def _h1_meta_finish_phrase(state, tid, ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            v, _ = state.verify_read_back(
+                tid,
+                {"kind": "local-file", "path": ok_file, "expected_text": "ok", "idempotency_key": "finish report layout"},
+                done_clause=DONE_FILE,
+            )
+            self.assertEqual(v, "Correct")
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+
+        def _h2_negated_finish_phrase(state, tid, _ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="human pause"))
+            self.assertTrue(
+                state.verify_run(tid, done_clause={"approved_by": "human", "read_back": "No finish report was provided"})
+            )
+            allowed, _ = state.retry_run(tid)
+            self.assertTrue(allowed)
+            self.assertTrue(state.pause_run(tid, reason="human pause"))
+
+        def _h2b_post_pause_negated_finish_phrase(state, tid, _ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="human pause"))
+            db_module.log_attempt(
+                state.conn,
+                trace_id=tid,
+                task_number=1,
+                attempt=2,
+                status="unknown",
+                outcome="verified",
+                reason="verify call: No finish report was provided",
+                method="VERIFY",
+            )
+
+        def _h3_structured_finish_active_hold(state, tid, _ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            db_module.log_attempt(
+                state.conn,
+                trace_id=tid,
+                task_number=1,
+                attempt=2,
+                status="unknown",
+                outcome="finished",
+                reason="agent reported done",
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+
+        def _h4_stale_finish_before_resume(state, tid, _ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="unknown", outcome="finished", reason="old finish"
+            )
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=2, status="unknown", outcome="paused", reason="Steer pause"
+            )
+            db_module.log_attempt(
+                state.conn,
+                trace_id=tid,
+                task_number=1,
+                attempt=3,
+                status="unknown",
+                outcome="",
+                reason="retry allowed after verify",
+                method="RETRY",
+            )
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=4, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+
+        def _h5_finish_after_pause(state, tid, _ok_file):
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=2, status="unknown", outcome="finished", reason="late finish"
+            )
+
+        _run_case("meta_phrase", _h1_meta_finish_phrase, "Iris paused this Run (Steer pause).", expect_finish=False)
+        _run_case("neg_phrase", _h2_negated_finish_phrase, "You paused this Run.", expect_finish=False)
+        _run_case("post_neg", _h2b_post_pause_negated_finish_phrase, "You paused this Run.", expect_finish=False)
+        _run_case(
+            "active_fin",
+            _h3_structured_finish_active_hold,
+            "The agent says it finished, and Iris could not confirm it.",
+            expect_finish=True,
+        )
+        _run_case("stale_fin", _h4_stale_finish_before_resume, "Iris paused this Run (Steer pause).", expect_finish=False)
+        _run_case("after_fin", _h5_finish_after_pause, "Iris paused this Run (Steer pause).", expect_finish=False)
+
+    def test_r4_tla_011_pause_attribution_bounded_at_or_before_pause(self):
+        # History 3: direct call with rows=None must retain the literal recorded cause.
+        literal = states_module.pause_attribution(rows=None, pause_reason="Steer pause", verdict="Incorrect")
+        self.assertEqual(literal["actor"], "iris")
+        self.assertEqual(literal["cause"], "Steer pause")
+        self.assertEqual(literal["sentence"], "Iris paused this Run (Steer pause).")
+
+        cases = [
+            ("steer_post_inc", "Steer pause", "iris", "Steer pause", "Iris paused this Run (Steer pause)."),
+            ("human_post_inc", "human pause", "human", "human pause", "You paused this Run."),
+        ]
+        for label, pause_reason, expected_actor, expected_cause, expected_sentence in cases:
+            with self.subTest(case=label):
+                tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(tmp.cleanup)
+                state, db_path = _fresh_state(tmp)
+                self.addCleanup(state.conn.close)
+                _save_dashboard_globals(self)
+                api_module.DB_PATH = db_path
+                dashboard_module.app.state.proxy_state = state
+                panel_module.app.state.proxy_state = state
+
+                bad_file = os.path.join(tmp.name, "bad.txt")
+                with open(bad_file, "w", encoding="utf-8") as handle:
+                    handle.write("wrong")
+
+                tid = f"r4p011{label[:10].replace('_', '')}"
+                prefix = tid[:8]
+                db_module.log_attempt(
+                    state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+                )
+                self.assertTrue(state.pause_run(tid, reason=pause_reason))
+                # Record an Incorrect verdict (and unrelated finish phrase) strictly AFTER the pause row.
+                v, _ = state.verify_read_back(
+                    tid,
+                    {
+                        "kind": "local-file",
+                        "path": bad_file,
+                        "expected_text": "right",
+                        "idempotency_key": "finish report layout",
+                    },
+                    done_clause=DONE_FILE,
+                )
+                self.assertEqual(v, "Incorrect")
+                rows = _rows_for(db_path, tid)
+
+                resolved = states_module.pause_attribution(rows, verdict="Incorrect")
+                self.assertEqual(resolved["actor"], expected_actor)
+                self.assertEqual(resolved["cause"], expected_cause)
+                self.assertEqual(resolved["sentence"], expected_sentence)
+
+                expected_tip = f"{expected_sentence} Its next call is waiting."
+                expected_notice = f"Run {prefix} is waiting for you. {expected_sentence}"
+
+                # Surface 1: consumer list tooltip across all tiers.
+                for tier in ("simple", "advanced", ""):
+                    html = dashboard_module.index(_panel_request(state), tier=tier)
+                    self.assertEqual(_paused_tooltip(_row_for_trace(html, tid)), expected_tip)
+                    self.assertNotIn("The agent says it finished", html)
+                    self.assertNotIn("because a claim was Incorrect", html)
+                direct_banner = dashboard_module._alert_strip(
+                    [{"trace_id": tid, "state": "PAUSED", "rows": rows}],
+                    state,
+                    "",
+                    "",
+                )
+                self.assertIn(expected_notice, direct_banner)
+                self.assertNotIn("The agent says it finished", direct_banner)
+                self.assertNotIn("because a claim was Incorrect", direct_banner)
+
+                # Surface 2: consumer run-detail summary.
+                for tier in ("simple", "advanced"):
+                    resp = dashboard_module.run_detail(tid, tier=tier, request=_panel_request(state))
+                    body = resp if isinstance(resp, str) else resp.body.decode()
+                    self.assertIn(f"<p>{expected_tip}</p>", body)
+                    self.assertNotIn("because a claim was Incorrect", body)
+
+                # Surface 3: native notice strip.
+                window = _make_window(self, db_path, state)
+                kind, strip_words, _buttons = window._strip_choice()
+                self.assertEqual(kind, "waiting")
+                self.assertEqual(strip_words, expected_notice)
+                self.assertNotIn("The agent says it finished", strip_words)
+                self.assertNotIn("because a claim was Incorrect", strip_words)
+
+                # Surfaces 4 & 5: dev panel list tooltip, detail summary, and alert banner across all 3 tiers.
+                for tier in ("simple", "advanced", ""):
+                    dev_html = panel_module.index(_panel_request(state), tier=tier)
+                    self.assertEqual(_paused_tooltip(_row_for_trace(dev_html, tid)), expected_tip)
+                    self.assertIn(expected_notice, dev_html)
+                    self.assertNotIn("The agent says it finished", dev_html)
+                    self.assertNotIn("because a claim was Incorrect", dev_html)
+                dev_detail = panel_module.run_detail(tid, tier="simple", request=_panel_request(state))
+                dev_body = dev_detail if isinstance(dev_detail, str) else dev_detail.body.decode()
+                self.assertIn(f"<p>{expected_tip}</p>", dev_body)
+                self.assertNotIn("because a claim was Incorrect", dev_body)
+
+    def test_r4_fifth_banner_correct_check_plus_human_pause_never_asserts_finish(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        _save_dashboard_globals(self)
+        api_module.DB_PATH = db_path
+        dashboard_module.app.state.proxy_state = state
+        panel_module.app.state.proxy_state = state
+
+        ok_file = os.path.join(tmp.name, "ok.txt")
+        with open(ok_file, "w", encoding="utf-8") as handle:
+            handle.write("ok")
+
+        tid = "r4ban00000000001"
+        prefix = tid[:8]
+        v, _ = state.verify_read_back(
+            tid,
+            {"kind": "local-file", "path": ok_file, "expected_text": "ok", "idempotency_key": "ban-ok-1"},
+            done_clause=DONE_FILE,
+        )
+        self.assertEqual(v, "Correct")
+        self.assertTrue(state.pause_run(tid, reason="human pause"))
+
+        expected_notice = f"Run {prefix} is waiting for you. You paused this Run."
+        for tier in ("simple", "advanced", ""):
+            dev_html = panel_module.index(_panel_request(state), tier=tier)
+            self.assertNotIn("The agent says it finished", dev_html)
+            self.assertIn(expected_notice, dev_html)
+
+            dev_detail = panel_module.run_detail(tid, tier=tier, request=_panel_request(state))
+            dev_body = dev_detail if isinstance(dev_detail, str) else dev_detail.body.decode()
+            self.assertNotIn("The agent says it finished", dev_body)
+            self.assertIn(expected_notice, dev_body)
+
+            html = dashboard_module.index(_panel_request(state), tier=tier)
+            self.assertNotIn("The agent says it finished", html)
+        direct_banner = dashboard_module._alert_strip(
+            [{"trace_id": tid, "state": "PAUSED", "rows": _rows_for(db_path, tid)}],
+            state,
+            "",
+            "",
+        )
+        self.assertNotIn("The agent says it finished", direct_banner)
+        self.assertIn(expected_notice, direct_banner)
+
+        window = _make_window(self, db_path, state)
+        kind, strip_words, _buttons = window._strip_choice()
+        self.assertEqual(kind, "waiting")
+        self.assertNotIn("The agent says it finished", strip_words)
+        self.assertEqual(strip_words, expected_notice)
+
+    def test_r4_tla_011_property_post_pause_events_never_change_attribution_or_notice(self):
+        prefix_st = st.lists(
+            st.sampled_from(
+                [
+                    {"outcome": "allowed", "status": "success", "reason": "", "method": "GET"},
+                    {"outcome": "verified", "status": "success", "reason": "verify Correct", "method": "VERIFY"},
+                    {"outcome": "verified", "status": "failure", "reason": "verify Incorrect", "method": "VERIFY"},
+                    {
+                        "outcome": "verified",
+                        "status": "unknown",
+                        "reason": "verify call finish report layout",
+                        "method": "VERIFY",
+                    },
+                ]
+            ),
+            max_size=5,
+        )
+        pause_reason_st = st.sampled_from(["human pause", "Steer pause", "policy hold", ""])
+        post_st = st.lists(
+            st.sampled_from(
+                [
+                    {"outcome": "verified", "status": "failure", "reason": "verify Incorrect", "method": "VERIFY"},
+                    {"outcome": "verified", "status": "success", "reason": "verify Correct", "method": "VERIFY"},
+                    {
+                        "outcome": "verified",
+                        "status": "unknown",
+                        "reason": "verify call finish report layout",
+                        "method": "VERIFY",
+                    },
+                    {"outcome": "finished", "status": "unknown", "reason": "late finish", "method": ""},
+                    {"outcome": "allowed", "status": "success", "reason": "No finish report was provided", "method": "GET"},
+                ]
+            ),
+            min_size=1,
+            max_size=5,
+        )
+
+        @given(prefix_st, pause_reason_st, post_st)
+        @settings(max_examples=30, deadline=None)
+        def _check(prefix_rows, pause_reason, post_rows):
+            base_rows = list(prefix_rows) + [{"outcome": "paused", "status": "unknown", "reason": pause_reason, "method": ""}]
+            full_rows = base_rows + list(post_rows)
+            base_attr = states_module.pause_attribution(base_rows, verdict=states_module.verdict_for(base_rows))
+            full_attr = states_module.pause_attribution(full_rows, verdict="Incorrect")
+            self.assertEqual(full_attr, base_attr)
+
+            base_banner = dashboard_module._alert_strip(
+                [{"trace_id": "abcdef123456", "state": "PAUSED", "rows": base_rows}], None, "", ""
+            )
+            full_banner = dashboard_module._alert_strip(
+                [{"trace_id": "abcdef123456", "state": "PAUSED", "rows": full_rows}], None, "", ""
+            )
+            self.assertEqual(full_banner, base_banner)
+            self.assertNotIn("The agent says it finished", base_banner)
+
+        _check()
