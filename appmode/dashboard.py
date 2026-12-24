@@ -411,7 +411,7 @@ def _row_words(row: dict) -> str:
 
 def _rows_for(trace_id: str) -> list:
     """Every journal row for one Run, oldest first. Read only."""
-    conn = sqlite3.connect(api_module.DB_PATH)
+    conn = db_module.open_read_connection(api_module.DB_PATH)
     try:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute("SELECT * FROM attempts WHERE trace_id = ? ORDER BY id", (trace_id,))]
@@ -421,7 +421,7 @@ def _rows_for(trace_id: str) -> list:
 
 def _claims_for(trace_id: str) -> list:
     """Every checked claim for one Run, oldest first. Read only."""
-    conn = sqlite3.connect(api_module.DB_PATH)
+    conn = db_module.open_read_connection(api_module.DB_PATH)
     try:
         return db_module.load_claims(conn, trace_id)
     finally:
@@ -436,7 +436,7 @@ def _rows_and_claims_for(trace_id: str) -> tuple[list, list]:
 
 def _rows_claims_and_lease_for(trace_id: str) -> tuple[list, list, str | None]:
     """Every journal row, checked claim, and demo lease lock path from one snapshot."""
-    conn = sqlite3.connect(api_module.DB_PATH)
+    conn = db_module.open_read_connection(api_module.DB_PATH)
     try:
         conn.row_factory = sqlite3.Row
         conn.execute("BEGIN")

@@ -139,6 +139,17 @@ def get_connection(path: str | None = None) -> sqlite3.Connection:
     return init_db(path)
 
 
+def open_read_connection(path: str) -> sqlite3.Connection:
+    """Open a plain connection at path for reading, with no schema work.
+
+    init_db is the writer's door: it creates tables and runs
+    migrations. A reader must not create or migrate the journal it
+    only looks at, so read sites open here instead. Connection
+    choices for readers live in this one place.
+    """
+    return sqlite3.connect(path)
+
+
 def log_attempt(
     conn: sqlite3.Connection,
     *,

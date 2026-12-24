@@ -92,3 +92,4 @@ tests/test_steer_network_override.py
 tests/test_steer_pause_one_run.py
 tests/test_verify_read_back_local.py
 tests/test_visualizer.py
+db.py
