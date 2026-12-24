@@ -2007,6 +2007,8 @@ def make_handler(state: ProxyState):
             try:
                 self.wfile.write(body)
             except OSError:
+                # The client may already be gone; the journal
+                # row above is the record of the answer.
                 pass
             self.close_connection = True
 

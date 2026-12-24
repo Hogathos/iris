@@ -269,6 +269,7 @@ def _tools_body(state, tier: str) -> str:
             if saved in ("warnings", "normal", "everything"):
                 logdetail = saved
         except Exception:
+            # An unreadable setting keeps the default level.
             pass
     parts.append(
         "<h3>Log detail</h3><p>More detail never adds message text "
@@ -1147,6 +1148,8 @@ def _start_test_place(name: str) -> bool:
             try:
                 self.rfile.read(length)
             except Exception:
+                # Draining the body is best-effort: the place
+                # answers either way.
                 pass
             self._answer()
 
@@ -1172,10 +1175,12 @@ def _stop_test_place(name: str) -> bool:
     try:
         server.shutdown()
     except Exception:
+        # Teardown is best-effort: the entry is already popped.
         pass
     try:
         server.server_close()
     except Exception:
+        # Teardown is best-effort: the entry is already popped.
         pass
     thread.join(timeout=10.0)
     return True

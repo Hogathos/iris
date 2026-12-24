@@ -328,6 +328,7 @@ def reconcile_demo_failures(state, expected_db_path: str | None = None) -> int:
                         if state.conn.in_transaction:
                             state.conn.execute("ROLLBACK")
                 except Exception:
+                    # Best-effort rollback: the loop moves on either way.
                     pass
             continue
         with _STATE_MUTEX:
@@ -424,6 +425,7 @@ def reconcile_interrupted_demo(state, trace_id: str, expected_db_path: str | Non
                     if state.conn.in_transaction:
                         state.conn.execute("ROLLBACK")
             except Exception:
+                # Best-effort rollback: the caller hears False either way.
                 pass
         return False
 
@@ -732,8 +734,8 @@ def _run_demo_locked(state, notebook_path, interval_seconds, datetime, lock: _De
     db_path = _db_path_for(state)
     try:
         db_module.set_setting(state.conn, f"demo_lease:{trace_id}", lock._lock_path)
-    except sqlite3.Error:
-        pass
+    except sqlite3.Error as exc:
+        _LOG.warning("Demo lease not recorded for %s: %s", trace_id, exc)
 
     done = {"approved_by": "human", "read_back": DEMO_READ_BACK}
     checked = 0
@@ -755,6 +757,7 @@ def _run_demo_locked(state, notebook_path, interval_seconds, datetime, lock: _De
                 if state.conn.in_transaction:
                     state.conn.execute("ROLLBACK")
         except Exception:
+            # Best-effort rollback: nothing here can use a failure.
             pass
 
     try:

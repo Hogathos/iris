@@ -179,6 +179,7 @@ def _wait_for_port(port: int, timeout: float) -> bool:
             probe.connect(("127.0.0.1", port))
             return True
         except OSError:
+            # No answer yet: keep polling until the deadline.
             pass
         finally:
             probe.close()
@@ -337,6 +338,8 @@ class AppController:
             try:
                 self._proxy.shutdown()
             except Exception:
+                # Teardown is best-effort: one bad close must not
+                # strand the rest of the shutdown.
                 pass
             try:
                 self._proxy.server_close()
@@ -942,6 +945,7 @@ class IrisWindow(QWidget):
 
             QTimer.singleShot(int(LOADING_SLOW_SECONDS * 1000), self._on_loading_slow)
         except Exception:
+            # Cosmetic: without the timer the slow note never shows.
             pass
 
     def _on_loading_slow(self):
@@ -1108,6 +1112,9 @@ class IrisWindow(QWidget):
             self._render_strip()
             self._refresh_status()
         except Exception:
+            # One bad refresh must not kill the poll. The cost is
+            # silence: a broken render path has nowhere to report
+            # until the shell gains a log (the A3 decision).
             pass
 
     def _refresh_buttons(self):
@@ -1259,6 +1266,7 @@ class IrisWindow(QWidget):
             self._status_text.setText(self._status_sentence())
             self._status_cost.setText(self._cost_text())
         except Exception:
+            # The status write itself must not raise into the poll.
             pass
 
     def _strip_for(self, emergency=None, blocked_place=None, waiting=None, port=None, waiting_text=None):
@@ -1479,6 +1487,8 @@ class IrisWindow(QWidget):
                 try:
                     target.unallow_place(place)
                 except Exception:
+                    # The action did not take. The next poll shows
+                    # the place still allowed: failure stays visible.
                     pass
                 return
         func = getattr(self._seams, "unallow_place", None)
@@ -1486,6 +1496,7 @@ class IrisWindow(QWidget):
             try:
                 func(place)
             except Exception:
+                # Failure stays visible: the next poll re-reads state.
                 pass
 
     def _on_verify(self):
@@ -1548,6 +1559,8 @@ class IrisWindow(QWidget):
                 try:
                     state.set_watching(bool(on))
                 except Exception:
+                    # Failure shows at the refresh below: the toggle
+                    # reads real state, not the click.
                     pass
         self._refresh_all()
 
@@ -1585,6 +1598,8 @@ class IrisWindow(QWidget):
                 try:
                     proxy_state.redirect_run(trace_id, dest)
                 except Exception:
+                    # Failure shows at the refresh below: the Run
+                    # keeps the route it already had.
                     pass
         self._refresh_all()
 
@@ -1687,6 +1702,8 @@ class IrisWindow(QWidget):
                 try:
                     proxy_state.lift_red_button()
                 except Exception:
+                    # Failure shows at the refresh below: the stop
+                    # stays in force.
                     pass
         self._refresh_all()
 
@@ -1705,6 +1722,7 @@ class IrisWindow(QWidget):
 
             QTimer.singleShot(2000, self._refresh_status)
         except Exception:
+            # Cosmetic: without the timer the copied note stays up.
             pass
 
     def default_journal_name(self, date_text):
@@ -1961,6 +1979,8 @@ class IrisWindow(QWidget):
                 if state.set_override(dest):
                     blocked_list.addItem(dest)
             except Exception:
+                # Failure shows as absence: the place is not
+                # added to the blocked list.
                 pass
 
     def _on_remove_blocked(self, dialog, dest):
@@ -1981,6 +2001,8 @@ class IrisWindow(QWidget):
             try:
                 state.clear_override(dest)
             except Exception:
+                # Failure stays visible: the block remains in force
+                # and the next poll renders it.
                 pass
 
     def _on_save_limits(self, dialog):
@@ -2061,7 +2083,7 @@ class IrisWindow(QWidget):
 
             db_module.set_setting(state.conn, "journal_keep", keep.currentText())
         except Exception:
-            pass
+            self._status_text.setText("Iris could not save the journal setting.")
 
     def _open_folder(self, folder):
         """Open the journal folder in the file manager."""
@@ -2128,6 +2150,7 @@ class IrisWindow(QWidget):
                 state.conn.execute("DELETE FROM claims")
                 state.conn.commit()
             except Exception:
+                # Failure shows at the refresh below: the rows remain.
                 pass
         self._refresh_all()
 
@@ -2223,6 +2246,7 @@ class IrisWindow(QWidget):
             self._demo_worker.stop()
             self._demo_worker.join(timeout=STOP_JOIN_TIMEOUT)
         except Exception:
+            # Teardown is best-effort: the window is already closing.
             pass
         self._controller.stop()
         # Container first, then the view. Never the reverse. The
