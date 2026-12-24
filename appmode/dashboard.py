@@ -814,7 +814,7 @@ def _run_verdict(trace_id: str, rows, claims=None) -> str:
     combined = list(claims) + [{"verdict": v} for v in row_verdicts]
     if combined:
         return states_module.claims_rollup(combined)
-    return states_module.verdict_for(rows)
+    return states_module.verdict_for(rows, empty="Not checked yet")
 
 
 _STYLE = (
@@ -1147,25 +1147,38 @@ def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "", estop
     return ""
 
 
-def _status_tip(state: str, stop_persisted: bool = True, interrupted: bool = False) -> str:
+def _status_tip(
+    state: str,
+    stop_persisted: bool = True,
+    interrupted: bool = False,
+    rows=None,
+    verdict: str = "",
+    pause_reason: str = "",
+) -> str:
     """The Status cell tooltip in plain words."""
     if not stop_persisted:
         return "This Run stopped with an error, and the stop state could not be saved to the journal yet."
     if interrupted:
         return "This demo Run was interrupted because its owner exited before finishing."
-    if state == "FLOWING":
+    if state in ("FLOWING", "WARNED", "REDIRECTED"):
         return "The agent is working."
-    if state == "WARNED":
-        return "The agent is working."
-    if state == "REDIRECTED":
-        return "The agent is working."
-    if state == "PAUSED":
-        return "You paused this Run. Its next call is waiting."
-    if state == "STOPPED":
-        return "This Run can't make more calls."
-    if state == "VERIFY_OK":
-        return "You paused this Run. Its next call is waiting."
-    if state == "BLOCKED":
+    if state in ("PAUSED", "VERIFY_OK"):
+        reason = (pause_reason or "").strip()
+        if not reason and rows:
+            for row in reversed(list(rows)):
+                if row.get("outcome") == "paused" and not (row.get("reason") or "").startswith("tunnel cut by"):
+                    reason = (row.get("reason") or "").strip()
+                    break
+        if reason == "human pause":
+            return "You paused this Run. Its next call is waiting."
+        if verdict == "Incorrect":
+            return "Iris paused this Run because a claim was Incorrect. Its next call is waiting."
+        if reason == "Steer pause":
+            return "Iris paused this Run automatically. Its next call is waiting."
+        if reason:
+            return f"Iris paused this Run ({reason}). Its next call is waiting."
+        return "This Run is paused. Its next call is waiting."
+    if state in ("STOPPED", "BLOCKED"):
         return "This Run can't make more calls."
     return "Where the Run is now."
 
@@ -1634,6 +1647,8 @@ def _runs_list(runs, tier: str, show: str) -> str:
             run["state"],
             stop_persisted=run.get("stop_persisted", True),
             interrupted=run.get("interrupted", False),
+            rows=run.get("rows"),
+            verdict=run.get("verdict", ""),
         )
         if simple:
             rows.append(

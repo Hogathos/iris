@@ -175,7 +175,7 @@ class PanelPolishFilterTest(unittest.TestCase):
 
     def test_filtered_list_shows_at_most_100(self):
         """A filter that matches all 105 still shows at most 100."""
-        page = panel_module.index(self._request(), verdict="Unverified")
+        page = panel_module.index(self._request(), verdict="Not checked yet")
         body = _body(page)
         self.assertEqual(body.count("<tr>"), 101)
 

@@ -119,12 +119,13 @@ def run_state(rows) -> str:
     return state
 
 
-def verdict_for(rows) -> str:
-    """One verdict per Run: roll-up of all Verify verdicts, else Unverified.
+def verdict_for(rows, *, empty: str = "Unverified") -> str:
+    """One verdict per Run: roll-up of all Verify verdicts, else ``empty``.
 
     Any Incorrect wins over Unverified and Correct. Any Unverified wins
     over Correct. A claim without a read back was never checked, so the
-    honest default is Unverified, never Correct.
+    honest engine default is Unverified, never Correct. Presentation
+    callers pass ``empty="Not checked yet"``.
     """
     verdicts: list[str] = []
     for row in rows:
@@ -141,7 +142,7 @@ def verdict_for(rows) -> str:
         elif status == "success" or reason == "verify Correct":
             verdicts.append("Correct")
     if not verdicts:
-        return "Unverified"
+        return empty
     if "Incorrect" in verdicts:
         return "Incorrect"
     if "Unverified" in verdicts:

@@ -1207,7 +1207,12 @@ class ProxyState:
         both Verify rows when the check library calls; a direct engine
         call leaves them empty.
         """
-        key = claim.get("idempotency_key", "-") if isinstance(claim, dict) else "-"
+        try:
+            captured_claim = copy.deepcopy(claim)
+        except Exception:
+            # Uncopyable caller objects fall back so _read_back can return Unverified.
+            captured_claim = claim
+        key = captured_claim.get("idempotency_key", "-") if isinstance(captured_claim, dict) else "-"
         # No trace: the journal holds no row for this Run that counts
         # as a trace, so there is no proxy row, no bytes, no effect to
         # read. Local kinds keep their own read: a file, a database, or
@@ -1218,8 +1223,8 @@ class ProxyState:
         # Correct Verify does count: the read happened.
         no_trace = (
             not db_module.has_trace(self.conn, trace_id)
-            and isinstance(claim, dict)
-            and claim.get("kind") not in ("local-file", "sqlite", "pytest-rerun")
+            and isinstance(captured_claim, dict)
+            and captured_claim.get("kind") not in ("local-file", "sqlite", "pytest-rerun")
             and isinstance(done_clause, dict)
             and done_clause.get("approved_by") == "human"
             and done_clause.get("read_back")
@@ -1245,7 +1250,7 @@ class ProxyState:
                 "human investigates",
             )
         else:
-            verdict, what_read, source, why, nxt = self._read_back(claim, done_clause)
+            verdict, what_read, source, why, nxt = self._read_back(captured_claim, done_clause)
         as_of = datetime.datetime.now(datetime.timezone.utc).isoformat()
         status = {"Correct": "success", "Incorrect": "failure", "Unverified": "unknown"}[verdict]
         self._control_row(
@@ -1262,12 +1267,8 @@ class ProxyState:
         )
         if verdict == "Incorrect":
             self.pause_run(trace_id, reason="Steer pause")
-        try:
-            claim_snapshot = copy.deepcopy(claim)
-        except Exception:
-            claim_snapshot = claim
         card = {
-            "claim": claim_snapshot,
+            "claim": captured_claim,
             "what_read": what_read,
             "source": source,
             "as_of": as_of,
