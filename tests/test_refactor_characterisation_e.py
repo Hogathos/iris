@@ -294,7 +294,6 @@ class HostAliasCapPinTest(unittest.TestCase):
         self.addCleanup(state.conn.close)
         handler_cls = proxy_module.make_handler(state)
         label = "127.0.0.1:19031"
-        alias = "0x7f.0.0.1:19031"
         for attempt in range(1, 6):
             db_module.log_attempt(
                 state.conn,

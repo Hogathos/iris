@@ -298,7 +298,7 @@ class AppController:
             return False
         try:
             self._proxy = proxy_module.serve("127.0.0.1", self.proxy_port, self.db_path)
-        except OSError as exc:
+        except OSError:
             self._fail(
                 f"Iris could not start: the proxy port {self.proxy_port} "
                 f"is already in use. Stop the other program on it, "
@@ -1666,7 +1666,7 @@ class IrisWindow(QWidget):
         QDialog.setWindowTitle(box, "Let agents work again?")
         box.setText("Agents that use Iris will be able to make calls again. Runs that were stopped stay stopped.")
         keep = box.addButton("Keep it on", QMessageBox.ButtonRole.RejectRole)
-        again = box.addButton("Let agents work again", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Let agents work again", QMessageBox.ButtonRole.AcceptRole)
         box.setDefaultButton(keep)
         return box
 

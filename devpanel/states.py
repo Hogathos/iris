@@ -9,7 +9,6 @@ the real machine, not a copy.
 from run_states import (
     STATES,
     TRANSITIONS,
-    VERDICTS,
     _event_for,
     claims_rollup,
     next_step,

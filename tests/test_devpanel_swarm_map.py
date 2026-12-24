@@ -21,7 +21,6 @@ no Authorization headers, no real hostnames.
 """
 
 import os
-import sqlite3
 import sys
 import tempfile
 import types

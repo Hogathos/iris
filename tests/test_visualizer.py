@@ -1,7 +1,6 @@
 """Visualizer tests: headline math, A/B/C verdicts, demo-only, no secrets (v1), plus ordering, POST, collapsing (v2)."""
 
 import os
-import sqlite3
 import sys
 import tempfile
 import unittest

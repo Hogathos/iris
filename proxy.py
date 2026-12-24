@@ -674,7 +674,6 @@ class ProxyState:
         with self._lock:
             if dest_label not in self._caps:
                 return False
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         db_module.clear_cap(self.conn, dest_label)
         with self._lock:
             self._caps.pop(dest_label, None)

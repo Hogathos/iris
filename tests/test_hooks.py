@@ -38,7 +38,6 @@ Verification points pinned here (see report for how they were sourced):
 - The plan-file escape hatch: staging the plan file suppresses the block.
 """
 
-import json
 import os
 import runpy
 import shlex

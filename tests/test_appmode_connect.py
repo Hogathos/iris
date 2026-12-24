@@ -219,7 +219,7 @@ class ConnectTest(unittest.TestCase):
         # The Continue config holds a model apiKey. The result
         # must not carry it: the read-back names the proxy only,
         # never the whole config.
-        path = self._write("continue", json.dumps(_continue_config()))
+        self._write("continue", json.dumps(_continue_config()))
         result = connect_module.connect_agent("continue", PROXY_URL, self.home)
         self.assertNotIn("sk-test-only", result)
         self.assertIn(PROXY_URL, result)
@@ -348,7 +348,7 @@ class ConnectTest(unittest.TestCase):
         # and extension downloads through Iris too, and Iris
         # blocks non-allowlisted destinations. The result says
         # so in plain words, so the user is not surprised.
-        path = self._write("cursor", json.dumps(_cursor_settings()))
+        self._write("cursor", json.dumps(_cursor_settings()))
         result = connect_module.connect_agent("cursor", PROXY_URL, self.home)
         self.assertIn("update", result.lower())
 

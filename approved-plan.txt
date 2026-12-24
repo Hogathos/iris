@@ -79,3 +79,16 @@ specs/demo/requirements.md
 tests/test_demo_fresh_clone.py
 specs/app-mode/prescriptive-spec.md
 tests/test_testimony_layer_repairs.py
+tests/test_testimony_residuals.py
+tests/test_appmode_connect.py
+tests/test_appmode_connect_muse_code.py
+tests/test_appmode_shell.py
+tests/test_db_migration.py
+tests/test_devpanel_swarm_map.py
+tests/test_devtool_panel_polish.py
+tests/test_m4.py
+tests/test_networking.py
+tests/test_steer_network_override.py
+tests/test_steer_pause_one_run.py
+tests/test_verify_read_back_local.py
+tests/test_visualizer.py

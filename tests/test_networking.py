@@ -223,8 +223,6 @@ class NetworkingFundamentalsTest(unittest.TestCase):
         self.assertFalse(state.is_allowed("localhost.evil", 80))
 
     def test_allowlist_port_entry_with_ip_spelling(self):
-        import sqlite3
-
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         state = proxy_module.ProxyState(os.path.join(tmp.name, "t.db"), allowlist=["0x7f.0.0.1:18080"])

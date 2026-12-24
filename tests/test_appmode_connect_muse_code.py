@@ -259,7 +259,7 @@ class MuseCodeConnectTest(unittest.TestCase):
         # The settings hold an mcp_servers entry with an auth
         # header. The result must not carry it: the read-back
         # names the proxy only, never the whole config.
-        path = self._write(json.dumps(_muse_settings()))
+        self._write(json.dumps(_muse_settings()))
         result = connect_module.connect_agent("muse-code", PROXY_URL, self.home)
         self.assertNotIn("sk-test-only", result)
         self.assertNotIn("Bearer", result)
