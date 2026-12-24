@@ -61,13 +61,16 @@ deleted. Stop rows are metadata only and always cost $0.00.
 from __future__ import annotations
 
 import argparse
+import array
 from collections import Counter
 import contextlib
+import ctypes
 import datetime
 import http.client
 import importlib.util
 import ipaddress
 import json
+import math
 import os
 import select
 import socket
@@ -76,6 +79,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import FunctionType, MappingProxyType
 import uuid
 import weakref
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -284,76 +288,464 @@ class _ClaimCaptureError(TypeError):
     """Raised when a claim value cannot be captured into an owned copy."""
 
 
-def _capture_claim_value(value, _active: set[int] | None = None):
-    """Capture an accepted claim value into an independent owned copy.
+_EXACT_IMMUTABLE_SCALARS = (bool, int, float, str, bytes)
+_CTYPES_SIMPLE_CDATA = getattr(ctypes, "_SimpleCData", ())
+_CTYPES_BUFFER_BASES = (ctypes.Array, ctypes.Structure, ctypes.Union) + (
+    (_CTYPES_SIMPLE_CDATA,) if isinstance(_CTYPES_SIMPLE_CDATA, type) else ()
+)
+_FROZEN_LIST_TAG = object()
+_FROZEN_TUPLE_TAG = object()
+_KNOWN_LOCAL_KINDS = ("sqlite", "local-file", "pytest-rerun")
 
-    Accepted types (enumerated by type, not by example):
-      - None, exact bool, int, float, str, bytes (immutable; returned as-is)
-      - exact bytearray (copied to immutable bytes without locking caller buffer)
-      - memoryview (copied via tobytes() without releasing caller view)
-      - any other buffer-protocol object (copied to immutable bytes via a
-        temporary memoryview that is immediately released)
-      - exact list, tuple, dict containing accepted values (recursively copied
-        with cycle detection)
 
-    Any other type, released/failing buffer, unhashable key, cycle, or
-    excessive nesting raises _ClaimCaptureError.
-    """
+def _has_python_buffer_hook(value) -> bool:
+    """True when value's class hierarchy defines a Python __buffer__ method."""
+    return any(isinstance(cls.__dict__.get("__buffer__"), FunctionType) for cls in type(value).__mro__)
+
+
+def _is_trusted_ctypes_array(value) -> bool:
+    """True for standard ctypes.Array instances without Python overrides."""
+    return (
+        isinstance(value, ctypes.Array)
+        and type(value).__getitem__ is ctypes.Array.__getitem__
+        and type(value).__len__ is ctypes.Array.__len__
+        and not _has_python_buffer_hook(value)
+    )
+
+
+def _is_trusted_c_buffer(value) -> bool:
+    """True for stdlib C-level buffer objects without Python __buffer__ hooks."""
+    if _has_python_buffer_hook(value):
+        return False
+    if type(value) is array.array:
+        return True
+    return isinstance(value, _CTYPES_BUFFER_BASES)
+
+
+def _capture_dict_key(key, _active: set[int]):
+    """Capture a metadata or named-parameter dict key strictly to prevent collisions."""
+    if key is None:
+        return None
+    ktype = type(key)
+    if ktype in _EXACT_IMMUTABLE_SCALARS:
+        return key
+    if ktype is tuple:
+        obj_id = id(key)
+        if obj_id in _active:
+            raise _ClaimCaptureError("cyclic tuple key in claim")
+        _active.add(obj_id)
+        try:
+            return tuple(_capture_dict_key(item, _active) for item in key)
+        finally:
+            _active.discard(obj_id)
+    if isinstance(key, memoryview):
+        try:
+            if not (key.readonly and key.ndim == 1 and key.format == "B" and key.c_contiguous):
+                raise _ClaimCaptureError("ambiguous buffer key in claim")
+            return key.tobytes()
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError("memoryview key could not be captured") from exc
+    raise _ClaimCaptureError(f"unsupported claim key type: {ktype.__name__}")
+
+
+def _capture_blob_value(value):
+    """Capture a single SQLite parameter value (scalar or BLOB), copying buffers to bytes."""
     if value is None:
         return None
     vtype = type(value)
-    if vtype in (bool, int, float, str, bytes):
+    if vtype in _EXACT_IMMUTABLE_SCALARS:
         return value
     if vtype is bytearray:
         return bytes(value)
     if isinstance(value, memoryview):
         try:
+            if not value.c_contiguous:
+                raise _ClaimCaptureError("non-contiguous memoryview in claim value")
             return value.tobytes()
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError("memoryview value could not be captured") from exc
+    if _is_trusted_c_buffer(value):
+        try:
+            mv = memoryview(value)
+        except Exception as exc:
+            raise _ClaimCaptureError(f"buffer value could not be captured: {vtype.__name__}") from exc
+        try:
+            if not mv.c_contiguous:
+                raise _ClaimCaptureError("non-contiguous buffer in claim value")
+            return mv.tobytes()
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError(f"buffer value could not be captured: {vtype.__name__}") from exc
+        finally:
+            mv.release()
+    raise _ClaimCaptureError(f"unsupported claim parameter value type: {vtype.__name__}")
+
+
+def _capture_sqlite_params(value, _active: set[int]):
+    """Capture SQLite params in parameter-collection role without flattening sequences to bytes."""
+    if value is None:
+        return None
+    vtype = type(value)
+    if vtype is dict:
+        obj_id = id(value)
+        if obj_id in _active:
+            raise _ClaimCaptureError("cyclic params dict in claim")
+        _active.add(obj_id)
+        try:
+            try:
+                items = list(value.items())
+            except RuntimeError as exc:
+                raise _ClaimCaptureError("params dict changed during capture") from exc
+            out: dict = {}
+            for k, v in items:
+                ck = _capture_dict_key(k, _active)
+                try:
+                    if ck in out:
+                        raise _ClaimCaptureError("metadata key collision in params")
+                except TypeError as exc:
+                    raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
+                out[ck] = _capture_blob_value(v)
+            return out
+        finally:
+            _active.discard(obj_id)
+    if vtype in (list, tuple):
+        obj_id = id(value)
+        if obj_id in _active:
+            raise _ClaimCaptureError("cyclic params sequence in claim")
+        _active.add(obj_id)
+        try:
+            try:
+                elems = list(value)
+            except RuntimeError as exc:
+                raise _ClaimCaptureError("params sequence changed during capture") from exc
+            captured = [_capture_blob_value(item) for item in elems]
+            return captured if vtype is list else tuple(captured)
+        finally:
+            _active.discard(obj_id)
+    if vtype in (bytes, bytearray):
+        return tuple(value)
+    if vtype is str:
+        return tuple(value)
+    if isinstance(value, memoryview):
+        try:
+            if value.ndim != 1:
+                raise _ClaimCaptureError("parameter sequence memoryview must be 1-dimensional")
+            elems = [value[i] for i in range(len(value))]
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError("memoryview parameter sequence could not be captured") from exc
+        return tuple(_capture_blob_value(item) for item in elems)
+    if vtype is array.array or _is_trusted_ctypes_array(value):
+        try:
+            elems = [value[i] for i in range(len(value))]
+        except Exception as exc:
+            raise _ClaimCaptureError(f"parameter sequence could not be captured: {vtype.__name__}") from exc
+        return tuple(_capture_blob_value(item) for item in elems)
+    raise _ClaimCaptureError(f"unsupported params collection type: {vtype.__name__}")
+
+
+def _capture_expected_row_cell(value):
+    """Capture one expected_rows cell, accepting only values with unambiguous Python equality."""
+    if value is None:
+        return None
+    vtype = type(value)
+    if vtype in _EXACT_IMMUTABLE_SCALARS:
+        return value
+    if vtype is bytearray:
+        return bytes(value)
+    if isinstance(value, memoryview):
+        try:
+            if not (value.ndim == 1 and value.format == "B" and value.c_contiguous):
+                raise _ClaimCaptureError("ambiguous buffer in expected_rows")
+            return value.tobytes()
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError("memoryview in expected_rows could not be captured") from exc
+    raise _ClaimCaptureError(f"unsupported expected_rows cell type: {vtype.__name__}")
+
+
+def _capture_expected_rows(value, _active: set[int]):
+    """Capture SQLite expected_rows preserving list/tuple container structure."""
+    if value is None:
+        return None
+    vtype = type(value)
+    if vtype not in (list, tuple):
+        raise _ClaimCaptureError(f"expected_rows must be list or tuple, got {vtype.__name__}")
+    obj_id = id(value)
+    if obj_id in _active:
+        raise _ClaimCaptureError("cyclic expected_rows in claim")
+    _active.add(obj_id)
+    try:
+        try:
+            raw_rows = list(value)
+        except RuntimeError as exc:
+            raise _ClaimCaptureError("expected_rows changed during capture") from exc
+        out_rows = []
+        for row in raw_rows:
+            rtype = type(row)
+            if rtype in (list, tuple):
+                rid = id(row)
+                if rid in _active:
+                    raise _ClaimCaptureError("cyclic row in expected_rows")
+                _active.add(rid)
+                try:
+                    cells = [_capture_expected_row_cell(cell) for cell in list(row)]
+                    out_rows.append(cells if rtype is list else tuple(cells))
+                finally:
+                    _active.discard(rid)
+            else:
+                out_rows.append(_capture_expected_row_cell(row))
+        return out_rows if vtype is list else tuple(out_rows)
+    finally:
+        _active.discard(obj_id)
+
+
+def _capture_text_or_path_field(value, *, allow_bytes: bool = False):
+    """Capture a text or filesystem-path field, refusing mutable buffers and subclasses."""
+    if value is None or type(value) is str:
+        return value
+    if allow_bytes and type(value) is bytes:
+        return value
+    raise _ClaimCaptureError(f"unsupported text or path field type: {type(value).__name__}")
+
+
+def _capture_generic_value(value, _active: set[int]):
+    """Capture a general metadata or done_clause value with key-collision refusal."""
+    if value is None:
+        return None
+    vtype = type(value)
+    if vtype in _EXACT_IMMUTABLE_SCALARS:
+        return value
+    if vtype is bytearray:
+        return bytes(value)
+    if isinstance(value, memoryview):
+        try:
+            if not value.c_contiguous:
+                raise _ClaimCaptureError("non-contiguous memoryview in claim")
+            return value.tobytes()
+        except _ClaimCaptureError:
+            raise
         except Exception as exc:
             raise _ClaimCaptureError("memoryview could not be captured") from exc
     if vtype in (list, tuple, dict):
-        if _active is None:
-            _active = set()
         obj_id = id(value)
         if obj_id in _active:
             raise _ClaimCaptureError("cyclic container in claim")
         _active.add(obj_id)
         try:
             if vtype is list:
-                return [_capture_claim_value(item, _active) for item in value]
-            if vtype is tuple:
-                return tuple(_capture_claim_value(item, _active) for item in value)
-            out: dict = {}
-            for k, v in value.items():
-                ck = _capture_claim_value(k, _active)
-                cv = _capture_claim_value(v, _active)
                 try:
-                    out[ck] = cv
+                    return [_capture_generic_value(item, _active) for item in list(value)]
+                except RuntimeError as exc:
+                    raise _ClaimCaptureError("list changed during capture") from exc
+            if vtype is tuple:
+                return tuple(_capture_generic_value(item, _active) for item in list(value))
+            try:
+                items = list(value.items())
+            except RuntimeError as exc:
+                raise _ClaimCaptureError("dict changed during capture") from exc
+            out: dict = {}
+            for k, v in items:
+                ck = _capture_dict_key(k, _active)
+                try:
+                    if ck in out:
+                        raise _ClaimCaptureError("metadata key collision in claim")
                 except TypeError as exc:
                     raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
+                out[ck] = _capture_generic_value(v, _active)
             return out
         finally:
             _active.discard(obj_id)
+    if _is_trusted_c_buffer(value):
+        try:
+            mv = memoryview(value)
+        except Exception as exc:
+            raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
+        try:
+            if not mv.c_contiguous:
+                raise _ClaimCaptureError("non-contiguous buffer in claim")
+            return mv.tobytes()
+        except _ClaimCaptureError:
+            raise
+        except Exception as exc:
+            raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
+        finally:
+            mv.release()
+    raise _ClaimCaptureError(f"unsupported claim value type: {vtype.__name__}")
+
+
+def _capture_claim_dict(value: dict, _active: set[int]) -> dict:
+    """Capture a claim dict by field and role, refusing key collisions before any read."""
+    obj_id = id(value)
+    if obj_id in _active:
+        raise _ClaimCaptureError("cyclic claim dict")
+    _active.add(obj_id)
     try:
-        mv = memoryview(value)
-    except TypeError as exc:
-        raise _ClaimCaptureError(f"unsupported claim value type: {vtype.__name__}") from exc
-    except Exception as exc:
-        raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
-    try:
-        return mv.tobytes()
-    except Exception as exc:
-        raise _ClaimCaptureError(f"buffer could not be captured: {vtype.__name__}") from exc
+        try:
+            items = list(value.items())
+        except RuntimeError as exc:
+            raise _ClaimCaptureError("claim dict changed during capture") from exc
+        captured_entries = []
+        seen_keys: set = set()
+        raw_kind = None
+        for k, v in items:
+            ck = _capture_dict_key(k, _active)
+            try:
+                if ck in seen_keys:
+                    raise _ClaimCaptureError("metadata key collision in claim")
+                seen_keys.add(ck)
+            except TypeError as exc:
+                raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
+            if ck == "kind":
+                raw_kind = v
+            captured_entries.append((ck, v))
+
+        kind = _capture_text_or_path_field(raw_kind) if "kind" in seen_keys else None
+        out: dict = {}
+        for ck, raw_v in captured_entries:
+            if ck in ("kind", "idempotency_key"):
+                out[ck] = _capture_text_or_path_field(raw_v)
+            elif kind == "sqlite" and ck == "db":
+                out[ck] = _capture_text_or_path_field(raw_v, allow_bytes=True)
+            elif kind == "sqlite" and ck == "sql":
+                out[ck] = _capture_text_or_path_field(raw_v)
+            elif kind == "sqlite" and ck == "params":
+                out[ck] = _capture_sqlite_params(raw_v, _active)
+            elif kind == "sqlite" and ck == "expected_rows":
+                out[ck] = _capture_expected_rows(raw_v, _active)
+            elif kind == "local-file" and ck == "path":
+                out[ck] = _capture_text_or_path_field(raw_v, allow_bytes=True)
+            elif kind == "local-file" and ck == "expected_text":
+                if raw_v is None or type(raw_v) in _EXACT_IMMUTABLE_SCALARS:
+                    out[ck] = raw_v
+                else:
+                    raise _ClaimCaptureError(f"unsupported expected_text type: {type(raw_v).__name__}")
+            elif kind == "pytest-rerun" and ck == "root":
+                out[ck] = _capture_text_or_path_field(raw_v)
+            else:
+                out[ck] = _capture_generic_value(raw_v, _active)
+        return out
     finally:
-        mv.release()
+        _active.discard(obj_id)
 
 
 def _capture_claim(value):
-    """Capture a claim or done_clause into a fully owned copy, or raise _ClaimCaptureError."""
+    """Capture a claim or value into a fully owned copy, or raise _ClaimCaptureError."""
     try:
-        return _capture_claim_value(value)
+        if type(value) is dict:
+            return _capture_claim_dict(value, set())
+        return _capture_generic_value(value, set())
     except RecursionError as exc:
         raise _ClaimCaptureError("claim nesting too deep") from exc
+
+
+def _capture_done_clause(value):
+    """Capture a done_clause (dict or None) into an owned copy, or raise _ClaimCaptureError."""
+    if value is None:
+        return None
+    if type(value) is not dict:
+        raise _ClaimCaptureError(f"done_clause must be dict or None, got {type(value).__name__}")
+    try:
+        return _capture_generic_value(value, set())
+    except RecursionError as exc:
+        raise _ClaimCaptureError("done_clause nesting too deep") from exc
+
+
+def _capture_claim_submission_input(claim) -> dict:
+    """Capture a submitted claim dict by field and role, refusing non-dict claims."""
+    if type(claim) is not dict:
+        raise _ClaimCaptureError(f"claim must be exact dict, got {type(claim).__name__}")
+    try:
+        return _capture_claim_dict(claim, set())
+    except RecursionError as exc:
+        raise _ClaimCaptureError("claim nesting too deep") from exc
+
+
+def _values_equal_strict(a, b) -> bool:
+    """Strict type-aware structural equality used to detect mid-capture mutations."""
+    if type(a) is not type(b):
+        return False
+    if type(a) is float:
+        return a == b or (math.isnan(a) and math.isnan(b))
+    if type(a) in (list, tuple):
+        return len(a) == len(b) and all(_values_equal_strict(x, y) for x, y in zip(a, b))
+    if type(a) is dict:
+        if len(a) != len(b) or a.keys() != b.keys():
+            return False
+        return all(_values_equal_strict(a[k], b[k]) for k in a)
+    return a == b
+
+
+def _freeze_owned(value):
+    """Convert an already-captured owned structure into a deeply immutable representation."""
+    vtype = type(value)
+    if vtype is dict:
+        return MappingProxyType({k: _freeze_owned(v) for k, v in value.items()})
+    if vtype is list:
+        return (_FROZEN_LIST_TAG, tuple(_freeze_owned(item) for item in value))
+    if vtype is tuple:
+        return (_FROZEN_TUPLE_TAG, tuple(_freeze_owned(item) for item in value))
+    return value
+
+
+def _thaw_owned(value):
+    """Materialize a fresh mutable owned copy from a deeply immutable representation."""
+    vtype = type(value)
+    if vtype is MappingProxyType:
+        return {k: _thaw_owned(v) for k, v in value.items()}
+    if vtype is tuple and len(value) == 2:
+        tag, items = value
+        if tag is _FROZEN_LIST_TAG:
+            return [_thaw_owned(item) for item in items]
+        if tag is _FROZEN_TUPLE_TAG:
+            return tuple(_thaw_owned(item) for item in items)
+    return value
+
+
+class ClaimSubmission:
+    """Immutable captured submission holding a claim, optional done clause, and key."""
+
+    __slots__ = ("_frozen_claim", "_frozen_done", "_key")
+
+    def __init__(self, frozen_claim, frozen_done, key: str):
+        object.__setattr__(self, "_frozen_claim", frozen_claim)
+        object.__setattr__(self, "_frozen_done", frozen_done)
+        object.__setattr__(self, "_key", key)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("ClaimSubmission is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("ClaimSubmission is immutable")
+
+    @property
+    def idempotency_key(self) -> str:
+        return self._key
+
+    def thaw_claim(self) -> dict:
+        out = _thaw_owned(self._frozen_claim)
+        if not isinstance(out, dict):
+            raise _ClaimCaptureError("frozen claim is not a dict")
+        return out
+
+    def thaw_done_clause(self):
+        return _thaw_owned(self._frozen_done)
+
+
+def freeze_verify_submission(claim, done_clause=None) -> ClaimSubmission:
+    """Capture and freeze a Verify claim and optional done_clause into an immutable submission."""
+    captured_claim = _capture_claim_submission_input(claim)
+    captured_done = _capture_done_clause(done_clause)
+    raw_key = captured_claim.get("idempotency_key")
+    key = raw_key if type(raw_key) is str and raw_key else "-"
+    return ClaimSubmission(_freeze_owned(captured_claim), _freeze_owned(captured_done), key)
 
 
 class ProxyState:
@@ -1265,7 +1657,16 @@ class ProxyState:
                 self._verified[trace_id] = now
         return True, "retry allowed after verify"
 
-    def verify_read_back(self, trace_id: str, claim, done_clause=None, check_source: str = "", check_license: str = ""):
+    def verify_read_back(
+        self,
+        trace_id: str,
+        claim,
+        done_clause=None,
+        check_source: str = "",
+        check_license: str = "",
+        *,
+        handoff_lock=None,
+    ):
         """Verify a claim by independent local read-back. Journal first.
 
         Returns (verdict, card) with verdict one of Correct, Incorrect,
@@ -1280,23 +1681,49 @@ class ProxyState:
         before the call row is journaled, because the call row itself
         would count as a row. The check's source and license ride on
         both Verify rows when the check library calls; a direct engine
-        call leaves them empty.
+        call leaves them empty. When supplied, ``handoff_lock`` may be
+        an unlocked lock shared with mutators or a reentrant RLock held
+        by the submitting thread during capture.
         """
         capture_failed = False
+        captured_claim = None
+        captured_done_clause = None
         try:
-            captured_claim = _capture_claim(claim)
+            if isinstance(claim, ClaimSubmission):
+                captured_claim = claim.thaw_claim()
+                if done_clause is None:
+                    captured_done_clause = claim.thaw_done_clause()
+                elif handoff_lock is not None:
+                    with handoff_lock:
+                        captured_done_clause = _capture_done_clause(done_clause)
+                else:
+                    snap1_done = _capture_done_clause(done_clause)
+                    snap2_done = _capture_done_clause(done_clause)
+                    if not _values_equal_strict(snap1_done, snap2_done):
+                        raise _ClaimCaptureError("done_clause changed during capture")
+                    captured_done_clause = snap1_done
+                key = claim.idempotency_key
+            else:
+                if handoff_lock is not None:
+                    with handoff_lock:
+                        captured_claim = _capture_claim_submission_input(claim)
+                        captured_done_clause = _capture_done_clause(done_clause)
+                else:
+                    snap1_claim = _capture_claim_submission_input(claim)
+                    snap1_done = _capture_done_clause(done_clause)
+                    snap2_claim = _capture_claim_submission_input(claim)
+                    snap2_done = _capture_done_clause(done_clause)
+                    if not _values_equal_strict(snap1_claim, snap2_claim) or not _values_equal_strict(snap1_done, snap2_done):
+                        raise _ClaimCaptureError("claim or done_clause changed during capture")
+                    captured_claim = snap1_claim
+                    captured_done_clause = snap1_done
+                raw_key = captured_claim.get("idempotency_key")
+                key = raw_key if type(raw_key) is str and raw_key else "-"
         except _ClaimCaptureError:
             capture_failed = True
             captured_claim = None
-        try:
-            captured_done_clause = _capture_claim(done_clause)
-        except _ClaimCaptureError:
             captured_done_clause = None
-        if capture_failed:
-            raw_key = claim.get("idempotency_key") if type(claim) is dict else None
-            key = raw_key if type(raw_key) is str and raw_key else "-"
-        else:
-            key = captured_claim.get("idempotency_key", "-") if isinstance(captured_claim, dict) else "-"
+            key = "-"
         # No trace: the journal holds no row for this Run that counts
         # as a trace, so there is no proxy row, no bytes, no effect to
         # read. Local kinds keep their own read: a file, a database, or
@@ -1483,7 +1910,9 @@ class ProxyState:
         try:
             conn = sqlite3.connect(path)
             try:
-                rows = conn.execute(claim.get("sql", ""), claim.get("params", []) or []).fetchall()
+                params = claim.get("params")
+                bind_params = () if params is None else params
+                rows = conn.execute(claim.get("sql", ""), bind_params).fetchall()
             finally:
                 conn.close()
         except sqlite3.Error:

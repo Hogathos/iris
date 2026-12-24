@@ -193,23 +193,56 @@ def _is_incorrect_verify_row(row) -> bool:
     return _row_field(row, "status") == "failure" or _row_field(row, "reason") == "verify Incorrect"
 
 
-def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -> dict[str, str]:
-    """Derive pause actor, recorded cause, and plain sentence from the latest recorded pause.
-
-    All UI surfaces (consumer list tooltip, consumer run-detail summary,
-    native notice strip, and dev panel tooltip/detail) share this single
-    resolver so attribution never drifts across surfaces and historical
-    verdicts never override the latest recorded pause.
-    """
-    row_list = list(rows) if rows is not None else []
-    pause_idx: int | None = None
+def _latest_pause_index(row_list) -> int | None:
+    """Return the index of the latest non-cut, non-cap-block pause row, or None."""
     for idx in range(len(row_list) - 1, -1, -1):
         row = row_list[idx]
         outcome = _row_field(row, "outcome")
         row_reason = _row_field(row, "reason")
         if outcome == "paused" and not row_reason.startswith("tunnel cut by") and "cap block" not in row_reason:
-            pause_idx = idx
-            break
+            return idx
+    return None
+
+
+def _last_resume_before(row_list, pause_idx: int) -> int:
+    """Return the index of the latest resume event strictly before pause_idx, or -1."""
+    for idx in range(pause_idx - 1, -1, -1):
+        if _event_for(row_list[idx]) == "resume":
+            return idx
+    return -1
+
+
+def has_active_finish_record(rows) -> bool:
+    """True only when a structured finish record belongs to the active hold.
+
+    Requires an exact ``outcome == "finished"`` row strictly after the
+    previous resume and strictly before the latest active pause. Substring
+    checks over reason text are never used. A human pause or an
+    Incorrect-caused Steer pause does not report an unconfirmed finish.
+    """
+    row_list = list(rows) if rows is not None else []
+    pause_idx = _latest_pause_index(row_list)
+    if pause_idx is None:
+        return False
+    reason = _row_field(row_list[pause_idx], "reason").strip()
+    if reason == "human pause":
+        return False
+    segment = row_list[_last_resume_before(row_list, pause_idx) + 1 : pause_idx]
+    if reason == "Steer pause" and any(_is_incorrect_verify_row(r) for r in segment):
+        return False
+    return any(_row_field(r, "outcome") == "finished" for r in segment)
+
+
+def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -> dict[str, str]:
+    """Derive pause actor, recorded cause, and plain sentence from the latest recorded pause.
+
+    Attribution is strictly bounded to evidence at or before the pause.
+    Results recorded after the pause never change the stated cause. When
+    no earlier result in the active hold segment explains a Steer pause,
+    the literal recorded cause is retained.
+    """
+    row_list = list(rows) if rows is not None else []
+    pause_idx = _latest_pause_index(row_list)
     if pause_idx is not None:
         reason = _row_field(row_list[pause_idx], "reason").strip()
     else:
@@ -223,23 +256,10 @@ def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -
             "sentence": "You paused this Run.",
         }
     if reason == "Steer pause":
+        incorrect_caused = False
         if pause_idx is not None:
-            last_resume_idx = -1
-            for idx in range(pause_idx - 1, -1, -1):
-                if _event_for(row_list[idx]) == "resume":
-                    last_resume_idx = idx
-                    break
-            segment = row_list[last_resume_idx + 1 : pause_idx]
-            if any(_is_incorrect_verify_row(r) for r in segment):
-                incorrect_caused = True
-            elif any(_is_completed_verify_row(r) for r in segment):
-                incorrect_caused = False
-            elif last_resume_idx >= 0:
-                incorrect_caused = False
-            else:
-                incorrect_caused = verdict == "Incorrect"
-        else:
-            incorrect_caused = verdict == "Incorrect"
+            segment = row_list[_last_resume_before(row_list, pause_idx) + 1 : pause_idx]
+            incorrect_caused = any(_is_incorrect_verify_row(r) for r in segment)
         if incorrect_caused:
             return {
                 "actor": "iris",
@@ -266,6 +286,21 @@ def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -
         "reason": "",
         "sentence": "This Run is paused.",
     }
+
+
+def waiting_notice(prefix: str, state: str, rows=None, *, finish_template: str = "") -> str:
+    """Format the shared waiting notice for both the native strip and HTML alert banner."""
+    if state == "REDIRECTED":
+        return f"Run {prefix} is waiting for you. This Run was redirected and needs your review."
+    if has_active_finish_record(rows):
+        template = (
+            finish_template or "Run {prefix} is waiting for you. The agent says it finished, and Iris could not confirm it."
+        )
+        return template.format(prefix=prefix)
+    info = pause_attribution(rows)
+    if info["actor"] == "unknown":
+        return f"Run {prefix} is waiting for you. This Run is paused and needs your review."
+    return f"Run {prefix} is waiting for you. {info['sentence']}"
 
 
 def status_word(state: str, finished: bool = False) -> str:

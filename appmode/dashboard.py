@@ -1105,10 +1105,17 @@ def _alert_strip(runs, state, tier: str, selected: str, dismiss: str = "", estop
         )
     waiting = [run for run in runs if run["state"] in ("PAUSED", "REDIRECTED")]
     if waiting:
-        prefix = waiting[0]["trace_id"][:8]
+        run = waiting[0]
+        prefix = run["trace_id"][:8]
+        msg = states_module.waiting_notice(
+            prefix,
+            run["state"],
+            run.get("rows") or [],
+            finish_template=STRIP_WAITING,
+        )
         return (
-            '<div class="alert-amber"><p>' + _esc(STRIP_WAITING.format(prefix=prefix)) + "</p>"
-            f'<p><a href="/runs/{_esc(waiting[0]["trace_id"])}{tierq}">'
+            '<div class="alert-amber"><p>' + _esc(msg) + "</p>"
+            f'<p><a href="/runs/{_esc(run["trace_id"])}{tierq}">'
             "Let it go on</a> "
             f'<a href="/{tierq}">Keep it stopped</a></p></div>'
         )

@@ -98,6 +98,50 @@ profile at a time, separate tests, separate prompts. The two
 semantic-correctness reports live in Main workspace files, not in the
 repo, and were not copied in: nothing was invented from them.
 
+## Accepted input boundary and capture refusals
+
+Verify captures the claim and done clause before it writes the call row or reads any effect. Capture classifies each value by field and role. A buffer in a parameter-collection role stays a sequence. A buffer in a single-value role copies to bytes.
+
+### Accepted forms by field and role
+
+- **Top-level claim and done clause:** exact `dict` (or `None` for done clause). Callers may also pass an immutable `ClaimSubmission` produced by `freeze_verify_submission`, or pass a keyword-only `handoff_lock` for synchronized capture.
+- **Metadata and named-parameter dict keys:** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `tuple` of accepted keys, or read-only 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`. Any two distinct input keys that map to the same captured key are refused as a collision.
+- **Text and path fields (`kind`, `idempotency_key`, `sql`, `root`, `db`, `path`):** `None` or exact `str`. Exact `bytes` is also accepted for `db` and `path`. Mutable buffers and subclasses are refused.
+- **`local-file` `expected_text`:** `None` or exact `bool`, `int`, `float`, `str`, `bytes`.
+- **SQLite `params` (parameter-collection role):** `None`, exact `list` or `tuple` of single-value entries, exact `dict` with strict keys and single-value entries, or a 1-dimensional sequence (`bytes`, `bytearray`, `str`, 1-dimensional `memoryview`, exact `array.array`, or standard `ctypes.Array` without Python overrides). Sequences keep their elements, order, and arity. They are never flattened to `bytes`.
+- **SQLite single parameter value (BLOB/scalar role):** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, C-contiguous `memoryview` copied to `bytes` without releasing the caller view, or standard C-level `array.array` / `ctypes` buffer without a Python `__buffer__` hook copied to `bytes` with a temporary released view.
+- **SQLite `expected_rows`:** `None` or exact `list` / `tuple` of rows. Each cell must be `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, or 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`.
+- **Unsynchronized raw mutable submissions:** checked with a double-snapshot stability pass using strict type-aware equality. Any change during capture refuses the submission.
+
+### Refused forms (always Unverified, separate from false verdicts)
+
+A capture refusal is not a verdict against the agent's claim. Every refusal returns `Unverified` with `what_read = "no read attempted"`, `card["claim"] = None`, no Pause, and a stable call-row identifier `"verify call -"`. Verify never reads `idempotency_key` from the original dict after a failed capture.
+
+The twelve round-3 refusal categories stay refused:
+
+1. `OrderedDict` (and other `dict` subclasses) as claim or container.
+2. `list` subclasses.
+3. `tuple` subclasses.
+4. `str` subclasses.
+5. `int` subclasses.
+6. `float` subclasses.
+7. `MappingProxyType`.
+8. `collections.deque`.
+9. `range`.
+10. `set`.
+11. `pathlib.Path`.
+12. `decimal.Decimal`.
+
+Additional round-4 refusals:
+
+- Non-contiguous `memoryview` or buffer in a single-value role.
+- Zero-dimensional or multi-dimensional `memoryview`, or non-sequence buffers (`ctypes.c_int`), in the whole `params` collection role.
+- Non-`bytes`-equal buffers (`array.array`, `ctypes`, signed/char `memoryview`) in `expected_rows`.
+- Mutable buffers in text or path fields (`db`, `path`, `sql`, `root`, `kind`, `idempotency_key`, `expected_text`).
+- Metadata key collisions where two distinct input keys collapse to one captured key.
+- Ambiguous dict keys (signed, char, multi-dimensional, non-contiguous, writable, or released `memoryview`, or non-immutable keys).
+- Custom Python classes that define `__buffer__`, cyclic containers, excessive nesting, released views, or inputs mutated during capture.
+
 ## Decisions
 
 - 2026-11-16, Verify is a plain method on the proxy state, NOT an HTTP
@@ -131,6 +175,20 @@ repo, and were not copied in: nothing was invented from them.
   a Correct verdict unblock retries by itself, because the verdict is
   about the past and the gate is about the next action. Why: verdict
   and permission stay separate by design.
+
+- 2026-12-24, capture Verify inputs by field and role and refuse ambiguous
+  inputs as Unverified. Choice: preserve SQLite parameter collections
+  (elements, order, arity) without flattening buffer sequences to bytes,
+  copy BLOB values inside collections to bytes, reject metadata key
+  collisions and ambiguous conversions before any read, close the
+  failed-capture key leak with the stable fallback `"-"`, and support
+  both immutable `ClaimSubmission` and synchronized `handoff_lock`
+  capture. Rejected: uniform copy-by-type conversion, because flattening
+  a signed `memoryview` parameter sequence changed what SQLite bound
+  (`-1` became `255`) and marked a contradicting claim Correct. Why: a
+  captured claim must match the original SQLite execution, and an
+  uncapturable input must stay Unverified rather than become a false
+  verdict.
 
 ## What is still open
 

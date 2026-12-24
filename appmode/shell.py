@@ -1329,21 +1329,12 @@ class IrisWindow(QWidget):
             run = waiting[0]
             prefix = run["trace_id"][:8]
             rows = run.get("rows") or []
-            state = run["state"]
-            verdict = run.get("verdict", "")
-            has_finish_report = any(
-                row.get("outcome") == "finished" or "finish report" in (row.get("reason") or "").lower() for row in rows
+            msg = states_module.waiting_notice(
+                prefix,
+                run["state"],
+                rows,
+                finish_template=dashboard_module.STRIP_WAITING,
             )
-            if state == "REDIRECTED":
-                msg = f"Run {prefix} is waiting for you. This Run was redirected and needs your review."
-            elif has_finish_report:
-                msg = dashboard_module.STRIP_WAITING.format(prefix=prefix)
-            else:
-                info = states_module.pause_attribution(rows, verdict=verdict)
-                if info["actor"] == "unknown":
-                    msg = f"Run {prefix} is waiting for you. This Run is paused and needs your review."
-                else:
-                    msg = f"Run {prefix} is waiting for you. {info['sentence']}"
             return self._strip_for(waiting=prefix, waiting_text=msg)
         proxy_state = self._controller.proxy_state
         if proxy_state is not None:
