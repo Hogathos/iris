@@ -68,10 +68,19 @@ pin the enum and the diagram words, so they stand.
   synced. Compare the text against the claim. Missing file contradicts the
   claim. Unreadable file is Unverified, not a contradiction.
 - Local SQLite: open a new connection on the same host, SELECT in a
-  fresh transaction, after the writer committed. Compare rows as lists.
-  Missing row contradicts the claim. Missing database file contradicts
-  the claim. A failed query is Unverified, not a contradiction:
-  addressing and credential errors are excluded, never Incorrect.
+  fresh transaction, after the writer committed. Normalize accepted
+  list and tuple row containers to lists on both sides before comparing
+  query results against `expected_rows`. Compare cells with the same
+  strict equality used at capture. Cell types must match across `bool`,
+  `int`, and `float`: a `bool` never equals an `int` or a `float`, and
+  an `int` never equals a `float`. Compare non-NaN `float` cells by
+  numeric value and by IEEE-754 sign bit, so `-0.0` and `+0.0` are
+  different values. Treat any two `NaN` values as equal. Build row
+  keys for mismatch diagnostics with the same strict cell signature, so
+  `-0.0` and `+0.0` never collapse into one key. Missing row
+  contradicts the claim. Missing database file contradicts the claim. A
+  failed query is Unverified, not a contradiction: addressing and
+  credential errors are excluded, never Incorrect.
 - Remote, default Do Not: a remote claim with no local proof is
   Unverified, even with an approved done clause. Remote effects stay
   Unverified unless something local proves them. V1 allows a public read plus a human confirmation, and nothing else. An opt-in read-only credential, in the OS
@@ -227,6 +236,20 @@ Additional round-4 refusals:
   mid-capture edit to the shadowed entry. Why: capture and comparison
   must enforce the same strict key identity rule so no shadowed entry
   can bypass double-snapshot stability.
+- 2026-12-26, compare local SQLite read-back rows with strict equality
+  over normalized row containers and sign-aware row keys. Choice:
+  normalize accepted `list` and `tuple` row containers on both sides,
+  compare returned rows against `expected_rows` with strict type-aware
+  and sign-aware equality (exact type match across `bool`, `int`, and
+  `float`, IEEE-754 sign bit on non-NaN floats, and `NaN` equal to
+  `NaN`), and key diagnostic row counts with strict cell signatures.
+  Rejected: plain Python `==` on `list[list]` with `(type_name, value)`
+  row keys, because plain `==` treats `-0.0` as equal to `+0.0` and
+  treats `0.0` as equal to `0` and `False`, rejects valid tuple-container
+  `expected_rows`, and makes row-count diagnostics conflate `-0.0` with
+  `+0.0` into false order mismatches. Why: read-back comparison must
+  enforce the same strict value rules as capture and match the accepted
+  `expected_rows` container contract.
 
 ## What is still open
 

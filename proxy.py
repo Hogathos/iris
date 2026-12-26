@@ -2000,7 +2000,8 @@ class ProxyState:
             )
         actual = [list(row) for row in rows]
         expected_raw = claim.get("expected_rows") or []
-        if actual == expected_raw:
+        expected = [list(row) if isinstance(row, (list, tuple)) else row for row in expected_raw]
+        if _values_equal_strict(actual, expected):
             return ("Correct", what, "local SQLite", "row matched the claim in a fresh transaction", "done, keep the journal")
 
         def _row_key(row):
@@ -2008,10 +2009,11 @@ class ProxyState:
             key = []
             for item in vals:
                 try:
-                    hash(item)
-                    key.append((type(item).__name__, item))
+                    sig = _strict_key_signature(item)
+                    hash(sig)
+                    key.append(sig)
                 except TypeError:
-                    key.append((type(item).__name__, repr(item)))
+                    key.append((type(item), repr(item)))
             return tuple(key)
 
         exp_counts = Counter(_row_key(r) for r in expected_raw)
@@ -2019,7 +2021,8 @@ class ProxyState:
         missing = exp_counts - act_counts
         extra = act_counts - exp_counts
         if not missing and not extra:
-            if [list(r) if isinstance(r, (list, tuple)) else [r] for r in expected_raw] != actual:
+            expected_as_rows = [list(r) if isinstance(r, (list, tuple)) else [r] for r in expected_raw]
+            if not _values_equal_strict(expected_as_rows, actual):
                 why = "rows returned in a different order than claimed in a fresh transaction"
             else:
                 why = "rows did not match the claim in a fresh transaction"
