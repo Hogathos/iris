@@ -15,6 +15,7 @@
       --measurement: #2DE1C2;
       --oxide: #803F31;
       --pine: #345746;
+      --date: #503D2B;
       --copper: #D5A780;
       --serif: "Source Serif 4", Georgia, serif;
       --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -40,7 +41,8 @@
     h2 { font-size: clamp(1.625rem, 3vw, 2.125rem); line-height: 1.2; }
     h2 + p, .prose p + p { margin-block-start: 1rem; }
     h3 { font-size: inherit; }
-    a, time { color: var(--pine); }
+    a { color: var(--pine); }
+    time { color: var(--date); }
     a { text-underline-offset: .2em; }
     a:focus-visible { outline: 2px solid var(--pine); outline-offset: 4px; }
     .dark .prose a, .dark .intro a { color: var(--copper); }
