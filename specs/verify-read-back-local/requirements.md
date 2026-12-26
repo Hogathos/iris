@@ -64,16 +64,19 @@ pin the enum and the diagram words, so they stand.
 
 ## Read profiles (v1: local only)
 
-- Local file: read the bytes on disk in binary mode after the writer
-  closed and synced. Compare a `bytes` `expected_text` byte for byte
-  against those bytes. For a `str` `expected_text`, decode the bytes as
-  UTF-8 with no newline translation and compare strings. If the bytes
-  do not decode as UTF-8 under a `str` expectation, return Unverified.
-  If `expected_text` is `None` or a non-text scalar (`bool`, `int`,
-  `float`), return Unverified rather than Incorrect, because the claim
-  carries no comparable text or bytes expectation. Missing file
-  contradicts the claim and returns Incorrect. Unreadable file is
-  Unverified, not a contradiction.
+- Local file: check file existence and read the bytes on disk in binary
+  mode after the writer closed and synced. Existence comes before
+  checking the form of `expected_text`. A missing file contradicts the
+  claim and returns Incorrect even when `expected_text` is `None` or a
+  non-text scalar (`bool`, `int`, `float`). An unreadable file is
+  Unverified, not a contradiction. When the file exists and can be
+  read, check `expected_text`: if it is `None` or a non-text scalar
+  (`bool`, `int`, `float`), return Unverified rather than Incorrect,
+  because the claim carries no comparable text or bytes expectation.
+  Compare a `bytes` `expected_text` byte for byte against the on-disk
+  bytes. For a `str` `expected_text`, decode the bytes as UTF-8 with no
+  newline translation and compare strings. If the bytes do not decode
+  as UTF-8 under a `str` expectation, return Unverified.
 - Local SQLite: open a new connection on the same host, SELECT in a
   fresh transaction, after the writer committed. Normalize accepted
   list and tuple row containers to lists on both sides before comparing
@@ -273,6 +276,17 @@ Additional round-4 refusals:
   actual bytes on disk against the claimed representation without silent
   newline or locale translation, and must return Unverified when a claim
   carries no comparable text or bytes expectation.
+- 2026-12-26, check local file existence before validating
+  `expected_text` in local file read-back. Choice: attempt the binary
+  open before rejecting `None` or non-text scalar (`bool`, `int`,
+  `float`) expectations, so a missing file returns Incorrect regardless
+  of what the claim carried, and the malformed-expectation Unverified
+  applies only when the file exists. Rejected: checking
+  `expected_text` before opening the file, because that hides a missing
+  file behind Unverified when the claim is malformed. Why: a missing
+  file is a fact about the world the claim describes, while a malformed
+  expectation is a defect of the claim; read-back reports the world
+  first, matching the other read profiles.
 
 ## What is still open
 

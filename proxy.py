@@ -1952,14 +1952,6 @@ class ProxyState:
         path = claim.get("path", "")
         expected = claim.get("expected_text")
         what = f"local file {path}"
-        if type(expected) not in (str, bytes):
-            return (
-                "Unverified",
-                what,
-                "local filesystem",
-                "claim expected text must be str or bytes",
-                "human checks the claim, then Verify again",
-            )
         try:
             with open(path, "rb") as handle:
                 raw_bytes = handle.read()
@@ -1972,6 +1964,14 @@ class ProxyState:
                 "local filesystem",
                 "file could not be read",
                 "human checks the file, then Verify again",
+            )
+        if type(expected) not in (str, bytes):
+            return (
+                "Unverified",
+                what,
+                "local filesystem",
+                "claim expected text must be str or bytes",
+                "human checks the claim, then Verify again",
             )
         if type(expected) is bytes:
             self._record_file_snapshot(claim, raw_bytes)

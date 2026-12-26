@@ -570,7 +570,7 @@ def _write_notes(path, notes) -> None:
         raise DemoStartError(
             "The demo notebook has multiple hard links (another path points to the same file), so Iris cannot safely write it."
         )
-    with open(path, "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(notes, handle, indent=2)
         handle.flush()
 

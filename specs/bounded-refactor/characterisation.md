@@ -162,12 +162,19 @@ order.
   `test_verify_read_back_local_file_sqlite`.
 - C2. Local-file read: exact text match is Correct. Text mismatch
   is Incorrect. A missing file is Incorrect. An unreadable file is
-  Unverified. `test_verify_read_back_local.py`.
+  Unverified. Line endings are not translated on read: CRLF bytes on
+  disk contradict an LF `str` claim (Incorrect) and match an exact
+  CRLF `str` claim (Correct); this supersedes the earlier
+  universal-newline translation behavior on 2026-12-26 under the
+  decision entry in `specs/verify-read-back-local/requirements.md`.
+  `test_verify_read_back_local.py`.
   `test_verify_check_library.py`:
   `test_library_check_correct_when_read_matches`,
   `test_library_check_incorrect_when_log_differs_from_expected`,
   `test_leak_among_correct_lines_is_incorrect`,
-  `test_crlf_file_with_matching_text`,
+  `test_crlf_file_with_matching_text` (updated 2026-12-26 to pin the
+  no-translation rule, superseding the earlier universal-newline
+  characterization),
   `test_engine_reports_correct_for_matching_empty_text`.
 - C3. SQLite read: a fresh transaction, rows match is Correct. A
   missing row is Incorrect. A missing database is Incorrect. A

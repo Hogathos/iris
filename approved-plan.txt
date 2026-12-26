@@ -95,3 +95,4 @@ tests/test_visualizer.py
 db.py
 specs/verify-read-back-local/requirements.md
 tests/test_round3_adjacent_corrections.py
+tests/test_verify_check_library.py
