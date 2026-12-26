@@ -1184,6 +1184,12 @@ class IrisWindow(QWidget):
         if state == "PAUSED":
             self.pause_button.setText("Resume")
             self.pause_button.setToolTip(RESUME_TOOLTIP)
+        elif state == "VERIFY_OK":
+            # Checked clean and still held: the button rests, on the
+            # same rule run_states.pause_button_live already keeps.
+            self.pause_button.setText("Pause")
+            self.pause_button.setEnabled(False)
+            self.pause_button.setToolTip(states_module.pause_button_live("VERIFY_OK")[1])
         else:
             self.pause_button.setText("Pause")
             self.pause_button.setToolTip(PAUSE_TOOLTIP)

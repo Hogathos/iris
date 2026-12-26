@@ -63,7 +63,9 @@ from appmode.dashboard import (
     _money,
     _outcome_cell,
     _refused_request,
+    _resolve_demo_run,
     _row_words,
+    _rows_claims_and_lease_for,
     _rows_for,
     _run_label,
     _run_verdict,
@@ -493,10 +495,20 @@ def _frame(title: str, tier: str, tab: str, top_status: str, alert: str, body: s
         return "<html><head><title>Iris</title>" + _STYLE + "</head><body>" + body + copy_script + "</body></html>"
     developer = f'<p class="gray">{_esc(DEVELOPER_LINE)}</p>'
     footer = f'<p class="gray">{_esc(FOOTER_LINE.format(version=_version()))}</p>'
-    paused = selected and _selected_state(selected) == "PAUSED"
+    selected_state = _selected_state(selected) if selected else ""
+    paused = selected_state == "PAUSED"
     verify_disabled = "" if selected else " disabled"
     verify_tip = VERIFY_TOOLTIP if selected else PICK_FIRST_TOOLTIP
-    pause_tip = (RESUME_TOOLTIP if paused else PAUSE_TOOLTIP) if selected else PICK_FIRST_TOOLTIP
+    pause_disabled = verify_disabled
+    if selected_state == "VERIFY_OK":
+        # Checked clean and still held: the Pause button rests, on
+        # the same rule run_states.pause_button_live already keeps.
+        pause_tip = states_module.pause_button_live("VERIFY_OK")[1]
+        pause_disabled = " disabled"
+    elif selected:
+        pause_tip = RESUME_TOOLTIP if paused else PAUSE_TOOLTIP
+    else:
+        pause_tip = PICK_FIRST_TOOLTIP
     pause_word = "Resume" if paused else "Pause"
     top = (
         '<div class="topbar"><p><strong>Iris</strong> '
@@ -512,7 +524,7 @@ def _frame(title: str, tier: str, tab: str, top_status: str, alert: str, body: s
         + _token_field()
         + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
         + (f'<input type="hidden" name="selected" value="{_esc(selected)}">' if selected else "")
-        + f'<button type="submit" title="{_esc(pause_tip)}"{verify_disabled}>'
+        + f'<button type="submit" title="{_esc(pause_tip)}"{pause_disabled}>'
         f"{pause_word}</button></form>"
         '<form method="get" action="/controls/emergency-stop">'
         + (f'<input type="hidden" name="tier" value="{_esc(tier)}">' if tier else "")
@@ -676,22 +688,24 @@ def _runs_list(runs, tier: str, show: str) -> str:
 def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
     """The Run detail: header, summary, claim list, and maybe tabs."""
     try:
-        rows = _rows_for(trace_id)
+        rows, claims, lease = _rows_claims_and_lease_for(trace_id)
     except Exception:
-        rows = []
+        rows, claims, lease = [], [], None
     if not rows:
         tierq = _tier_query(tier)
         return f'<p>No such Run.</p><p><a href="/{tierq}">Back to runs</a></p>'
     run_state = states_module.run_state(rows)
-    try:
-        claims = _claims_for(trace_id)
-    except Exception:
-        claims = []
+    # The consumer detail's reconciled display claims, not saved
+    # claims alone: a completed Verify row is a check even when its
+    # claim was never saved, so a checked Run must not read as
+    # unchecked in this detail.
+    resolved = _resolve_demo_run(trace_id, rows, claims, lease_lock_path=lease, state=state)
+    display_claims = resolved["display_claims"]
     call_rows = [row for row in rows if _is_call_row(row)]
-    verdict = _run_verdict(trace_id, rows)
+    verdict = resolved["verdict"]
     state_word = states_module.status_word(run_state)
     label = _run_label(trace_id, rows)
-    summary = _summary_for(state_word, verdict, claims, _stopped_by_button(rows), rows=rows)
+    summary = _summary_for(state_word, verdict, display_claims, _stopped_by_button(rows), rows=rows)
     tierq = _tier_query(tier)
     try:
         summary_cost = api_module.summarize_costs(rows)["cost"]
@@ -712,15 +726,15 @@ def _run_detail_body(trace_id: str, tier: str, state, request) -> str:
     simple = _is_simple(tier)
     if simple:
         parts.append("<h3>What the agent said</h3>")
-        parts.append(_claims_table(claims, expanded=False))
+        parts.append(_claims_table(display_claims, expanded=False))
     else:
         parts.append("<h3>Claims</h3>")
-        parts.append(_claims_table(claims, expanded=not CONSUMER_BUILD))
+        parts.append(_claims_table(display_claims, expanded=not CONSUMER_BUILD))
         parts.append("<h3>Calls</h3>")
         parts.append("<p>Where the calls went. " + _went_to(call_rows) + "</p>")
         parts.append(_calls_table(call_rows))
         parts.append("<h3>Why</h3>")
-        parts.append(_why_block(claims, verdict, stopped=(state_word == "Stopped")))
+        parts.append(_why_block(display_claims, verdict, stopped=(state_word == "Stopped")))
         if any(row.get("outcome") == "allowed" and row.get("status") == "unknown" for row in call_rows):
             parts.append("<p>This call went out and no answer came back. Check the result before trying it again.</p>")
         parts.append("<h3>Cost</h3>")
