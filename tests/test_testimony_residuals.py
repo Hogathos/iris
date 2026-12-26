@@ -2777,6 +2777,243 @@ class TestimonyResidualsTest(unittest.TestCase):
         self.assertFalse(proxy_module._values_equal_strict({-0.0: "v"}, {0.0: "v"}))
         self.assertFalse(proxy_module._values_equal_strict({(-0.0,): "v"}, {(0.0,): "v"}))
 
+        # Widened Claim 1 property: multi-key dicts with float and tuple-of-float keys.
+        def _fresh_float(val: float) -> float:
+            return struct.unpack(">d", struct.pack(">d", val))[0]
+
+        def _oracle_float_tag(val: float) -> tuple:
+            if math.isnan(val):
+                return ("nan",)
+            return ("num", struct.pack(">d", val))
+
+        def _oracle_key_tag(key) -> tuple:
+            ktype = type(key)
+            if ktype is float:
+                return (float, _oracle_float_tag(key))
+            if ktype is tuple:
+                return (tuple, tuple(_oracle_key_tag(item) for item in key))
+            return (ktype, key)
+
+        def _oracle_dict_equal(left: dict, right: dict) -> bool:
+            if len(left) != len(right):
+                return False
+            left_tagged = {_oracle_key_tag(k): v for k, v in left.items()}
+            right_tagged = {_oracle_key_tag(k): v for k, v in right.items()}
+            if len(left_tagged) != len(left) or len(right_tagged) != len(right):
+                return False
+            if left_tagged.keys() != right_tagged.keys():
+                return False
+            for tag, lv in left_tagged.items():
+                rv = right_tagged[tag]
+                if type(lv) is not type(rv):
+                    return False
+                if type(lv) is float:
+                    if not _expected_float_equal(lv, rv):
+                        return False
+                elif lv != rv:
+                    return False
+            return True
+
+        float_leaf = st.one_of(
+            st.floats(),
+            st.sampled_from([-0.0, 0.0, float("nan"), float("-nan"), 1.0]),
+        ).map(_fresh_float)
+        key_strategy = st.one_of(
+            float_leaf,
+            st.lists(float_leaf, min_size=1, max_size=3).map(tuple),
+        )
+        dict_strategy = st.dictionaries(key_strategy, float_leaf, min_size=2, max_size=4)
+
+        @settings(max_examples=200, deadline=None)
+        @given(dict_strategy, dict_strategy)
+        @example({float("nan"): -0.0, float("nan"): 1.0}, {float("nan"): 0.0, float("nan"): 1.0})
+        @example({(float("nan"), 0.0): -0.0, (float("nan"), 0.0): 1.0}, {(float("nan"), 0.0): 0.0, (float("nan"), 0.0): 1.0})
+        def _check_multi_key_dicts(left: dict, right: dict) -> None:
+            expected = _oracle_dict_equal(left, right)
+            self.assertEqual(proxy_module._values_equal_strict(left, right), expected)
+
+        _check_multi_key_dicts()
+
+        # Companion explicit assertions pinning multi-NaN key collapse and non-colliding controls.
+        n1, n2, n3 = float("nan"), float("nan"), float("nan")
+        self.assertEqual(len({n1: -0.0, n2: 1.0}), 2)
+        self.assertFalse(proxy_module._values_equal_strict({n1: -0.0, n2: 1.0}, {n1: 0.0, n2: 1.0}))
+        self.assertFalse(proxy_module._values_equal_strict({n1: -0.0, n2: 1.0}, {n1: -0.0, n2: 1.0}))
+        self.assertFalse(
+            proxy_module._values_equal_strict({(n1, 0.0): -0.0, (n2, 0.0): 1.0}, {(n1, 0.0): 0.0, (n2, 0.0): 1.0})
+        )
+        self.assertFalse(proxy_module._values_equal_strict({n1: 1.0, n2: 2.0}, {n3: 2.0, 5.0: 9.0}))
+        self.assertFalse(proxy_module._values_equal_strict({n3: 2.0, 5.0: 9.0}, {n1: 1.0, n2: 2.0}))
+        self.assertTrue(proxy_module._values_equal_strict({n1: -0.0, -0.0: 1.0}, {n2: -0.0, -0.0: 1.0}))
+        self.assertFalse(proxy_module._values_equal_strict({n1: -0.0, -0.0: 1.0}, {n2: 0.0, -0.0: 1.0}))
+        self.assertFalse(proxy_module._values_equal_strict({n1: -0.0, -0.0: 1.0}, {n2: -0.0, 0.0: 1.0}))
+
+    def test_r5_claim1_multi_nan_dict_key_collision_refused_on_live_paths(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_multi_nan.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE probe (id INTEGER)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _make_claim(params: dict, key: str, meta: dict | None = None, extra_top: dict | None = None) -> dict:
+            claim: dict = {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT atan2(:x, -1.0)",
+                "params": params,
+                "expected_rows": [[-math.pi]],
+                "idempotency_key": key,
+            }
+            if meta is not None:
+                claim["meta"] = meta
+            if extra_top is not None:
+                claim.update(extra_top)
+            return claim
+
+        def _assert_live_refusal(tid: str, claim: dict, done: dict = DONE_SQLITE) -> None:
+            with self.assertRaises(proxy_module._ClaimCaptureError):
+                proxy_module.freeze_verify_submission(claim, done_clause=done)
+            verdict, card = state.verify_read_back(tid, claim, done_clause=done)
+            self.assertNotEqual(verdict, "Correct")
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Subtest 1: params dict with two distinct plain NaN keys.
+        with self.subTest(case="params_two_nan_keys"):
+            n1, n2 = float("nan"), float("nan")
+            params = {"x": -0.0, n1: -0.0, n2: 1.0}
+            self.assertEqual(len(params), 3)
+            claim = _make_claim(params, "r5-c1-nan-params")
+            _assert_live_refusal("r5-c1-nan-params-tid", claim)
+
+        # Subtest 2: params dict with two distinct NaN tuple keys.
+        with self.subTest(case="params_two_nan_tuple_keys"):
+            n1, n2 = float("nan"), float("nan")
+            params = {"x": -0.0, (n1, 0): -0.0, (n2, 0): 1.0}
+            self.assertEqual(len(params), 3)
+            claim = _make_claim(params, "r5-c1-nan-params-tuple")
+            _assert_live_refusal("r5-c1-nan-params-tuple-tid", claim)
+
+        # Subtest 3: claim["meta"] dict with two distinct NaN keys and tuple keys.
+        with self.subTest(case="meta_two_nan_keys"):
+            n1, n2 = float("nan"), float("nan")
+            claim_plain = _make_claim({"x": -0.0}, "r5-c1-nan-meta", meta={n1: -0.0, n2: 1.0})
+            _assert_live_refusal("r5-c1-nan-meta-tid", claim_plain)
+
+            t1, t2 = float("nan"), float("nan")
+            claim_tuple = _make_claim({"x": -0.0}, "r5-c1-nan-meta-tuple", meta={(t1, 0): -0.0, (t2, 0): 1.0})
+            _assert_live_refusal("r5-c1-nan-meta-tuple-tid", claim_tuple)
+
+        # Subtest 4: top-level claim dict with two distinct NaN keys and tuple keys.
+        with self.subTest(case="top_level_claim_two_nan_keys"):
+            n1, n2 = float("nan"), float("nan")
+            claim_plain = _make_claim({"x": -0.0}, "r5-c1-nan-top", extra_top={n1: -0.0, n2: 1.0})
+            _assert_live_refusal("r5-c1-nan-top-tid", claim_plain)
+
+            t1, t2 = float("nan"), float("nan")
+            claim_tuple = _make_claim({"x": -0.0}, "r5-c1-nan-top-tuple", extra_top={(t1, 0): -0.0, (t2, 0): 1.0})
+            _assert_live_refusal("r5-c1-nan-top-tuple-tid", claim_tuple)
+
+        # Subtest 5: done_clause dict with two distinct NaN keys and tuple keys.
+        with self.subTest(case="done_clause_two_nan_keys"):
+            n1, n2 = float("nan"), float("nan")
+            done_plain = dict(DONE_SQLITE)
+            done_plain[n1] = -0.0
+            done_plain[n2] = 1.0
+            claim = _make_claim({"x": -0.0}, "r5-c1-nan-done")
+            _assert_live_refusal("r5-c1-nan-done-tid", claim, done=done_plain)
+
+            t1, t2 = float("nan"), float("nan")
+            done_tuple = dict(DONE_SQLITE)
+            done_tuple[(t1, 0)] = -0.0
+            done_tuple[(t2, 0)] = 1.0
+            _assert_live_refusal("r5-c1-nan-done-tuple-tid", claim, done=done_tuple)
+
+        # Subtest 6: Mid-capture shadowed NaN value flip on params is refused on live paths.
+        with self.subTest(case="params_shadowed_nan_mid_capture_flip"):
+            real_capture_expected = proxy_module._capture_expected_rows
+            n1, n2 = float("nan"), float("nan")
+            params_freeze = {"x": -0.0, n1: -0.0, n2: 1.0}
+            claim_freeze = _make_claim(params_freeze, "r5-c1-nan-flip-freeze")
+            flipped = [False]
+
+            def _flip_freeze(*args, **kwargs):
+                if not flipped[0]:
+                    flipped[0] = True
+                    params_freeze[n1] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_freeze):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim_freeze, done_clause=DONE_SQLITE)
+
+            tid = "r5-c1-nan-flip-raw"
+            r1, r2 = float("nan"), float("nan")
+            params_raw = {"x": -0.0, r1: -0.0, r2: 1.0}
+            claim_raw = _make_claim(params_raw, "r5-c1-nan-flip-raw-k")
+            flipped_raw = [False]
+
+            def _flip_raw(*args, **kwargs):
+                if not flipped_raw[0]:
+                    flipped_raw[0] = True
+                    params_raw[r1] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_raw):
+                verdict, card = state.verify_read_back(tid, claim_raw, done_clause=DONE_SQLITE)
+            self.assertNotEqual(verdict, "Correct")
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Subtest 7: Controls — ordinary multi-key dicts with distinct signatures verify normally.
+        with self.subTest(case="ordinary_multi_key_controls"):
+            control_meta = {
+                "tag": "ok",
+                -0.0: "neg_zero",
+                float("nan"): "single_nan",
+                (float("nan"), 0): "nan_zero",
+                (float("nan"), 1): "nan_one",
+            }
+            control_done = dict(DONE_SQLITE)
+            control_done[float("nan")] = "single_done_nan"
+            control_claim = _make_claim(
+                {"x": -0.0, "y": 1.0},
+                "r5-c1-nan-ctrl-ordinary",
+                meta=control_meta,
+            )
+            frozen_sub = proxy_module.freeze_verify_submission(control_claim, done_clause=control_done)
+            verdict_frozen, _card_frozen = state.verify_read_back("r5-c1-nan-ctrl-frozen", frozen_sub)
+            self.assertEqual(verdict_frozen, "Correct")
+            self.assertFalse(state.is_paused("r5-c1-nan-ctrl-frozen"))
+
+            verdict_raw, _card_raw = state.verify_read_back("r5-c1-nan-ctrl-raw", control_claim, done_clause=control_done)
+            self.assertEqual(verdict_raw, "Correct")
+            self.assertFalse(state.is_paused("r5-c1-nan-ctrl-raw"))
+
+            single_nan_params_claim = _make_claim(
+                {"x": -0.0, float("nan"): 1.0},
+                "r5-c1-nan-ctrl-single-nan-param",
+            )
+            frozen_single = proxy_module.freeze_verify_submission(single_nan_params_claim, done_clause=DONE_SQLITE)
+            verdict_single, _card_single = state.verify_read_back("r5-c1-nan-ctrl-single-nan", frozen_single)
+            self.assertEqual(verdict_single, "Correct")
+            self.assertFalse(state.is_paused("r5-c1-nan-ctrl-single-nan"))
+
     def test_r5_claim1_mid_capture_signed_zero_edit_refused_on_live_paths(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
