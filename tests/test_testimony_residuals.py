@@ -13,9 +13,11 @@ import array
 import ctypes
 import http.client
 import inspect
+import math
 import os
 import re
 import sqlite3
+import struct
 import sys
 import tempfile
 import threading
@@ -45,7 +47,7 @@ from appmode import dashboard as dashboard_module
 from appmode import demo as demo_module
 from appmode import shell as shell_module
 from devpanel import panel as panel_module
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 DONE_FILE = {"approved_by": "human", "read_back": "file text after fsync"}
@@ -2727,3 +2729,210 @@ class TestimonyResidualsTest(unittest.TestCase):
                 verified_rows = [r for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
                 self.assertEqual([r["reason"] for r in verified_rows], [f"verify call {key}", "verify Unverified"])
                 self.assertEqual([r["status"] for r in verified_rows], ["unknown", "unknown"])
+
+    # ------------------------------------------------------------------
+    # Round 5 — Claim 1 narrow repair: IEEE-754 signed-zero strict equality
+    # ------------------------------------------------------------------
+    def test_r5_claim1_property_values_equal_strict_respects_float_sign_bit(self):
+        def _expected_float_equal(left: float, right: float) -> bool:
+            if math.isnan(left) and math.isnan(right):
+                return True
+            if math.isnan(left) or math.isnan(right):
+                return False
+            return struct.pack(">d", left) == struct.pack(">d", right)
+
+        @settings(max_examples=200, deadline=None)
+        @given(st.floats(), st.floats())
+        @example(-0.0, 0.0)
+        @example(0.0, -0.0)
+        @example(-0.0, -0.0)
+        @example(0.0, 0.0)
+        @example(float("nan"), float("nan"))
+        @example(float("-nan"), float("nan"))
+        @example(float("nan"), 0.0)
+        @example(float("inf"), float("-inf"))
+        def _check(left: float, right: float) -> None:
+            expected = _expected_float_equal(left, right)
+            self.assertEqual(proxy_module._values_equal_strict(left, right), expected)
+            self.assertEqual(proxy_module._values_equal_strict([left], [right]), expected)
+            self.assertEqual(proxy_module._values_equal_strict((left,), (right,)), expected)
+            self.assertEqual(proxy_module._values_equal_strict({"v": left}, {"v": right}), expected)
+            self.assertEqual(proxy_module._values_equal_strict({left: "v"}, {right: "v"}), expected)
+            self.assertEqual(proxy_module._values_equal_strict({(left,): "v"}, {(right,): "v"}), expected)
+            self.assertEqual(
+                proxy_module._strict_key_signature(left) == proxy_module._strict_key_signature(right),
+                expected,
+            )
+
+        _check()
+
+        # Companion explicit assertions pinning signed-zero and NaN contracts.
+        self.assertFalse(proxy_module._values_equal_strict(-0.0, 0.0))
+        self.assertFalse(proxy_module._values_equal_strict(0.0, -0.0))
+        self.assertTrue(proxy_module._values_equal_strict(-0.0, -0.0))
+        self.assertTrue(proxy_module._values_equal_strict(0.0, 0.0))
+        self.assertTrue(proxy_module._values_equal_strict(float("nan"), float("nan")))
+        self.assertTrue(proxy_module._values_equal_strict(float("-nan"), float("nan")))
+        self.assertNotEqual(proxy_module._strict_key_signature(-0.0), proxy_module._strict_key_signature(0.0))
+        self.assertFalse(proxy_module._values_equal_strict({-0.0: "v"}, {0.0: "v"}))
+        self.assertFalse(proxy_module._values_equal_strict({(-0.0,): "v"}, {(0.0,): "v"}))
+
+    def test_r5_claim1_mid_capture_signed_zero_edit_refused_on_live_paths(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_signed_zero.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE probe (id INTEGER)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        real_capture_expected = proxy_module._capture_expected_rows
+
+        def _make_claim(params, key: str, meta: dict | None = None) -> dict:
+            claim: dict = {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT atan2(?, -1.0)",
+                "params": params,
+            }
+            if meta is not None:
+                claim["meta"] = meta
+            claim["expected_rows"] = [[-math.pi]]
+            claim["idempotency_key"] = key
+            return claim
+
+        # Subtest 1: Single list-slot edit flipping -0.0 to +0.0 between snapshots.
+        with self.subTest(case="list_slot_signed_zero_edit"):
+            params_freeze = [-0.0]
+            claim_freeze = _make_claim(params_freeze, "r5-c1-sz-list-freeze")
+            flipped = [False]
+
+            def _flip_list_freeze(*args, **kwargs):
+                if not flipped[0]:
+                    flipped[0] = True
+                    params_freeze[0] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_list_freeze):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim_freeze, done_clause=DONE_SQLITE)
+
+            tid = "r5-c1-sz-list-raw"
+            params_raw = [-0.0]
+            claim_raw = _make_claim(params_raw, "r5-c1-sz-list-raw-k")
+            flipped_raw = [False]
+
+            def _flip_list_raw(*args, **kwargs):
+                if not flipped_raw[0]:
+                    flipped_raw[0] = True
+                    params_raw[0] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_list_raw):
+                verdict, card = state.verify_read_back(tid, claim_raw, done_clause=DONE_SQLITE)
+            self.assertNotEqual(verdict, "Correct")
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Subtest 2: Typed double array edit flipping -0.0 to +0.0 between snapshots.
+        with self.subTest(case="array_double_signed_zero_edit"):
+            arr_freeze = array.array("d", [-0.0])
+            claim_freeze = _make_claim(arr_freeze, "r5-c1-sz-arr-freeze")
+            flipped = [False]
+
+            def _flip_arr_freeze(*args, **kwargs):
+                if not flipped[0]:
+                    flipped[0] = True
+                    arr_freeze[0] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_arr_freeze):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim_freeze, done_clause=DONE_SQLITE)
+
+            tid = "r5-c1-sz-arr-raw"
+            arr_raw = array.array("d", [-0.0])
+            claim_raw = _make_claim(arr_raw, "r5-c1-sz-arr-raw-k")
+            flipped_raw = [False]
+
+            def _flip_arr_raw(*args, **kwargs):
+                if not flipped_raw[0]:
+                    flipped_raw[0] = True
+                    arr_raw[0] = 0.0
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_arr_raw):
+                verdict, card = state.verify_read_back(tid, claim_raw, done_clause=DONE_SQLITE)
+            self.assertNotEqual(verdict, "Correct")
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Subtest 3: Dict key edit replacing -0.0 key with +0.0 key between snapshots.
+        with self.subTest(case="dict_key_signed_zero_edit"):
+            meta_freeze: dict = {-0.0: "tag"}
+            claim_freeze = _make_claim([-0.0], "r5-c1-sz-key-freeze", meta=meta_freeze)
+            flipped = [False]
+
+            def _flip_key_freeze(*args, **kwargs):
+                if not flipped[0]:
+                    flipped[0] = True
+                    meta_freeze.clear()
+                    meta_freeze[0.0] = "tag"
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_key_freeze):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim_freeze, done_clause=DONE_SQLITE)
+
+            tid = "r5-c1-sz-key-raw"
+            meta_raw: dict = {-0.0: "tag"}
+            claim_raw = _make_claim([-0.0], "r5-c1-sz-key-raw-k", meta=meta_raw)
+            flipped_raw = [False]
+
+            def _flip_key_raw(*args, **kwargs):
+                if not flipped_raw[0]:
+                    flipped_raw[0] = True
+                    meta_raw.clear()
+                    meta_raw[0.0] = "tag"
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_key_raw):
+                verdict, card = state.verify_read_back(tid, claim_raw, done_clause=DONE_SQLITE)
+            self.assertNotEqual(verdict, "Correct")
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Subtest 4: Stable signed-zero controls verify SQLite sign sensitivity and clean capture.
+        with self.subTest(case="stable_signed_zero_controls"):
+            sub_neg = proxy_module.freeze_verify_submission(
+                _make_claim([-0.0], "r5-c1-sz-neg-ctrl", meta={-0.0: "tag"}),
+                done_clause=DONE_SQLITE,
+            )
+            verdict_neg, _card_neg = state.verify_read_back("r5-c1-sz-neg-tid", sub_neg)
+            self.assertEqual(verdict_neg, "Correct")
+            self.assertFalse(state.is_paused("r5-c1-sz-neg-tid"))
+
+            sub_pos = proxy_module.freeze_verify_submission(
+                _make_claim([0.0], "r5-c1-sz-pos-ctrl", meta={0.0: "tag"}),
+                done_clause=DONE_SQLITE,
+            )
+            verdict_pos, _card_pos = state.verify_read_back("r5-c1-sz-pos-tid", sub_pos)
+            self.assertEqual(verdict_pos, "Incorrect")
+            self.assertTrue(state.is_paused("r5-c1-sz-pos-tid"))
