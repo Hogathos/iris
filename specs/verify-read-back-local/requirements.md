@@ -105,13 +105,13 @@ Verify captures the claim and done clause before it writes the call row or reads
 ### Accepted forms by field and role
 
 - **Top-level claim and done clause:** exact `dict` (or `None` for done clause). Callers may also pass an immutable `ClaimSubmission` produced by `freeze_verify_submission`, or pass a keyword-only `handoff_lock` for synchronized capture.
-- **Metadata and named-parameter dict keys:** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `tuple` of accepted keys, or read-only 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`. Any two distinct input keys that map to the same captured key are refused as a collision.
+- **Metadata and named-parameter dict keys:** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `tuple` of accepted keys, or read-only 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`. Capture tracks the strict key signature of each captured key in a dict. Any two distinct input keys that map to the same captured key or the same strict key signature are refused as a collision, including two distinct `NaN` float keys or tuple keys containing distinct `NaN` values.
 - **Text and path fields (`kind`, `idempotency_key`, `sql`, `root`, `db`, `path`):** `None` or exact `str`. Exact `bytes` is also accepted for `db` and `path`. Mutable buffers and subclasses are refused.
 - **`local-file` `expected_text`:** `None` or exact `bool`, `int`, `float`, `str`, `bytes`.
 - **SQLite `params` (parameter-collection role):** `None`, exact `list` or `tuple` of single-value entries, exact `dict` with strict keys and single-value entries, or a 1-dimensional sequence (`bytes`, `bytearray`, `str`, 1-dimensional `memoryview`, exact `array.array`, or standard `ctypes.Array` without Python overrides). Sequences keep their elements, order, and arity. They are never flattened to `bytes`.
 - **SQLite single parameter value (BLOB/scalar role):** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, C-contiguous `memoryview` copied to `bytes` without releasing the caller view, or standard C-level `array.array` / `ctypes` buffer without a Python `__buffer__` hook copied to `bytes` with a temporary released view.
 - **SQLite `expected_rows`:** `None` or exact `list` / `tuple` of rows. Each cell must be `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, or 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`.
-- **Unsynchronized raw mutable submissions and `freeze_verify_submission`:** checked with a double-snapshot stability pass using strict type-aware equality. Strict capture equality compares `float` values by numeric value and by IEEE-754 sign bit, including `float` dict keys. For non-NaN floats, `-0.0` and `+0.0` are different values. NaN keeps its existing rule: any two NaN values compare equal. Any change during capture refuses the submission.
+- **Unsynchronized raw mutable submissions and `freeze_verify_submission`:** checked with a double-snapshot stability pass using strict type-aware equality. Strict capture equality compares `float` values by numeric value and by IEEE-754 sign bit, including `float` dict keys. For non-NaN floats, `-0.0` and `+0.0` are different values. NaN keeps its existing rule: any two NaN values compare equal. When comparing dicts, strict capture equality checks that the strict key signature map on each side keeps the same entry count as the input dict. If keys on either side collapse to fewer signatures, the dicts compare unequal. Any change during capture refuses the submission.
 - **Nesting depth bound:** capture enforces an explicit nesting depth bound (500 levels) and converts any `RecursionError` into a journaled refusal (`verify call -` plus `verify Unverified`).
 - **Read-time boundary errors:** SQLite integer overflows (`OverflowError`) and invalid null/type arguments (`TypeError`, `ValueError`) in local SQLite or local file read-back return a journaled `Unverified` verdict rather than raising an uncaught exception.
 
@@ -214,6 +214,19 @@ Additional round-4 refusals:
   that SQLite `REAL` bindings still observe. Why: strict capture
   stability must refuse any mid-capture change that can alter the
   read-back result.
+- 2026-12-26, judge dict-key collisions by strict key signature at
+  capture and check signature-map length during strict capture equality.
+  Choice: track `_strict_key_signature` per dict during capture to
+  refuse two keys that share a strict signature (such as two distinct
+  `NaN` floats or tuples containing distinct `NaN` floats), and return
+  unequal in `_values_equal_strict` if either side collapses to fewer
+  signatures than entries. Rejected: Python `in` membership alone at
+  capture and unchecked signature-dict comprehension during comparison,
+  because two distinct `NaN` objects compare unequal in Python and let a
+  second `NaN` key overwrite the first during comparison, hiding a
+  mid-capture edit to the shadowed entry. Why: capture and comparison
+  must enforce the same strict key identity rule so no shadowed entry
+  can bypass double-snapshot stability.
 
 ## What is still open
 

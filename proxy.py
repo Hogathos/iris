@@ -408,11 +408,14 @@ def _capture_sqlite_params(value, _active: set[int], _depth: int = 0):
             except RuntimeError as exc:
                 raise _ClaimCaptureError("params dict changed during capture") from exc
             out: dict = {}
+            seen_sigs: set = set()
             for k, v in items:
                 ck = _capture_dict_key(k, _active, _depth + 1)
                 try:
-                    if ck in out:
+                    sig = _strict_key_signature(ck)
+                    if sig in seen_sigs or ck in out:
                         raise _ClaimCaptureError("metadata key collision in params")
+                    seen_sigs.add(sig)
                 except TypeError as exc:
                     raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
                 out[ck] = _capture_blob_value(v)
@@ -560,11 +563,14 @@ def _capture_generic_value(value, _active: set[int], _depth: int = 0):
             except RuntimeError as exc:
                 raise _ClaimCaptureError("dict changed during capture") from exc
             out: dict = {}
+            seen_sigs: set = set()
             for k, v in items:
                 ck = _capture_dict_key(k, _active, _depth + 1)
                 try:
-                    if ck in out:
+                    sig = _strict_key_signature(ck)
+                    if sig in seen_sigs or ck in out:
                         raise _ClaimCaptureError("metadata key collision in claim")
+                    seen_sigs.add(sig)
                 except TypeError as exc:
                     raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
                 out[ck] = _capture_generic_value(v, _active, _depth + 1)
@@ -604,12 +610,15 @@ def _capture_claim_dict(value: dict, _active: set[int], _depth: int = 0) -> dict
             raise _ClaimCaptureError("claim dict changed during capture") from exc
         captured_entries = []
         seen_keys: set = set()
+        seen_sigs: set = set()
         raw_kind = None
         for k, v in items:
             ck = _capture_dict_key(k, _active, _depth + 1)
             try:
-                if ck in seen_keys:
+                sig = _strict_key_signature(ck)
+                if sig in seen_sigs or ck in seen_keys:
                     raise _ClaimCaptureError("metadata key collision in claim")
+                seen_sigs.add(sig)
                 seen_keys.add(ck)
             except TypeError as exc:
                 raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
@@ -718,6 +727,8 @@ def _values_equal_strict(a, b) -> bool:
                 continue
             left_typed = {_strict_key_signature(k): v for k, v in left.items()}
             right_typed = {_strict_key_signature(k): v for k, v in right.items()}
+            if len(left_typed) != len(left) or len(right_typed) != len(right):
+                return False
             if left_typed.keys() != right_typed.keys():
                 return False
             for tk, lv in left_typed.items():
