@@ -2355,6 +2355,122 @@ class ClosedSpecRepairTest(unittest.TestCase):
         self.assertEqual(json.loads(notes_b.read_text(encoding="utf-8")), ["existing"])
 
 
+
+
+# ---------------------------------------------------------------------------
+# Probe teardown: the WebView2 tree and the temp dir it lives in.
+#
+# A probe child puts its WebView2 data folder inside a temp dir it
+# deletes at the end. WebView2 runs as a separate process tree and
+# can outlive the Qt window, the probe child, and the deletion. The
+# contracts pinned here: cleanup reports whether the dir is gone,
+# holders are terminated when the dir will not go, a surviving dir
+# fails the probe instead of passing silently, and a parent-side
+# timeout kills the probe's whole tree, not just its root.
+# ---------------------------------------------------------------------------
+
+
+class ProbeCleanupTest(unittest.TestCase):
+    """The probe leaves neither its WebView2 processes nor its temp dir."""
+
+    def test_cleanup_probe_dir_removes_a_plain_dir_and_reports_true(self):
+        """A removable dir goes, and cleanup says so."""
+        td = tempfile.mkdtemp(prefix="iris-cleanup-test-")
+        Path(td, "note.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(_cleanup_probe_dir(td), True)
+        self.assertFalse(os.path.exists(td))
+
+    def test_cleanup_probe_dir_reports_false_while_a_file_is_held_open(self):
+        """A dir that cannot go is reported, never silently left."""
+        td = tempfile.mkdtemp(prefix="iris-cleanup-test-")
+        held = open(os.path.join(td, "held.txt"), "w", encoding="utf-8")
+        held.write("x")
+        held.flush()
+        try:
+            # No holders to end: this test pins the reporting contract
+            # only, and must never reach for the process table of the
+            # shared test process it runs inside.
+            self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: []), False)
+            self.assertTrue(os.path.exists(td))
+        finally:
+            held.close()
+        self.assertEqual(_cleanup_probe_dir(td), True)
+        self.assertFalse(os.path.exists(td))
+
+    def test_webview_descendants_finds_only_the_probes_own_webview_tree(self):
+        """Descendant picking: the probe's WebView2 tree, no one else's."""
+        entries = [
+            (100, 1, "python.exe"),
+            (200, 100, "msedgewebview2.exe"),
+            (201, 100, "python.exe"),
+            (300, 200, "msedgewebview2.exe"),
+            (400, 999, "msedgewebview2.exe"),
+        ]
+        self.assertEqual(sorted(_webview_descendants(entries, 100)), [200, 300])
+
+    @unittest.skipUnless(sys.platform == "win32", "holder termination is the Windows path")
+    def test_cleanup_probe_dir_terminates_holders_then_removes(self):
+        """When the dir will not go, its holders are ended and it goes."""
+        td = tempfile.mkdtemp(prefix="iris-cleanup-test-")
+        lock = os.path.join(td, "held.txt")
+        holder = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                "import sys,time; f=open(sys.argv[1],'w'); f.write('x'); f.flush(); time.sleep(60)",
+                lock,
+            ],
+        )
+        try:
+            deadline = time.time() + 10
+            while not os.path.exists(lock) and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(os.path.exists(lock))
+            self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: [holder.pid]), True)
+            self.assertFalse(os.path.exists(td))
+            holder.wait(timeout=10)
+        finally:
+            if holder.poll() is None:
+                holder.kill()
+
+    @unittest.skipUnless(sys.platform == "win32", "taskkill tree kill is the Windows path")
+    def test_kill_process_tree_ends_a_sleeper(self):
+        """The parent timeout path kills the tree it started."""
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            _kill_process_tree(proc.pid)
+            proc.wait(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        self.assertIsNotNone(proc.poll())
+
+    def test_live_probe_main_fails_when_the_temp_dir_survives(self):
+        """A surviving temp dir turns a passed probe into a failed one."""
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        leftovers = []
+
+        def fake_cleanup(td):
+            leftovers.append(td)
+            return False
+
+        try:
+            with mock.patch.object(module, "_run_live_probe_case", lambda case, td: {"case": case}), mock.patch.object(
+                module, "_reap_probe_webviews", lambda: []
+            ), mock.patch.object(module, "_cleanup_probe_dir", fake_cleanup):
+                err = io.StringIO()
+                with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                    code = _live_probe_main(["fresh"])
+            self.assertEqual(code, 3)
+            self.assertIn("survived cleanup", err.getvalue())
+        finally:
+            for td in leftovers:
+                shutil.rmtree(td, ignore_errors=True)
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--live-probe":
         raise SystemExit(_live_probe_main(sys.argv[2:]))
