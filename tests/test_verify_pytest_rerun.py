@@ -118,7 +118,7 @@ class VerifyPytestRerunTest(unittest.TestCase):
         with open(os.path.join(tests_dir, "test_a.py"), "w") as handle:
             handle.write(test_body)
         if log_text is not None:
-            with open(os.path.join(repo, "tests.log"), "w") as handle:
+            with open(os.path.join(repo, "tests.log"), "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(log_text)
         return repo
 

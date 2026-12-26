@@ -714,14 +714,14 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         self.assertEqual(card["verdict"], "Correct")
 
     def test_crlf_file_with_matching_text(self):
-        """H9 probe: a CRLF file whose text matches the LF claim.
+        """H9 probe: CRLF bytes on disk against LF and exact CRLF str claims.
 
-        The engine reads the file in text mode with universal
-        newlines, so CRLF line endings are translated to LF on read
-        and the text matches the claim: Correct. This records that
-        behavior. The write_log newline fix is what keeps the test
-        files themselves LF on Windows, so the Correct and control
-        tests do not depend on the engine's translation.
+        The engine reads the file as raw bytes and decodes UTF-8 with
+        no newline translation. A CRLF file against an LF str claim
+        contradicts the claim (Incorrect), while the same bytes
+        against an exact CRLF str claim match (Correct). Supersedes
+        the earlier universal-newline characterization under the
+        2026-12-26 read-back spec decision.
         """
         check = library_module.get_check("secret-redaction-in-logs")
         trace = "lib-crlf"
@@ -730,8 +730,24 @@ class VerifyCheckLibraryTest(unittest.TestCase):
         verdict, card = library_module.run_check(
             self.proxy.state, trace, check, self.log_claim(path, "lib-crlf-1"), done_clause=DONE_FILE
         )
-        self.assertEqual(verdict, "Correct", "CRLF is translated on read, so the text matches")
-        self.assertEqual(card["verdict"], "Correct")
+        self.assertEqual(
+            verdict,
+            "Incorrect",
+            "CRLF bytes are not translated on read, so the LF claim contradicts the file",
+        )
+        self.assertEqual(card["verdict"], "Incorrect")
+
+        exact_claim = {
+            "kind": "local-file",
+            "path": path,
+            "expected_text": crlf,
+            "idempotency_key": "lib-crlf-2",
+        }
+        verdict_exact, card_exact = library_module.run_check(
+            self.proxy.state, "lib-crlf-exact", check, exact_claim, done_clause=DONE_FILE
+        )
+        self.assertEqual(verdict_exact, "Correct", "exact CRLF str claim matches the CRLF bytes on disk")
+        self.assertEqual(card_exact["verdict"], "Correct")
 
     def test_journal_records_check_source_and_license(self):
         """Criterion 4: the journal carries each check's source and license.

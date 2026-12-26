@@ -3704,7 +3704,7 @@ class TestimonyResidualsTest(unittest.TestCase):
                 "Incorrect",
             )
 
-        # 5. None and non-text scalar expectations (int, float, bool) return Unverified, never Incorrect.
+        # 5. None and non-text scalar expectations (int, float, bool) on an existing file return Unverified, never Incorrect.
         scalar_cases: list[tuple[str, dict]] = [
             ("none", {"kind": "local-file", "path": plain_path, "expected_text": None}),
             ("omitted", {"kind": "local-file", "path": plain_path}),
@@ -3714,8 +3714,6 @@ class TestimonyResidualsTest(unittest.TestCase):
             ("float-val", {"kind": "local-file", "path": plain_path, "expected_text": 3.14}),
             ("bool-true", {"kind": "local-file", "path": plain_path, "expected_text": True}),
             ("bool-false", {"kind": "local-file", "path": plain_path, "expected_text": False}),
-            ("none-missing-file", {"kind": "local-file", "path": missing_path, "expected_text": None}),
-            ("int-missing-file", {"kind": "local-file", "path": missing_path, "expected_text": 1}),
         ]
         for label, claim in scalar_cases:
             with self.subTest(case=f"malformed_expected_{label}"):
@@ -3876,3 +3874,92 @@ class TestimonyResidualsTest(unittest.TestCase):
             self.assertEqual(state.is_paused(tid), want == "Incorrect")
 
         _check()
+
+    # ------------------------------------------------------------------
+    # Round 5 widening — Local file existence precedes expectation validation
+    # ------------------------------------------------------------------
+    def _assert_missing_file_incorrect_both_paths(
+        self,
+        state: proxy_module.ProxyState,
+        db_path: str,
+        tag: str,
+        claim: dict,
+    ) -> None:
+        raw_tid = f"r5-rf-prec-raw-{tag}"
+        raw_claim = dict(claim, idempotency_key=f"k-prec-raw-{tag}")
+        v_raw, c_raw = state.verify_read_back(raw_tid, raw_claim, done_clause=DONE_FILE)
+        self.assertEqual(v_raw, "Incorrect")
+        self.assertEqual(c_raw["verdict"], "Incorrect")
+        self.assertEqual(c_raw["why"], "file does not exist")
+        self.assertTrue(state.is_paused(raw_tid))
+        raw_reasons = [r["reason"] for r in _rows_for(db_path, raw_tid) if r["outcome"] == "verified"]
+        self.assertEqual(raw_reasons, [f"verify call k-prec-raw-{tag}", "verify Incorrect"])
+
+        frozen_tid = f"r5-rf-prec-frz-{tag}"
+        frozen_claim = dict(claim, idempotency_key=f"k-prec-frz-{tag}")
+        submission = proxy_module.freeze_verify_submission(frozen_claim, done_clause=DONE_FILE)
+        v_frz, c_frz = state.verify_read_back(frozen_tid, submission)
+        self.assertEqual(v_frz, "Incorrect")
+        self.assertEqual(c_frz["verdict"], "Incorrect")
+        self.assertEqual(c_frz["why"], "file does not exist")
+        self.assertTrue(state.is_paused(frozen_tid))
+        frz_reasons = [r["reason"] for r in _rows_for(db_path, frozen_tid) if r["outcome"] == "verified"]
+        self.assertEqual(frz_reasons, [f"verify call k-prec-frz-{tag}", "verify Incorrect"])
+
+    def test_r5_readback_file_missing_file_with_none_returns_incorrect(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        missing_path = os.path.join(tmp.name, "missing_none.txt")
+
+        self._assert_missing_file_incorrect_both_paths(
+            state,
+            db_path,
+            "none",
+            {"kind": "local-file", "path": missing_path, "expected_text": None},
+        )
+        self._assert_missing_file_incorrect_both_paths(
+            state,
+            db_path,
+            "omitted",
+            {"kind": "local-file", "path": missing_path},
+        )
+
+    def test_r5_readback_file_missing_file_with_non_text_scalar_returns_incorrect(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        missing_path = os.path.join(tmp.name, "missing_scalar.txt")
+
+        cases: list[tuple[str, int | float | bool]] = [
+            ("int-zero", 0),
+            ("int-nonzero", 42),
+            ("float-zero", 0.0),
+            ("float-val", 3.14),
+            ("bool-true", True),
+            ("bool-false", False),
+        ]
+        for label, expected in cases:
+            with self.subTest(case=label):
+                self._assert_missing_file_incorrect_both_paths(
+                    state,
+                    db_path,
+                    label,
+                    {"kind": "local-file", "path": missing_path, "expected_text": expected},
+                )
+
+    def test_r5_readback_file_missing_file_with_bytes_control_returns_incorrect(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        missing_path = os.path.join(tmp.name, "missing_bytes.bin")
+
+        self._assert_missing_file_incorrect_both_paths(
+            state,
+            db_path,
+            "bytes-control",
+            {"kind": "local-file", "path": missing_path, "expected_text": b"present"},
+        )
