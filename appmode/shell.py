@@ -78,6 +78,12 @@ BEACON_PING_TIMEOUT = 2.0
 # Loading state: after this many seconds still loading, offer a retry.
 LOADING_SLOW_SECONDS = 10.0
 
+# Loading state: a load that has neither succeeded nor failed by
+# this many seconds is named a failure, not left spinning. The
+# slow note comes first (10s, and a retry is offered); the
+# deadline (30s) is where the wait itself is called failed.
+LOADING_DEADLINE_SECONDS = 30.0
+
 # The last result stays on the status bar this long, in seconds.
 RESULT_HOLD_SECONDS = 10.0
 
@@ -706,6 +712,8 @@ class IrisWindow(QWidget):
         QtWebView.initialize()
         self.view = QWebView()
         self._load_error = ""
+        self._loading_since = None
+        self._loading_finished_seen = 0
         self.view.loadingChanged.connect(self._on_loading_changed)
         self.view.setUrl(QUrl(controller.panel_url("simple")))
         self.watching_check = QCheckBox("Watching: On")
@@ -937,6 +945,8 @@ class IrisWindow(QWidget):
     def _show_loading(self):
         """The loading state fills the window while the panel starts."""
         self._load_error = ""
+        self._loading_since = time.monotonic()
+        self._loading_finished_seen = 0
         self._loading_page._label.setText(dashboard_module.LOADING_STARTING)
         self._loading_page._retry.setVisible(False)
         self.view_host.setVisible(False)
@@ -983,9 +993,70 @@ class IrisWindow(QWidget):
             page._label.setText(dashboard_module.LOADING_FAILED)
             page._retry.setVisible(True)
 
+    def _view_load_state(self):
+        """The view's own account of its load: (loading, progress, url).
+
+        loadingChanged reports these facts as an event; the view
+        also holds them as state — its loading and loadProgress
+        properties and its current url — that the shell can
+        re-read. None when the view cannot be read at all.
+        """
+        try:
+            loading = bool(self.view.property("loading"))
+            progress = int(self.view.property("loadProgress"))
+            url = self.view.url().toString()
+        except Exception:
+            return None
+        return loading, progress, url
+
+    def _reconcile_loading(self):
+        """End the loading page from the view's state, not only its signal.
+
+        The poll calls this while the loading page is up.
+        loadingChanged is the fast path; this is the net under
+        it. An outcome the signal delivered before the loading
+        page was up — the guard in _on_loading_changed drops
+        those, and nothing re-checks — or one that never
+        arrived at all is still caught here, because the view
+        remembers how its load ended. A finished state must be
+        seen on two polls running (about a second) before it
+        is believed, so the stale finished state of the load
+        before a retry cannot open the dashboard early. A
+        recorded failure stands: only Try again clears it.
+        And a load that has neither succeeded nor failed by
+        the deadline is named a failure in the same plain
+        words, so the wait is bounded even when the view
+        says nothing at all.
+        """
+        page = getattr(self, "_loading_page", None)
+        if page is None or not page.isVisibleTo(self):
+            return
+        if self._load_error:
+            return
+        state = self._view_load_state()
+        if state is not None:
+            loading, progress, url = state
+            awaited = self._controller.panel_url("advanced" if self._advanced else "simple")
+            if not loading and progress >= 100 and url == awaited:
+                self._loading_finished_seen += 1
+                if self._loading_finished_seen >= 2:
+                    self._load_error = ""
+                    self._show_dashboard()
+                return
+            self._loading_finished_seen = 0
+        if (
+            self._loading_since is not None
+            and time.monotonic() - self._loading_since >= LOADING_DEADLINE_SECONDS
+        ):
+            self._load_error = "The panel page did not finish loading in time."
+            page._label.setText(dashboard_module.LOADING_FAILED)
+            page._retry.setVisible(True)
+
     def _on_retry_load(self):
-        """Try again: restart the load and its slow clock."""
+        """Try again: restart the load and its clocks."""
         self._load_error = ""
+        self._loading_since = time.monotonic()
+        self._loading_finished_seen = 0
         self._loading_page._label.setText(dashboard_module.LOADING_STARTING)
         self._loading_page._retry.setVisible(False)
         try:
@@ -1007,6 +1078,7 @@ class IrisWindow(QWidget):
 
     def _show_dashboard(self):
         """The dashboard: the panel in the web view."""
+        self._loading_since = None
         self._first_run_page.setVisible(False)
         self._loading_page.setVisible(False)
         self.view_host.setVisible(True)
@@ -1150,6 +1222,7 @@ class IrisWindow(QWidget):
     def _refresh_all(self):
         """One poll: selection, buttons, strip, and status."""
         try:
+            self._reconcile_loading()
             self._maybe_autoselect()
             self._refresh_buttons()
             self._render_strip()
