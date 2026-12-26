@@ -193,15 +193,49 @@ def _is_incorrect_verify_row(row) -> bool:
     return _row_field(row, "status") == "failure" or _row_field(row, "reason") == "verify Incorrect"
 
 
-def _latest_pause_index(row_list) -> int | None:
-    """Return the index of the latest non-cut, non-cap-block pause row, or None."""
+def _is_pause_row(row) -> bool:
+    """True for a non-cut, non-cap-block pause row."""
+    if _row_field(row, "outcome") != "paused":
+        return False
+    row_reason = _row_field(row, "reason")
+    return not row_reason.startswith("tunnel cut by") and "cap block" not in row_reason
+
+
+def _is_refused_pause_traffic(row) -> bool:
+    """True when a paused row records refused proxy traffic (HTTP 503) rather than hold entry."""
+    return bool(_row_field(row, "http_status").strip())
+
+
+def _active_pause_entry_index(row_list) -> int | None:
+    """Return the pause-entry index for the active hold after the last resume, or None.
+
+    A paused Run logs a fresh ``outcome='paused'`` row (HTTP 503) for every
+    refused request while the hold remains active. Anchoring on the first
+    non-cut, non-cap-block pause-entry row after the last resume strictly
+    before the latest pause keeps refused proxy traffic from moving the hold
+    boundary past post-pause verdicts or late finish records. When a Run has
+    only refused-traffic pause rows after the last resume (such as a network
+    override 503 with no prior pause control row), anchors on the first such
+    row instead.
+    """
+    latest_idx = None
     for idx in range(len(row_list) - 1, -1, -1):
+        if _is_pause_row(row_list[idx]):
+            latest_idx = idx
+            break
+    if latest_idx is None:
+        return None
+    resume_idx = _last_resume_before(row_list, latest_idx)
+    first_any = None
+    for idx in range(resume_idx + 1, latest_idx + 1):
         row = row_list[idx]
-        outcome = _row_field(row, "outcome")
-        row_reason = _row_field(row, "reason")
-        if outcome == "paused" and not row_reason.startswith("tunnel cut by") and "cap block" not in row_reason:
+        if not _is_pause_row(row):
+            continue
+        if first_any is None:
+            first_any = idx
+        if not _is_refused_pause_traffic(row):
             return idx
-    return None
+    return first_any if first_any is not None else latest_idx
 
 
 def _last_resume_before(row_list, pause_idx: int) -> int:
@@ -216,12 +250,12 @@ def has_active_finish_record(rows) -> bool:
     """True only when a structured finish record belongs to the active hold.
 
     Requires an exact ``outcome == "finished"`` row strictly after the
-    previous resume and strictly before the latest active pause. Substring
+    previous resume and strictly before the active hold's pause entry. Substring
     checks over reason text are never used. A human pause or an
     Incorrect-caused Steer pause does not report an unconfirmed finish.
     """
     row_list = list(rows) if rows is not None else []
-    pause_idx = _latest_pause_index(row_list)
+    pause_idx = _active_pause_entry_index(row_list)
     if pause_idx is None:
         return False
     reason = _row_field(row_list[pause_idx], "reason").strip()
@@ -234,15 +268,15 @@ def has_active_finish_record(rows) -> bool:
 
 
 def pause_attribution(rows=None, *, pause_reason: str = "", verdict: str = "") -> dict[str, str]:
-    """Derive pause actor, recorded cause, and plain sentence from the latest recorded pause.
+    """Derive pause actor, recorded cause, and plain sentence from the active hold entry.
 
-    Attribution is strictly bounded to evidence at or before the pause.
-    Results recorded after the pause never change the stated cause. When
-    no earlier result in the active hold segment explains a Steer pause,
-    the literal recorded cause is retained.
+    Attribution is strictly bounded to evidence at or before the hold entry.
+    Results and refused 503 traffic recorded after the pause never change the
+    stated cause. When no earlier result in the active hold segment explains a
+    Steer pause, the literal recorded cause is retained.
     """
     row_list = list(rows) if rows is not None else []
-    pause_idx = _latest_pause_index(row_list)
+    pause_idx = _active_pause_entry_index(row_list)
     if pause_idx is not None:
         reason = _row_field(row_list[pause_idx], "reason").strip()
     else:

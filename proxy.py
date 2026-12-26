@@ -295,6 +295,8 @@ _CTYPES_BUFFER_BASES = (ctypes.Array, ctypes.Structure, ctypes.Union) + (
 )
 _FROZEN_LIST_TAG = object()
 _FROZEN_TUPLE_TAG = object()
+_NAN_KEY_SENTINEL = object()
+_MAX_CAPTURE_DEPTH = 500
 _KNOWN_LOCAL_KINDS = ("sqlite", "local-file", "pytest-rerun")
 
 
@@ -322,8 +324,10 @@ def _is_trusted_c_buffer(value) -> bool:
     return isinstance(value, _CTYPES_BUFFER_BASES)
 
 
-def _capture_dict_key(key, _active: set[int]):
+def _capture_dict_key(key, _active: set[int], _depth: int = 0):
     """Capture a metadata or named-parameter dict key strictly to prevent collisions."""
+    if _depth > _MAX_CAPTURE_DEPTH:
+        raise _ClaimCaptureError("claim nesting too deep")
     if key is None:
         return None
     ktype = type(key)
@@ -335,7 +339,7 @@ def _capture_dict_key(key, _active: set[int]):
             raise _ClaimCaptureError("cyclic tuple key in claim")
         _active.add(obj_id)
         try:
-            return tuple(_capture_dict_key(item, _active) for item in key)
+            return tuple(_capture_dict_key(item, _active, _depth + 1) for item in key)
         finally:
             _active.discard(obj_id)
     if isinstance(key, memoryview):
@@ -386,8 +390,10 @@ def _capture_blob_value(value):
     raise _ClaimCaptureError(f"unsupported claim parameter value type: {vtype.__name__}")
 
 
-def _capture_sqlite_params(value, _active: set[int]):
+def _capture_sqlite_params(value, _active: set[int], _depth: int = 0):
     """Capture SQLite params in parameter-collection role without flattening sequences to bytes."""
+    if _depth > _MAX_CAPTURE_DEPTH:
+        raise _ClaimCaptureError("claim nesting too deep")
     if value is None:
         return None
     vtype = type(value)
@@ -403,7 +409,7 @@ def _capture_sqlite_params(value, _active: set[int]):
                 raise _ClaimCaptureError("params dict changed during capture") from exc
             out: dict = {}
             for k, v in items:
-                ck = _capture_dict_key(k, _active)
+                ck = _capture_dict_key(k, _active, _depth + 1)
                 try:
                     if ck in out:
                         raise _ClaimCaptureError("metadata key collision in params")
@@ -516,8 +522,10 @@ def _capture_text_or_path_field(value, *, allow_bytes: bool = False):
     raise _ClaimCaptureError(f"unsupported text or path field type: {type(value).__name__}")
 
 
-def _capture_generic_value(value, _active: set[int]):
+def _capture_generic_value(value, _active: set[int], _depth: int = 0):
     """Capture a general metadata or done_clause value with key-collision refusal."""
+    if _depth > _MAX_CAPTURE_DEPTH:
+        raise _ClaimCaptureError("claim nesting too deep")
     if value is None:
         return None
     vtype = type(value)
@@ -542,24 +550,24 @@ def _capture_generic_value(value, _active: set[int]):
         try:
             if vtype is list:
                 try:
-                    return [_capture_generic_value(item, _active) for item in list(value)]
+                    return [_capture_generic_value(item, _active, _depth + 1) for item in list(value)]
                 except RuntimeError as exc:
                     raise _ClaimCaptureError("list changed during capture") from exc
             if vtype is tuple:
-                return tuple(_capture_generic_value(item, _active) for item in list(value))
+                return tuple(_capture_generic_value(item, _active, _depth + 1) for item in list(value))
             try:
                 items = list(value.items())
             except RuntimeError as exc:
                 raise _ClaimCaptureError("dict changed during capture") from exc
             out: dict = {}
             for k, v in items:
-                ck = _capture_dict_key(k, _active)
+                ck = _capture_dict_key(k, _active, _depth + 1)
                 try:
                     if ck in out:
                         raise _ClaimCaptureError("metadata key collision in claim")
                 except TypeError as exc:
                     raise _ClaimCaptureError(f"unhashable captured key: {type(ck).__name__}") from exc
-                out[ck] = _capture_generic_value(v, _active)
+                out[ck] = _capture_generic_value(v, _active, _depth + 1)
             return out
         finally:
             _active.discard(obj_id)
@@ -581,8 +589,10 @@ def _capture_generic_value(value, _active: set[int]):
     raise _ClaimCaptureError(f"unsupported claim value type: {vtype.__name__}")
 
 
-def _capture_claim_dict(value: dict, _active: set[int]) -> dict:
+def _capture_claim_dict(value: dict, _active: set[int], _depth: int = 0) -> dict:
     """Capture a claim dict by field and role, refusing key collisions before any read."""
+    if _depth > _MAX_CAPTURE_DEPTH:
+        raise _ClaimCaptureError("claim nesting too deep")
     obj_id = id(value)
     if obj_id in _active:
         raise _ClaimCaptureError("cyclic claim dict")
@@ -596,7 +606,7 @@ def _capture_claim_dict(value: dict, _active: set[int]) -> dict:
         seen_keys: set = set()
         raw_kind = None
         for k, v in items:
-            ck = _capture_dict_key(k, _active)
+            ck = _capture_dict_key(k, _active, _depth + 1)
             try:
                 if ck in seen_keys:
                     raise _ClaimCaptureError("metadata key collision in claim")
@@ -617,7 +627,7 @@ def _capture_claim_dict(value: dict, _active: set[int]) -> dict:
             elif kind == "sqlite" and ck == "sql":
                 out[ck] = _capture_text_or_path_field(raw_v)
             elif kind == "sqlite" and ck == "params":
-                out[ck] = _capture_sqlite_params(raw_v, _active)
+                out[ck] = _capture_sqlite_params(raw_v, _active, _depth + 1)
             elif kind == "sqlite" and ck == "expected_rows":
                 out[ck] = _capture_expected_rows(raw_v, _active)
             elif kind == "local-file" and ck == "path":
@@ -630,7 +640,7 @@ def _capture_claim_dict(value: dict, _active: set[int]) -> dict:
             elif kind == "pytest-rerun" and ck == "root":
                 out[ck] = _capture_text_or_path_field(raw_v)
             else:
-                out[ck] = _capture_generic_value(raw_v, _active)
+                out[ck] = _capture_generic_value(raw_v, _active, _depth + 1)
         return out
     finally:
         _active.discard(obj_id)
@@ -668,45 +678,81 @@ def _capture_claim_submission_input(claim) -> dict:
         raise _ClaimCaptureError("claim nesting too deep") from exc
 
 
+def _strict_key_signature(key):
+    """Return a strict type-tagged signature for a captured dict key."""
+    ktype = type(key)
+    if ktype is float and math.isnan(key):
+        return (float, _NAN_KEY_SENTINEL)
+    if ktype is tuple:
+        return (tuple, tuple(_strict_key_signature(item) for item in key))
+    return (ktype, key)
+
+
 def _values_equal_strict(a, b) -> bool:
-    """Strict type-aware structural equality used to detect mid-capture mutations."""
-    if type(a) is not type(b):
-        return False
-    if type(a) is float:
-        return a == b or (math.isnan(a) and math.isnan(b))
-    if type(a) in (list, tuple):
-        return len(a) == len(b) and all(_values_equal_strict(x, y) for x, y in zip(a, b))
-    if type(a) is dict:
-        if len(a) != len(b) or a.keys() != b.keys():
+    """Strict type-aware structural equality used to detect mid-capture mutations.
+
+    Iterates explicitly over nested lists, tuples, and dicts so deep owned
+    containers never exhaust the Python call stack during comparison.
+    """
+    stack = [(a, b)]
+    while stack:
+        left, right = stack.pop()
+        ltype = type(left)
+        if ltype is not type(right):
             return False
-        return all(_values_equal_strict(a[k], b[k]) for k in a)
-    return a == b
+        if ltype is float:
+            if not (left == right or (math.isnan(left) and math.isnan(right))):
+                return False
+        elif ltype in (list, tuple):
+            if len(left) != len(right):
+                return False
+            stack.extend(zip(left, right))
+        elif ltype is dict:
+            if len(left) != len(right):
+                return False
+            if not left:
+                continue
+            left_typed = {_strict_key_signature(k): v for k, v in left.items()}
+            right_typed = {_strict_key_signature(k): v for k, v in right.items()}
+            if left_typed.keys() != right_typed.keys():
+                return False
+            for tk, lv in left_typed.items():
+                stack.append((lv, right_typed[tk]))
+        elif left != right:
+            return False
+    return True
 
 
 def _freeze_owned(value):
     """Convert an already-captured owned structure into a deeply immutable representation."""
-    vtype = type(value)
-    if vtype is dict:
-        return MappingProxyType({k: _freeze_owned(v) for k, v in value.items()})
-    if vtype is list:
-        return (_FROZEN_LIST_TAG, tuple(_freeze_owned(item) for item in value))
-    if vtype is tuple:
-        return (_FROZEN_TUPLE_TAG, tuple(_freeze_owned(item) for item in value))
-    return value
+    try:
+        vtype = type(value)
+        if vtype is dict:
+            return MappingProxyType({k: _freeze_owned(v) for k, v in value.items()})
+        if vtype is list:
+            return (_FROZEN_LIST_TAG, tuple(_freeze_owned(item) for item in value))
+        if vtype is tuple:
+            return (_FROZEN_TUPLE_TAG, tuple(_freeze_owned(item) for item in value))
+        return value
+    except RecursionError as exc:
+        raise _ClaimCaptureError("claim nesting too deep") from exc
 
 
 def _thaw_owned(value):
     """Materialize a fresh mutable owned copy from a deeply immutable representation."""
-    vtype = type(value)
-    if vtype is MappingProxyType:
-        return {k: _thaw_owned(v) for k, v in value.items()}
-    if vtype is tuple and len(value) == 2:
-        tag, items = value
-        if tag is _FROZEN_LIST_TAG:
-            return [_thaw_owned(item) for item in items]
-        if tag is _FROZEN_TUPLE_TAG:
-            return tuple(_thaw_owned(item) for item in items)
-    return value
+    try:
+        vtype = type(value)
+        if vtype is MappingProxyType:
+            return {k: _thaw_owned(v) for k, v in value.items()}
+        if vtype is tuple and len(value) == 2:
+            tag, items = value
+            if tag is _FROZEN_LIST_TAG:
+                return [_thaw_owned(item) for item in items]
+            if tag is _FROZEN_TUPLE_TAG:
+                return tuple(_thaw_owned(item) for item in items)
+        return value
+    except RecursionError as exc:
+        raise _ClaimCaptureError("claim nesting too deep") from exc
 
 
 class ClaimSubmission:
@@ -740,12 +786,26 @@ class ClaimSubmission:
 
 
 def freeze_verify_submission(claim, done_clause=None) -> ClaimSubmission:
-    """Capture and freeze a Verify claim and optional done_clause into an immutable submission."""
-    captured_claim = _capture_claim_submission_input(claim)
-    captured_done = _capture_done_clause(done_clause)
-    raw_key = captured_claim.get("idempotency_key")
+    """Capture and freeze a Verify claim and optional done_clause into an immutable submission.
+
+    Applies the same double-snapshot stability check as raw ``verify_read_back``
+    so a single concurrent edit to either ``claim`` or ``done_clause`` during
+    capture raises ``_ClaimCaptureError`` instead of freezing a mixed submission.
+    """
+    try:
+        snap1_done = _capture_done_clause(done_clause)
+        snap1_claim = _capture_claim_submission_input(claim)
+        snap2_claim = _capture_claim_submission_input(claim)
+        snap2_done = _capture_done_clause(done_clause)
+        if not _values_equal_strict(snap1_claim, snap2_claim) or not _values_equal_strict(snap1_done, snap2_done):
+            raise _ClaimCaptureError("claim or done_clause changed during capture")
+        frozen_claim = _freeze_owned(snap1_claim)
+        frozen_done = _freeze_owned(snap1_done)
+    except RecursionError as exc:
+        raise _ClaimCaptureError("claim nesting too deep") from exc
+    raw_key = snap1_claim.get("idempotency_key")
     key = raw_key if type(raw_key) is str and raw_key else "-"
-    return ClaimSubmission(_freeze_owned(captured_claim), _freeze_owned(captured_done), key)
+    return ClaimSubmission(frozen_claim, frozen_done, key)
 
 
 class ProxyState:
@@ -1709,8 +1769,8 @@ class ProxyState:
                         captured_claim = _capture_claim_submission_input(claim)
                         captured_done_clause = _capture_done_clause(done_clause)
                 else:
-                    snap1_claim = _capture_claim_submission_input(claim)
                     snap1_done = _capture_done_clause(done_clause)
+                    snap1_claim = _capture_claim_submission_input(claim)
                     snap2_claim = _capture_claim_submission_input(claim)
                     snap2_done = _capture_done_clause(done_clause)
                     if not _values_equal_strict(snap1_claim, snap2_claim) or not _values_equal_strict(snap1_done, snap2_done):
@@ -1719,7 +1779,7 @@ class ProxyState:
                     captured_done_clause = snap1_done
                 raw_key = captured_claim.get("idempotency_key")
                 key = raw_key if type(raw_key) is str and raw_key else "-"
-        except _ClaimCaptureError:
+        except (_ClaimCaptureError, RecursionError):
             capture_failed = True
             captured_claim = None
             captured_done_clause = None
@@ -1882,7 +1942,7 @@ class ProxyState:
                 actual = handle.read()
         except FileNotFoundError:
             return ("Incorrect", what, "local filesystem", "file does not exist", "Run stopped, human reviews the claim")
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError, TypeError, ValueError):
             return (
                 "Unverified",
                 what,
@@ -1915,7 +1975,7 @@ class ProxyState:
                 rows = conn.execute(claim.get("sql", ""), bind_params).fetchall()
             finally:
                 conn.close()
-        except sqlite3.Error:
+        except (sqlite3.Error, OverflowError, TypeError, ValueError):
             return (
                 "Unverified",
                 what,

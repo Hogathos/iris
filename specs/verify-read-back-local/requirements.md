@@ -111,26 +111,31 @@ Verify captures the claim and done clause before it writes the call row or reads
 - **SQLite `params` (parameter-collection role):** `None`, exact `list` or `tuple` of single-value entries, exact `dict` with strict keys and single-value entries, or a 1-dimensional sequence (`bytes`, `bytearray`, `str`, 1-dimensional `memoryview`, exact `array.array`, or standard `ctypes.Array` without Python overrides). Sequences keep their elements, order, and arity. They are never flattened to `bytes`.
 - **SQLite single parameter value (BLOB/scalar role):** `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, C-contiguous `memoryview` copied to `bytes` without releasing the caller view, or standard C-level `array.array` / `ctypes` buffer without a Python `__buffer__` hook copied to `bytes` with a temporary released view.
 - **SQLite `expected_rows`:** `None` or exact `list` / `tuple` of rows. Each cell must be `None`, exact `bool`, `int`, `float`, `str`, `bytes`, exact `bytearray` copied to `bytes`, or 1-dimensional C-contiguous unsigned-byte `memoryview` copied to `bytes`.
-- **Unsynchronized raw mutable submissions:** checked with a double-snapshot stability pass using strict type-aware equality. Any change during capture refuses the submission.
+- **Unsynchronized raw mutable submissions and `freeze_verify_submission`:** checked with a double-snapshot stability pass using strict type-aware equality. Any change during capture refuses the submission.
+- **Nesting depth bound:** capture enforces an explicit nesting depth bound (500 levels) and converts any `RecursionError` into a journaled refusal (`verify call -` plus `verify Unverified`).
+- **Read-time boundary errors:** SQLite integer overflows (`OverflowError`) and invalid null/type arguments (`TypeError`, `ValueError`) in local SQLite or local file read-back return a journaled `Unverified` verdict rather than raising an uncaught exception.
 
 ### Refused forms (always Unverified, separate from false verdicts)
 
 A capture refusal is not a verdict against the agent's claim. Every refusal returns `Unverified` with `what_read = "no read attempted"`, `card["claim"] = None`, no Pause, and a stable call-row identifier `"verify call -"`. Verify never reads `idempotency_key` from the original dict after a failed capture.
 
-The twelve round-3 refusal categories stay refused:
+The round-3 refused forms stay refused:
 
 1. `OrderedDict` (and other `dict` subclasses) as claim or container.
 2. `list` subclasses.
-3. `tuple` subclasses.
+3. `tuple` subclasses (including `collections.namedtuple`).
 4. `str` subclasses.
-5. `int` subclasses.
+5. `int` subclasses (including `enum.IntEnum`).
 6. `float` subclasses.
 7. `MappingProxyType`.
 8. `collections.deque`.
 9. `range`.
 10. `set`.
-11. `pathlib.Path`.
+11. `pathlib.Path` (in local-file and SQLite path fields).
 12. `decimal.Decimal`.
+13. `sqlite3.Row`.
+14. `datetime.date`.
+15. `collections.UserList`.
 
 Additional round-4 refusals:
 
@@ -189,6 +194,18 @@ Additional round-4 refusals:
   captured claim must match the original SQLite execution, and an
   uncapturable input must stay Unverified rather than become a false
   verdict.
+- 2026-12-26, align `freeze_verify_submission` with raw double-snapshot
+  stability, bound capture nesting explicitly, and guard read-time
+  overflow and null-argument errors. Choice: run the same double-snapshot
+  check inside `freeze_verify_submission` without changing caller
+  signatures, cap capture nesting at 500 levels with iterative strict
+  equality, and catch `OverflowError`, `TypeError`, and `ValueError` in
+  local SQLite and file read-back so both journal rows are written with
+  verdict Unverified. Rejected: requiring a mandatory lock argument on
+  `freeze_verify_submission`, because that changes what existing callers
+  must pass while locked controls already pass unchanged. Why: the freeze
+  path must not be weaker than the raw path, and no boundary input may
+  leave an uncaught crash or an orphaned `verify call` row.
 
 ## What is still open
 
