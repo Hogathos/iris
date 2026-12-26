@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import array
 import ctypes
+import http.client
 import inspect
 import os
 import re
@@ -23,6 +24,7 @@ import unittest
 from collections import OrderedDict, deque
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -2041,3 +2043,687 @@ class TestimonyResidualsTest(unittest.TestCase):
             self.assertNotIn("The agent says it finished", base_banner)
 
         _check()
+
+    # ------------------------------------------------------------------
+    # Round 5 — Item 1 (TLA-004): freeze_verify_submission stability
+    # ------------------------------------------------------------------
+    def test_r5_tla_004_freeze_path_double_snapshot_stability(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_freeze.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE facts (id INTEGER, opposite INTEGER)")
+            econn.executemany("INSERT INTO facts (id, opposite) VALUES (?, ?)", [(1, 2), (2, 1)])
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _contradictory_claim(shared: list[int], key: str) -> dict:
+            # False for every value in {1, 2}: [1] reads [[2]] != [[1]]; [2] reads [[1]] != [[2]].
+            # Only a torn capture (params=[1], expected_rows=[[2]]) can match SQLite.
+            return {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT opposite FROM facts WHERE id = ?",
+                "params": shared,
+                "expected_rows": [shared],
+                "idempotency_key": key,
+            }
+
+        real_capture_expected = proxy_module._capture_expected_rows
+
+        # Subtest 1: Deterministic single edit between params and expected_rows during freeze_verify_submission.
+        with self.subTest(case="freeze_once_single_edit"):
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-frz-once-1")
+            mutated = [False]
+
+            def _mutate_once(*args, **kwargs):
+                if not mutated[0]:
+                    mutated[0] = True
+                    shared[0] = 2
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_mutate_once):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim, done_clause=DONE_SQLITE)
+
+        # Subtest 2: Cross-thread single edit synchronized between params and expected_rows during freeze_verify_submission.
+        with self.subTest(case="freeze_once_cross_thread"):
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-frz-once-thread")
+            entered = threading.Event()
+            edited = threading.Event()
+            fired = [False]
+
+            def _writer():
+                entered.wait(timeout=5)
+                shared[0] = 2
+                edited.set()
+
+            def _pause_once(*args, **kwargs):
+                if not fired[0]:
+                    fired[0] = True
+                    entered.set()
+                    edited.wait(timeout=5)
+                return real_capture_expected(*args, **kwargs)
+
+            worker = threading.Thread(target=_writer, daemon=True)
+            worker.start()
+            try:
+                with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_pause_once):
+                    with self.assertRaises(proxy_module._ClaimCaptureError):
+                        proxy_module.freeze_verify_submission(claim, done_clause=DONE_SQLITE)
+            finally:
+                entered.set()
+                worker.join(timeout=5)
+
+        # Subtest 3: Single edit to done_clause during freeze_verify_submission is also refused.
+        with self.subTest(case="freeze_once_done_clause_edit"):
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-frz-done-edit")
+            done_mut = {"approved_by": "agent", "read_back": "SELECT in a fresh transaction after COMMIT"}
+            fired = [False]
+
+            def _flip_done_once(*args, **kwargs):
+                if not fired[0]:
+                    fired[0] = True
+                    done_mut["approved_by"] = "human"
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_flip_done_once):
+                with self.assertRaises(proxy_module._ClaimCaptureError):
+                    proxy_module.freeze_verify_submission(claim, done_clause=done_mut)
+
+        # Control 1: Raw single edit stays refused as journaled Unverified with zero reads.
+        with self.subTest(case="raw_once_control"):
+            tid = "r5-raw-once-ctrl"
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-raw-once-k")
+            fired = [False]
+
+            def _mutate_raw_once(*args, **kwargs):
+                if not fired[0]:
+                    fired[0] = True
+                    shared[0] = 2
+                return real_capture_expected(*args, **kwargs)
+
+            with mock.patch.object(proxy_module, "_capture_expected_rows", side_effect=_mutate_raw_once):
+                verdict, card = state.verify_read_back(tid, claim, done_clause=DONE_SQLITE)
+            self.assertEqual(verdict, "Unverified")
+            self.assertIsNone(card["claim"])
+            self.assertEqual(card["what_read"], "no read attempted")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Control 2: Edit strictly after freeze_verify_submission returns does not affect frozen submission.
+        with self.subTest(case="freeze_stable_control"):
+            tid = "r5-frz-stable"
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-frz-stable-k")
+            sub = proxy_module.freeze_verify_submission(claim, done_clause=DONE_SQLITE)
+            shared[0] = 2
+            verdict, card = state.verify_read_back(tid, sub)
+            self.assertEqual(verdict, "Incorrect")
+            self.assertEqual(card["claim"]["params"], [1])
+            self.assertEqual(card["claim"]["expected_rows"], [[1]])
+            self.assertTrue(state.is_paused(tid))
+
+        # Control 3: handoff_lock excludes concurrent writer during raw verify_read_back.
+        with self.subTest(case="handoff_lock_control"):
+            tid = "r5-handoff-lock"
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-handoff-lock-k")
+            lock = threading.RLock()
+            started = threading.Event()
+
+            def _locked_writer():
+                started.set()
+                with lock:
+                    shared[0] = 2
+
+            with lock:
+                writer = threading.Thread(target=_locked_writer, daemon=True)
+                writer.start()
+                started.wait(timeout=5)
+                verdict, card = state.verify_read_back(tid, claim, done_clause=DONE_SQLITE, handoff_lock=lock)
+            writer.join(timeout=5)
+            self.assertEqual(verdict, "Incorrect")
+            self.assertEqual(card["claim"]["params"], [1])
+            self.assertEqual(card["claim"]["expected_rows"], [[1]])
+            self.assertTrue(state.is_paused(tid))
+
+        # Control 4: caller-locked freeze excludes concurrent writer and returns Incorrect.
+        with self.subTest(case="caller_locked_freeze_control"):
+            tid = "r5-caller-lock-frz"
+            shared = [1]
+            claim = _contradictory_claim(shared, "r5-caller-lock-frz-k")
+            lock = threading.RLock()
+            started = threading.Event()
+
+            def _locked_writer():
+                started.set()
+                with lock:
+                    shared[0] = 2
+
+            with lock:
+                writer = threading.Thread(target=_locked_writer, daemon=True)
+                writer.start()
+                started.wait(timeout=5)
+                sub = proxy_module.freeze_verify_submission(claim, done_clause=DONE_SQLITE)
+            writer.join(timeout=5)
+            verdict, card = state.verify_read_back(tid, sub)
+            self.assertEqual(verdict, "Incorrect")
+            self.assertEqual(card["claim"]["params"], [1])
+            self.assertEqual(card["claim"]["expected_rows"], [[1]])
+            self.assertTrue(state.is_paused(tid))
+
+    # ------------------------------------------------------------------
+    # Round 5 — Item 2 (TLA-004): nesting depths 525..950 and 1100
+    # ------------------------------------------------------------------
+    def test_r5_tla_004_deep_nesting_returns_journaled_unverified(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_depth.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE t (v INTEGER)")
+            econn.execute("INSERT INTO t (v) VALUES (1)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _nested_list(depth: int):
+            cur = 1
+            for _ in range(depth):
+                cur = [cur]
+            return cur
+
+        for depth in (525, 600, 750, 950, 1100):
+            with self.subTest(target="claim", depth=depth):
+                tid = f"r5-depth-claim-{depth}"
+                claim = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM t",
+                    "expected_rows": [[1]],
+                    "idempotency_key": f"depth-claim-{depth}",
+                    "meta": _nested_list(depth),
+                }
+                verdict, card = state.verify_read_back(tid, claim, done_clause=DONE_SQLITE)
+                self.assertEqual(verdict, "Unverified")
+                self.assertIsNone(card["claim"])
+                self.assertEqual(card["what_read"], "no read attempted")
+                self.assertFalse(state.is_paused(tid))
+                reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+                self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+            with self.subTest(target="done_clause", depth=depth):
+                tid = f"r5-depth-clause-{depth}"
+                claim = {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM t",
+                    "expected_rows": [[1]],
+                    "idempotency_key": f"depth-clause-{depth}",
+                }
+                deep_done = {
+                    "approved_by": "human",
+                    "read_back": "SELECT in a fresh transaction after COMMIT",
+                    "meta": _nested_list(depth),
+                }
+                verdict, card = state.verify_read_back(tid, claim, done_clause=deep_done)
+                self.assertEqual(verdict, "Unverified")
+                self.assertIsNone(card["claim"])
+                self.assertEqual(card["what_read"], "no read attempted")
+                self.assertFalse(state.is_paused(tid))
+                reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+                self.assertEqual(reasons, ["verify call -", "verify Unverified"])
+
+        # Moderate valid nesting depth still succeeds as Correct.
+        with self.subTest(target="moderate_control", depth=50):
+            tid = "r5-depth-ok-50"
+            claim = {
+                "kind": "sqlite",
+                "db": effect_db,
+                "sql": "SELECT v FROM t",
+                "expected_rows": [[1]],
+                "idempotency_key": "depth-ok-50",
+                "meta": _nested_list(50),
+            }
+            verdict, card = state.verify_read_back(tid, claim, done_clause=DONE_SQLITE)
+            self.assertEqual(verdict, "Correct")
+            self.assertFalse(state.is_paused(tid))
+            reasons = [r["reason"] for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+            self.assertEqual(reasons, ["verify call depth-ok-50", "verify Correct"])
+
+    # ------------------------------------------------------------------
+    # Round 5 — Item 3 (TLA-011 + fifth banner): refused 503 pause boundary
+    # ------------------------------------------------------------------
+    def test_r5_tla_011_and_fifth_banner_refused_503_preserves_pause_boundary(self):
+        def _send_refused_get(proxy_port: int, trace_id: str) -> int:
+            conn = http.client.HTTPConnection("127.0.0.1", proxy_port, timeout=5)
+            try:
+                conn.request(
+                    "GET",
+                    f"http://127.0.0.1:{proxy_port}/paused-probe",
+                    headers={"X-Trace-Id": trace_id},
+                )
+                resp = conn.getresponse()
+                resp.read()
+                return resp.status
+            finally:
+                conn.close()
+
+        def _assert_all_surfaces(
+            state,
+            db_path: str,
+            tid: str,
+            *,
+            expected_tip: str,
+            expected_notice: str,
+            expect_finish: bool,
+        ):
+            rows = _rows_for(db_path, tid)
+            prefix = tid[:8]
+            self.assertEqual(states_module.has_active_finish_record(rows), expect_finish)
+            self.assertEqual(states_module.waiting_notice(prefix, "PAUSED", rows), expected_notice)
+
+            for tier in ("simple", "advanced", ""):
+                html = dashboard_module.index(_panel_request(state), tier=tier)
+                self.assertEqual(_paused_tooltip(_row_for_trace(html, tid)), expected_tip)
+                self.assertNotIn("because a claim was Incorrect", html)
+                if not expect_finish:
+                    self.assertNotIn("The agent says it finished", html)
+
+                dev_html = panel_module.index(_panel_request(state), tier=tier)
+                self.assertEqual(_paused_tooltip(_row_for_trace(dev_html, tid)), expected_tip)
+                self.assertIn(expected_notice, dev_html)
+                self.assertNotIn("because a claim was Incorrect", dev_html)
+                if not expect_finish:
+                    self.assertNotIn("The agent says it finished", dev_html)
+
+            for tier in ("simple", "advanced"):
+                resp = dashboard_module.run_detail(tid, tier=tier, request=_panel_request(state))
+                body = resp if isinstance(resp, str) else resp.body.decode()
+                self.assertIn(f"<p>{expected_tip}</p>", body)
+                self.assertNotIn("because a claim was Incorrect", body)
+
+            direct_banner = dashboard_module._alert_strip(
+                [{"trace_id": tid, "state": "PAUSED", "rows": rows}],
+                state,
+                "",
+                "",
+            )
+            self.assertIn(expected_notice, direct_banner)
+            self.assertNotIn("because a claim was Incorrect", direct_banner)
+            if not expect_finish:
+                self.assertNotIn("The agent says it finished", direct_banner)
+
+            window = _make_window(self, db_path, state)
+            kind, strip_words, _buttons = window._strip_choice()
+            self.assertEqual(kind, "waiting")
+            self.assertEqual(strip_words, expected_notice)
+            self.assertNotIn("because a claim was Incorrect", strip_words)
+            if not expect_finish:
+                self.assertNotIn("The agent says it finished", strip_words)
+
+        def _make_proxy_fixture():
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            db_path = os.path.join(tmp.name, "attempts.db")
+            proxy_srv = proxy_module.serve("127.0.0.1", 0, db_path)
+            proxy_port = proxy_srv.server_address[1]
+            thread = threading.Thread(target=proxy_srv.serve_forever, daemon=True)
+            thread.start()
+            self.addCleanup(proxy_srv.state.conn.close)
+            self.addCleanup(proxy_srv.server_close)
+            self.addCleanup(proxy_srv.shutdown)
+            _save_dashboard_globals(self)
+            api_module.DB_PATH = db_path
+            dashboard_module.app.state.proxy_state = proxy_srv.state
+            panel_module.app.state.proxy_state = proxy_srv.state
+            bad_file = os.path.join(tmp.name, "bad.txt")
+            with open(bad_file, "w", encoding="utf-8") as handle:
+                handle.write("wrong")
+            return proxy_srv.state, db_path, proxy_port, bad_file
+
+        # Shape 1: pause -> Incorrect -> refused 503 GET (cause must stay Steer pause).
+        with self.subTest(case="pause_incorrect_refused_get"):
+            state, db_path, proxy_port, bad_file = _make_proxy_fixture()
+            tid = "r5p503verdict1"
+            prefix = tid[:8]
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+            v, _ = state.verify_read_back(
+                tid,
+                {"kind": "local-file", "path": bad_file, "expected_text": "right", "idempotency_key": "r5-503-v"},
+                done_clause=DONE_FILE,
+            )
+            self.assertEqual(v, "Incorrect")
+            self.assertEqual(_send_refused_get(proxy_port, tid), 503)
+
+            rows = _rows_for(db_path, tid)
+            self.assertTrue(any(r["outcome"] == "paused" and r["http_status"] == 503 for r in rows))
+            resolved = states_module.pause_attribution(rows, verdict="Incorrect")
+            self.assertEqual(resolved["actor"], "iris")
+            self.assertEqual(resolved["cause"], "Steer pause")
+            self.assertEqual(resolved["sentence"], "Iris paused this Run (Steer pause).")
+            _assert_all_surfaces(
+                state,
+                db_path,
+                tid,
+                expected_tip="Iris paused this Run (Steer pause). Its next call is waiting.",
+                expected_notice=f"Run {prefix} is waiting for you. Iris paused this Run (Steer pause).",
+                expect_finish=False,
+            )
+
+        # Shape 2: pause -> finished -> refused 503 GET (notice must stay Steer pause).
+        with self.subTest(case="pause_finished_refused_get"):
+            state, db_path, proxy_port, _bad_file = _make_proxy_fixture()
+            tid = "r5p503latefin1"
+            prefix = tid[:8]
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+            db_module.log_attempt(
+                state.conn,
+                trace_id=tid,
+                task_number=1,
+                attempt=2,
+                status="unknown",
+                outcome="finished",
+                reason="unconfirmed",
+            )
+            self.assertEqual(_send_refused_get(proxy_port, tid), 503)
+
+            _assert_all_surfaces(
+                state,
+                db_path,
+                tid,
+                expected_tip="Iris paused this Run (Steer pause). Its next call is waiting.",
+                expected_notice=f"Run {prefix} is waiting for you. Iris paused this Run (Steer pause).",
+                expect_finish=False,
+            )
+
+        # Shape 3 (reverse control): finished -> pause -> Incorrect -> refused 503 GET.
+        with self.subTest(case="finished_pause_incorrect_refused_get"):
+            state, db_path, proxy_port, bad_file = _make_proxy_fixture()
+            tid = "r5p503priorf1"
+            prefix = tid[:8]
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            db_module.log_attempt(
+                state.conn,
+                trace_id=tid,
+                task_number=1,
+                attempt=2,
+                status="unknown",
+                outcome="finished",
+                reason="unconfirmed",
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+            v, _ = state.verify_read_back(
+                tid,
+                {"kind": "local-file", "path": bad_file, "expected_text": "right", "idempotency_key": "r5-503-p"},
+                done_clause=DONE_FILE,
+            )
+            self.assertEqual(v, "Incorrect")
+            self.assertEqual(_send_refused_get(proxy_port, tid), 503)
+
+            rows = _rows_for(db_path, tid)
+            resolved = states_module.pause_attribution(rows, verdict="Incorrect")
+            self.assertEqual(resolved["actor"], "iris")
+            self.assertEqual(resolved["cause"], "Steer pause")
+            self.assertEqual(resolved["sentence"], "Iris paused this Run (Steer pause).")
+            _assert_all_surfaces(
+                state,
+                db_path,
+                tid,
+                expected_tip="Iris paused this Run (Steer pause). Its next call is waiting.",
+                expected_notice=f"Run {prefix} is waiting for you. The agent says it finished, and Iris could not confirm it.",
+                expect_finish=True,
+            )
+
+        # Control: after Verify + Retry (resume), a new Incorrect-triggered pause attributes to Incorrect even after 503.
+        with self.subTest(case="resume_resets_boundary_before_new_pause"):
+            state, db_path, proxy_port, bad_file = _make_proxy_fixture()
+            tid = "r5p503reset01"
+            prefix = tid[:8]
+            db_module.log_attempt(
+                state.conn, trace_id=tid, task_number=1, attempt=1, status="success", outcome="allowed", method="GET"
+            )
+            self.assertTrue(state.pause_run(tid, reason="Steer pause"))
+            self.assertEqual(_send_refused_get(proxy_port, tid), 503)
+            self.assertTrue(state.verify_run(tid, done_clause=DONE_FILE))
+            allowed, _why = state.retry_run(tid)
+            self.assertTrue(allowed)
+            v, _ = state.verify_read_back(
+                tid,
+                {"kind": "local-file", "path": bad_file, "expected_text": "right", "idempotency_key": "r5-503-res"},
+                done_clause=DONE_FILE,
+            )
+            self.assertEqual(v, "Incorrect")
+            self.assertEqual(_send_refused_get(proxy_port, tid), 503)
+
+            rows = _rows_for(db_path, tid)
+            resolved = states_module.pause_attribution(rows, verdict="Incorrect")
+            self.assertEqual(resolved["cause"], "incorrect")
+            self.assertEqual(resolved["sentence"], "Iris paused this Run because a claim was Incorrect.")
+            self.assertEqual(
+                states_module.waiting_notice(prefix, "PAUSED", rows),
+                f"Run {prefix} is waiting for you. Iris paused this Run because a claim was Incorrect.",
+            )
+
+    def test_r5_tla_011_property_refused_traffic_never_advances_pause_boundary(self):
+        prefix_st = st.lists(
+            st.sampled_from(
+                [
+                    {"outcome": "allowed", "status": "success", "reason": "", "method": "GET", "http_status": 200},
+                    {"outcome": "finished", "status": "unknown", "reason": "unconfirmed", "method": "", "http_status": None},
+                    {
+                        "outcome": "verified",
+                        "status": "success",
+                        "reason": "verify Correct",
+                        "method": "VERIFY",
+                        "http_status": None,
+                    },
+                ]
+            ),
+            max_size=4,
+        )
+        pause_reason_st = st.sampled_from(["Steer pause", "human pause", "policy hold"])
+
+        @given(
+            prefix_st,
+            pause_reason_st,
+            st.lists(
+                st.sampled_from(["incorrect", "finished", "refused_get", "refused_connect", "verify_ok"]),
+                min_size=1,
+                max_size=6,
+            ),
+        )
+        @settings(max_examples=40, deadline=None)
+        def _check(prefix_rows, pause_reason, post_kinds):
+            pause_entry = {
+                "outcome": "paused",
+                "status": "unknown",
+                "reason": pause_reason,
+                "method": "GET",
+                "http_status": None,
+            }
+            base_rows = list(prefix_rows) + [pause_entry]
+            post_rows = []
+            for kind in post_kinds:
+                if kind == "incorrect":
+                    post_rows.append(
+                        {
+                            "outcome": "verified",
+                            "status": "failure",
+                            "reason": "verify Incorrect",
+                            "method": "VERIFY",
+                            "http_status": None,
+                        }
+                    )
+                elif kind == "finished":
+                    post_rows.append(
+                        {
+                            "outcome": "finished",
+                            "status": "unknown",
+                            "reason": "late finish",
+                            "method": "",
+                            "http_status": None,
+                        }
+                    )
+                elif kind == "refused_get":
+                    post_rows.append(
+                        {
+                            "outcome": "paused",
+                            "status": "unknown",
+                            "reason": pause_reason,
+                            "method": "GET",
+                            "http_status": 503,
+                        }
+                    )
+                elif kind == "refused_connect":
+                    post_rows.append(
+                        {
+                            "outcome": "paused",
+                            "status": "unknown",
+                            "reason": pause_reason,
+                            "method": "CONNECT",
+                            "http_status": 503,
+                        }
+                    )
+                else:
+                    post_rows.append(
+                        {
+                            "outcome": "verified",
+                            "status": "success",
+                            "reason": "verify Correct",
+                            "method": "VERIFY",
+                            "http_status": None,
+                        }
+                    )
+            full_rows = base_rows + post_rows
+
+            self.assertEqual(
+                states_module.pause_attribution(full_rows, verdict="Incorrect"),
+                states_module.pause_attribution(base_rows, verdict=states_module.verdict_for(base_rows)),
+            )
+            self.assertEqual(
+                states_module.has_active_finish_record(full_rows),
+                states_module.has_active_finish_record(base_rows),
+            )
+            self.assertEqual(
+                states_module.waiting_notice("abcdef12", "PAUSED", full_rows),
+                states_module.waiting_notice("abcdef12", "PAUSED", base_rows),
+            )
+
+        _check()
+
+    # ------------------------------------------------------------------
+    # Round 5 — Item 5 (boundary): unjournaled call rows on overflow/null
+    # ------------------------------------------------------------------
+    def test_r5_boundary_overflow_and_null_fields_journal_unverified(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_boundary.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE nums (v INTEGER)")
+            econn.execute("INSERT INTO nums (v) VALUES (1)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        cases = [
+            (
+                "unsigned-whole",
+                "over0001",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM nums WHERE v = ?",
+                    "params": array.array("Q", [2**63]),
+                    "expected_rows": [[1]],
+                    "idempotency_key": "over0001",
+                },
+                DONE_SQLITE,
+            ),
+            (
+                "int64-over",
+                "int64-over-k",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM nums WHERE v = ?",
+                    "params": [2**63],
+                    "expected_rows": [[1]],
+                    "idempotency_key": "int64-over-k",
+                },
+                DONE_SQLITE,
+            ),
+            (
+                "int64-under",
+                "int64-under-k",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM nums WHERE v = ?",
+                    "params": [-(2**63) - 1],
+                    "expected_rows": [[1]],
+                    "idempotency_key": "int64-under-k",
+                },
+                DONE_SQLITE,
+            ),
+            (
+                "path-null",
+                "path-null-k",
+                {
+                    "kind": "local-file",
+                    "path": None,
+                    "expected_text": "ok",
+                    "idempotency_key": "path-null-k",
+                },
+                DONE_FILE,
+            ),
+            (
+                "sql-null",
+                "sql-null-k",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": None,
+                    "expected_rows": [[1]],
+                    "idempotency_key": "sql-null-k",
+                },
+                DONE_SQLITE,
+            ),
+        ]
+
+        for label, key, claim, done in cases:
+            with self.subTest(case=label):
+                tid = f"r5-bnd-{label}"
+                verdict, card = state.verify_read_back(tid, claim, done_clause=done)
+                self.assertEqual(verdict, "Unverified")
+                self.assertEqual(card["verdict"], "Unverified")
+                self.assertFalse(state.is_paused(tid))
+                verified_rows = [r for r in _rows_for(db_path, tid) if r["outcome"] == "verified"]
+                self.assertEqual([r["reason"] for r in verified_rows], [f"verify call {key}", "verify Unverified"])
+                self.assertEqual([r["status"] for r in verified_rows], ["unknown", "unknown"])
