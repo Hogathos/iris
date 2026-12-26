@@ -3561,3 +3561,318 @@ class TestimonyResidualsTest(unittest.TestCase):
             self.assertEqual(verdict, want)
 
         _check()
+
+    # ------------------------------------------------------------------
+    # Round 5 — Local file read-back narrow repair: representation-aligned comparison
+    # ------------------------------------------------------------------
+    def test_r5_readback_file_representation_aligned_comparison(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        def _write_raw(name: str, data: bytes) -> str:
+            path = os.path.join(tmp.name, name)
+            with open(path, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            return path
+
+        def _run_both_paths(tag: str, claim: dict, expected_verdict: str) -> tuple[dict, dict]:
+            raw_tid = f"r5-rf-raw-{tag}"
+            raw_claim = dict(claim, idempotency_key=f"k-rf-raw-{tag}")
+            v_raw, c_raw = state.verify_read_back(raw_tid, raw_claim, done_clause=DONE_FILE)
+            self.assertEqual(v_raw, expected_verdict)
+            self.assertEqual(c_raw["verdict"], expected_verdict)
+            self.assertEqual(state.is_paused(raw_tid), expected_verdict == "Incorrect")
+            raw_reasons = [r["reason"] for r in _rows_for(db_path, raw_tid) if r["outcome"] == "verified"]
+            self.assertEqual(raw_reasons, [f"verify call k-rf-raw-{tag}", f"verify {expected_verdict}"])
+
+            frozen_tid = f"r5-rf-frz-{tag}"
+            frozen_claim = dict(claim, idempotency_key=f"k-rf-frz-{tag}")
+            submission = proxy_module.freeze_verify_submission(frozen_claim, done_clause=DONE_FILE)
+            v_frz, c_frz = state.verify_read_back(frozen_tid, submission)
+            self.assertEqual(v_frz, expected_verdict)
+            self.assertEqual(c_frz["verdict"], expected_verdict)
+            self.assertEqual(state.is_paused(frozen_tid), expected_verdict == "Incorrect")
+            frz_reasons = [r["reason"] for r in _rows_for(db_path, frozen_tid) if r["outcome"] == "verified"]
+            self.assertEqual(frz_reasons, [f"verify call k-rf-frz-{tag}", f"verify {expected_verdict}"])
+            return c_raw, c_frz
+
+        plain_bytes = b"alpha\nbeta\n"
+        plain_path = _write_raw("plain.txt", plain_bytes)
+        utf8_text = "caf\u00e9\nline-two"
+        utf8_path = _write_raw("utf8.txt", utf8_text.encode("utf-8"))
+        crlf_path = _write_raw("crlf.txt", b"line1\r\nline2\r\n")
+        cr_path = _write_raw("cr.txt", b"line1\rline2\r")
+        bad_utf8_bytes = b"\x80\xff\xfe\r\nraw-bytes"
+        bad_utf8_path = _write_raw("invalid_utf8.bin", bad_utf8_bytes)
+        missing_path = os.path.join(tmp.name, "does_not_exist.txt")
+
+        # 1. bytes expected_text compares byte for byte.
+        with self.subTest(case="bytes_exact_match_returns_correct"):
+            c_raw, c_frz = _run_both_paths(
+                "bytes-match",
+                {"kind": "local-file", "path": plain_path, "expected_text": plain_bytes},
+                "Correct",
+            )
+            self.assertEqual(c_raw["why"], "file text matched the claim")
+            self.assertEqual(c_frz["why"], "file text matched the claim")
+
+        with self.subTest(case="bytes_mismatch_returns_incorrect"):
+            c_raw, c_frz = _run_both_paths(
+                "bytes-mismatch",
+                {"kind": "local-file", "path": plain_path, "expected_text": b"alpha\r\nbeta\r\n"},
+                "Incorrect",
+            )
+            self.assertEqual(c_raw["why"], "file text contradicted the claim")
+            self.assertEqual(c_frz["why"], "file text contradicted the claim")
+
+        # 2. No silent newline translation: CRLF and CR files vs LF str must not be Correct; exact CRLF/CR str is Correct.
+        with self.subTest(case="crlf_file_vs_lf_str_is_incorrect"):
+            c_raw, c_frz = _run_both_paths(
+                "crlf-vs-lf",
+                {"kind": "local-file", "path": crlf_path, "expected_text": "line1\nline2\n"},
+                "Incorrect",
+            )
+            self.assertEqual(c_raw["why"], "file text contradicted the claim")
+            self.assertEqual(c_frz["why"], "file text contradicted the claim")
+
+        with self.subTest(case="crlf_file_vs_crlf_str_returns_correct"):
+            _run_both_paths(
+                "crlf-vs-crlf",
+                {"kind": "local-file", "path": crlf_path, "expected_text": "line1\r\nline2\r\n"},
+                "Correct",
+            )
+
+        with self.subTest(case="cr_only_file_vs_lf_str_is_incorrect"):
+            _run_both_paths(
+                "cr-vs-lf",
+                {"kind": "local-file", "path": cr_path, "expected_text": "line1\nline2\n"},
+                "Incorrect",
+            )
+
+        with self.subTest(case="cr_only_file_vs_cr_only_str_returns_correct"):
+            _run_both_paths(
+                "cr-vs-cr",
+                {"kind": "local-file", "path": cr_path, "expected_text": "line1\rline2\r"},
+                "Correct",
+            )
+
+        # 3. Ordinary str expected_text matching UTF-8 file content returns Correct; mismatching returns Incorrect.
+        with self.subTest(case="ordinary_str_match_returns_correct"):
+            _run_both_paths(
+                "str-match-ascii",
+                {"kind": "local-file", "path": plain_path, "expected_text": "alpha\nbeta\n"},
+                "Correct",
+            )
+            _run_both_paths(
+                "str-match-utf8",
+                {"kind": "local-file", "path": utf8_path, "expected_text": utf8_text},
+                "Correct",
+            )
+
+        with self.subTest(case="ordinary_str_mismatch_returns_incorrect"):
+            _run_both_paths(
+                "str-mismatch",
+                {"kind": "local-file", "path": plain_path, "expected_text": "alpha\ngamma\n"},
+                "Incorrect",
+            )
+
+        # 4. Invalid UTF-8 bytes on disk: str expectation returns Unverified; exact bytes returns Correct; wrong bytes Incorrect.
+        with self.subTest(case="invalid_utf8_vs_str_returns_unverified"):
+            c_raw, c_frz = _run_both_paths(
+                "bad-utf8-str",
+                {"kind": "local-file", "path": bad_utf8_path, "expected_text": "anything"},
+                "Unverified",
+            )
+            self.assertEqual(c_raw["why"], "file could not be read")
+            self.assertEqual(c_frz["why"], "file could not be read")
+
+        with self.subTest(case="invalid_utf8_vs_exact_bytes_returns_correct"):
+            _run_both_paths(
+                "bad-utf8-bytes-match",
+                {"kind": "local-file", "path": bad_utf8_path, "expected_text": bad_utf8_bytes},
+                "Correct",
+            )
+
+        with self.subTest(case="invalid_utf8_vs_wrong_bytes_returns_incorrect"):
+            _run_both_paths(
+                "bad-utf8-bytes-mismatch",
+                {"kind": "local-file", "path": bad_utf8_path, "expected_text": b"\x80\xff"},
+                "Incorrect",
+            )
+
+        # 5. None and non-text scalar expectations (int, float, bool) return Unverified, never Incorrect.
+        scalar_cases: list[tuple[str, dict]] = [
+            ("none", {"kind": "local-file", "path": plain_path, "expected_text": None}),
+            ("omitted", {"kind": "local-file", "path": plain_path}),
+            ("int-zero", {"kind": "local-file", "path": plain_path, "expected_text": 0}),
+            ("int-nonzero", {"kind": "local-file", "path": plain_path, "expected_text": 42}),
+            ("float-zero", {"kind": "local-file", "path": plain_path, "expected_text": 0.0}),
+            ("float-val", {"kind": "local-file", "path": plain_path, "expected_text": 3.14}),
+            ("bool-true", {"kind": "local-file", "path": plain_path, "expected_text": True}),
+            ("bool-false", {"kind": "local-file", "path": plain_path, "expected_text": False}),
+            ("none-missing-file", {"kind": "local-file", "path": missing_path, "expected_text": None}),
+            ("int-missing-file", {"kind": "local-file", "path": missing_path, "expected_text": 1}),
+        ]
+        for label, claim in scalar_cases:
+            with self.subTest(case=f"malformed_expected_{label}"):
+                c_raw, c_frz = _run_both_paths(f"scalar-{label}", claim, "Unverified")
+                self.assertNotEqual(c_raw["why"], "file text contradicted the claim")
+                self.assertNotEqual(c_frz["why"], "file text contradicted the claim")
+
+        # 6. Missing file with valid str or bytes expectation stays Incorrect.
+        with self.subTest(case="missing_file_returns_incorrect"):
+            c_raw_s, c_frz_s = _run_both_paths(
+                "missing-str",
+                {"kind": "local-file", "path": missing_path, "expected_text": "present"},
+                "Incorrect",
+            )
+            self.assertEqual(c_raw_s["why"], "file does not exist")
+            self.assertEqual(c_frz_s["why"], "file does not exist")
+
+            c_raw_b, c_frz_b = _run_both_paths(
+                "missing-bytes",
+                {"kind": "local-file", "path": missing_path, "expected_text": b"present"},
+                "Incorrect",
+            )
+            self.assertEqual(c_raw_b["why"], "file does not exist")
+            self.assertEqual(c_frz_b["why"], "file does not exist")
+
+    def test_r5_readback_file_snapshot_preserves_disk_content_without_newline_translation(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        crlf_path = os.path.join(tmp.name, "snap_crlf.txt")
+        with open(crlf_path, "wb") as handle:
+            handle.write(b"alpha\r\nbeta\r\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        bin_path = os.path.join(tmp.name, "snap_bin.bin")
+        raw_bin = b"\x80\xff\r\nend"
+        with open(bin_path, "wb") as handle:
+            handle.write(raw_bin)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+        claim_str_match = {
+            "kind": "local-file",
+            "path": crlf_path,
+            "expected_text": "alpha\r\nbeta\r\n",
+            "idempotency_key": "snap-crlf-match",
+        }
+        with state._capture_local_file_snapshot(claim_str_match) as captured:
+            verdict, _card = state.verify_read_back("r5-rf-snap-1", claim_str_match, done_clause=DONE_FILE)
+        self.assertEqual(verdict, "Correct")
+        self.assertEqual(captured, ["alpha\r\nbeta\r\n"])
+
+        claim_str_mismatch = {
+            "kind": "local-file",
+            "path": crlf_path,
+            "expected_text": "alpha\nbeta\n",
+            "idempotency_key": "snap-crlf-mismatch",
+        }
+        with state._capture_local_file_snapshot(claim_str_mismatch) as captured:
+            verdict, _card = state.verify_read_back("r5-rf-snap-2", claim_str_mismatch, done_clause=DONE_FILE)
+        self.assertEqual(verdict, "Incorrect")
+        self.assertEqual(captured, ["alpha\r\nbeta\r\n"])
+
+        claim_bytes = {
+            "kind": "local-file",
+            "path": bin_path,
+            "expected_text": raw_bin,
+            "idempotency_key": "snap-bytes-match",
+        }
+        with state._capture_local_file_snapshot(claim_bytes) as captured:
+            verdict, _card = state.verify_read_back("r5-rf-snap-3", claim_bytes, done_clause=DONE_FILE)
+        self.assertEqual(verdict, "Correct")
+        self.assertEqual(captured, [raw_bin])
+
+    def test_r5_readback_file_property_representation_aligned_oracle(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        def _oracle(disk_bytes: bytes, expected) -> str:
+            if type(expected) is bytes:
+                return "Correct" if disk_bytes == expected else "Incorrect"
+            if type(expected) is str:
+                try:
+                    decoded = disk_bytes.decode("utf-8")
+                except UnicodeDecodeError:
+                    return "Unverified"
+                return "Correct" if decoded == expected else "Incorrect"
+            return "Unverified"
+
+        disk_bytes_st = st.one_of(
+            st.sampled_from([b"", b"a\r\nb", b"a\nb", b"a\rb", b"\x80\xff", b"\xfe\r\n"]),
+            st.binary(max_size=16),
+            st.text(max_size=16).map(lambda s: s.encode("utf-8")),
+        )
+        mode_st = st.sampled_from(["exact_bytes", "diff_bytes", "exact_str", "lf_norm_str", "scalar"])
+        scalar_st = st.one_of(
+            st.none(),
+            st.booleans(),
+            st.integers(min_value=-10, max_value=10),
+            st.floats(allow_nan=False, allow_infinity=False),
+        )
+        counter = [0]
+
+        @settings(max_examples=60, deadline=None)
+        @given(disk_bytes_st, mode_st, scalar_st)
+        @example(b"a\r\nb", "lf_norm_str", None)
+        @example(b"a\r\nb", "exact_str", None)
+        @example(b"a\r\nb", "exact_bytes", None)
+        @example(b"\x80\xff", "exact_bytes", None)
+        @example(b"\x80\xff", "lf_norm_str", None)
+        @example(b"hello", "scalar", None)
+        @example(b"hello", "scalar", 1)
+        @example(b"hello", "scalar", 1.5)
+        @example(b"hello", "scalar", True)
+        def _check(disk_bytes: bytes, mode: str, scalar) -> None:
+            counter[0] += 1
+            path = os.path.join(tmp.name, f"prop_{counter[0]}.bin")
+            with open(path, "wb") as handle:
+                handle.write(disk_bytes)
+                handle.flush()
+                os.fsync(handle.fileno())
+
+            if mode == "exact_bytes":
+                expected = disk_bytes
+            elif mode == "diff_bytes":
+                expected = disk_bytes + b"x"
+            elif mode == "exact_str":
+                try:
+                    expected = disk_bytes.decode("utf-8")
+                except UnicodeDecodeError:
+                    expected = "fallback-text"
+            elif mode == "lf_norm_str":
+                try:
+                    expected = disk_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+                except UnicodeDecodeError:
+                    expected = "fallback-text"
+            else:
+                expected = scalar
+
+            tid = f"r5-rf-prop-{counter[0]}"
+            verdict, _card = state.verify_read_back(
+                tid,
+                {
+                    "kind": "local-file",
+                    "path": path,
+                    "expected_text": expected,
+                    "idempotency_key": f"rf-prop-k-{counter[0]}",
+                },
+                done_clause=DONE_FILE,
+            )
+            want = _oracle(disk_bytes, expected)
+            self.assertEqual(verdict, want)
+            self.assertEqual(state.is_paused(tid), want == "Incorrect")
+
+        _check()
