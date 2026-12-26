@@ -681,8 +681,10 @@ def _capture_claim_submission_input(claim) -> dict:
 def _strict_key_signature(key):
     """Return a strict type-tagged signature for a captured dict key."""
     ktype = type(key)
-    if ktype is float and math.isnan(key):
-        return (float, _NAN_KEY_SENTINEL)
+    if ktype is float:
+        if math.isnan(key):
+            return (float, _NAN_KEY_SENTINEL)
+        return (float, key, math.copysign(1.0, key))
     if ktype is tuple:
         return (tuple, tuple(_strict_key_signature(item) for item in key))
     return (ktype, key)
@@ -701,7 +703,9 @@ def _values_equal_strict(a, b) -> bool:
         if ltype is not type(right):
             return False
         if ltype is float:
-            if not (left == right or (math.isnan(left) and math.isnan(right))):
+            if math.isnan(left) and math.isnan(right):
+                continue
+            if not (left == right and math.copysign(1.0, left) == math.copysign(1.0, right)):
                 return False
         elif ltype in (list, tuple):
             if len(left) != len(right):
