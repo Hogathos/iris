@@ -1062,13 +1062,177 @@ _LIVE_PROBE_CASES = (
 )
 
 
-def _cleanup_probe_dir(path: str, retries: int = 8) -> None:
-    """Remove a probe temp dir, retrying briefly while WebView2 releases lockfile."""
+def _process_entries() -> list[tuple[int, int, str]]:
+    """Every process as (pid, parent pid, exe name), from Toolhelp.
+
+    Windows only; anywhere else there is no WebView2 tree to reap
+    and the answer is empty. Stdlib ctypes only: the probe must
+    not grow a dependency to clean up after itself.
+    """
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    class _Entry(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.POINTER(wintypes.ULONG)),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+    if snapshot == -1:
+        return []
+    entries = []
+    try:
+        entry = _Entry()
+        entry.dwSize = ctypes.sizeof(_Entry)
+        if kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
+            while True:
+                entries.append((entry.th32ProcessID, entry.th32ParentProcessID, entry.szExeFile))
+                if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
+                    break
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return entries
+
+
+def _webview_descendants(entries, root_pid: int) -> list[int]:
+    """Pids of the WebView2 processes in the tree under root_pid.
+
+    Pure over the (pid, parent pid, exe name) entries, so the
+    picking is testable without a live process table. Only the
+    given root's own subtree counts: another instance's WebView2,
+    under another root, is never named here.
+    """
+    children: dict[int, list[int]] = {}
+    names: dict[int, str] = {}
+    for pid, ppid, name in entries:
+        children.setdefault(ppid, []).append(pid)
+        names[pid] = name
+    found: list[int] = []
+    seen: set[int] = set()
+    stack = list(children.get(root_pid, []))
+    while stack:
+        pid = stack.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if names.get(pid, "").lower() == "msedgewebview2.exe":
+            found.append(pid)
+        stack.extend(children.get(pid, []))
+    return found
+
+
+def _probe_webview_pids() -> list[int]:
+    """This probe process's own WebView2 descendants, if any."""
+    if sys.platform != "win32":
+        return []
+    return _webview_descendants(_process_entries(), os.getpid())
+
+
+def _pids_alive(pids: list[int]) -> list[int]:
+    """The subset of pids still present in the process table."""
+    if not pids:
+        return []
+    present = {pid for pid, _ppid, _name in _process_entries()}
+    return [pid for pid in pids if pid in present]
+
+
+def _wait_for_pids_exit(pids: list[int], timeout: float) -> list[int]:
+    """Wait until every pid is gone; return those still alive."""
+    deadline = time.monotonic() + timeout
+    alive = _pids_alive(pids)
+    while alive and time.monotonic() < deadline:
+        time.sleep(0.1)
+        alive = _pids_alive(pids)
+    return alive
+
+
+def _terminate_pids(pids: list[int]) -> None:
+    """End the named processes. Best effort; the caller re-checks."""
+    for pid in pids:
+        try:
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=10)
+        except Exception:
+            pass
+
+
+def _kill_process_tree(pid: int) -> None:
+    """Kill a process and its whole tree.
+
+    The parent side of a probe timeout: ending only the probe
+    child would orphan its WebView2 tree on the desktop.
+    taskkill /T takes the tree with the root.
+    """
+    if sys.platform == "win32":
+        try:
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=15)
+        except Exception:
+            pass
+    else:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+
+
+def _reap_probe_webviews(timeout: float = 5.0) -> list[int]:
+    """Wait out this probe's WebView2 processes; end the stragglers.
+
+    Returns the pids that had to be terminated. Closing the Qt
+    window does not end the WebView2 browser process: it is a
+    child process of the probe and can outlive the window, the
+    case, and the temp dir under it. Nothing may delete the data
+    folder while it lives, so teardown waits for it here.
+    """
+    pids = _probe_webview_pids()
+    if not pids:
+        return []
+    alive = _wait_for_pids_exit(pids, timeout)
+    if alive:
+        _terminate_pids(alive)
+        _wait_for_pids_exit(alive, 2.0)
+    return alive
+
+
+def _cleanup_probe_dir(path: str, retries: int = 8, find_holders=None) -> bool:
+    """Remove a probe temp dir. True when it is gone, False when it is not.
+
+    WebView2 holds its data folder under this dir, so while its
+    processes live the removal cannot finish. The first pass
+    retries briefly while locks release. When the dir still
+    stands, the holder processes (this probe's own WebView2
+    descendants, unless a finder is given) are terminated and
+    removal is tried again. A surviving dir is a result the
+    caller surfaces, never a silent leftover.
+    """
     for _ in range(retries):
         shutil.rmtree(path, ignore_errors=True)
         if not os.path.exists(path):
-            return
+            return True
         time.sleep(0.15)
+    if find_holders is None:
+        find_holders = lambda _path: _probe_webview_pids()
+    holders = find_holders(path)
+    if holders:
+        _terminate_pids(holders)
+        _wait_for_pids_exit(holders, 2.0)
+        for _ in range(retries):
+            shutil.rmtree(path, ignore_errors=True)
+            if not os.path.exists(path):
+                return True
+            time.sleep(0.15)
+    return not os.path.exists(path)
 
 
 def _run_live_probe_case(case: str, temp_dir: str) -> dict:
@@ -1474,14 +1638,20 @@ def _live_probe_main(argv: list[str]) -> int:
     if len(argv) >= 2:
         payload = _run_live_probe_case(case, argv[1])
         gc.collect()
-    else:
-        td = tempfile.mkdtemp(prefix=f"iris-live-{case}-")
-        try:
-            payload = _run_live_probe_case(case, td)
-            gc.collect()
-        finally:
-            _cleanup_probe_dir(td)
+        print("PROBE_JSON:" + json.dumps(payload, ensure_ascii=False), flush=True)
+        return 0
+    td = tempfile.mkdtemp(prefix=f"iris-live-{case}-")
+    removed = True
+    try:
+        payload = _run_live_probe_case(case, td)
+        gc.collect()
+    finally:
+        _reap_probe_webviews()
+        removed = _cleanup_probe_dir(td)
     print("PROBE_JSON:" + json.dumps(payload, ensure_ascii=False), flush=True)
+    if not removed:
+        print(f"PROBE_WARNING: probe temp dir survived cleanup: {td}", file=sys.stderr, flush=True)
+        return 3
     return 0
 
 
@@ -1498,29 +1668,35 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
                 seen.append(host)
         env[key] = ",".join(seen)
     repo_root = str(Path(__file__).resolve().parent.parent)
-    proc = subprocess.run(
+    proc = subprocess.Popen(
         [sys.executable, "-u", str(Path(__file__).resolve()), "--live-probe", case],
         cwd=repo_root,
         env=env,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=timeout,
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc.pid)
+        proc.communicate()
+        raise AssertionError(f"live probe {case!r} timed out after {timeout:.0f}s; its whole process tree was killed")
     if proc.returncode != 0:
         raise AssertionError(
             f"live probe {case!r} exited {proc.returncode}\n"
-            f"--- STDERR ---\n{proc.stderr[-2500:]}\n"
-            f"--- STDOUT ---\n{proc.stdout[-2500:]}"
+            f"--- STDERR ---\n{stderr[-2500:]}\n"
+            f"--- STDOUT ---\n{stdout[-2500:]}"
         )
-    for line in reversed(proc.stdout.splitlines()):
+    for line in reversed(stdout.splitlines()):
         if line.startswith("PROBE_JSON:"):
             return json.loads(line[len("PROBE_JSON:") :])
     raise AssertionError(
         f"live probe {case!r} produced no PROBE_JSON line\n"
-        f"--- STDERR ---\n{proc.stderr[-2500:]}\n"
-        f"--- STDOUT ---\n{proc.stdout[-2500:]}"
+        f"--- STDERR ---\n{stderr[-2500:]}\n"
+        f"--- STDOUT ---\n{stdout[-2500:]}"
     )
 
 

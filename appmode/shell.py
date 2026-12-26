@@ -37,7 +37,7 @@ from appmode import dashboard as dashboard_module
 from human_seams import pause_run as seam_pause_run
 from human_seams import verify_run as seam_verify_run
 from PySide6.QtCore import QUrl
-from PySide6.QtWebView import QtWebView, QWebView
+from PySide6.QtWebView import QtWebView, QWebView, QWebViewLoadingInfo
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -705,6 +705,8 @@ class IrisWindow(QWidget):
         self._build_menus()
         QtWebView.initialize()
         self.view = QWebView()
+        self._load_error = ""
+        self.view.loadingChanged.connect(self._on_loading_changed)
         self.view.setUrl(QUrl(controller.panel_url("simple")))
         self.watching_check = QCheckBox("Watching: On")
         self.watching_check.setChecked(True)
@@ -842,9 +844,7 @@ class IrisWindow(QWidget):
         layout.addWidget(bar)
         layout.addWidget(retry)
         layout.addStretch(2)
-        retry.clicked.connect(
-            lambda: self.view.setUrl(QUrl(self._controller.panel_url("advanced" if self._advanced else "simple")))
-        )
+        retry.clicked.connect(self._on_retry_load)
         page._label = label
         page._bar = bar
         page._retry = retry
@@ -936,6 +936,7 @@ class IrisWindow(QWidget):
 
     def _show_loading(self):
         """The loading state fills the window while the panel starts."""
+        self._load_error = ""
         self._loading_page._label.setText(dashboard_module.LOADING_STARTING)
         self._loading_page._retry.setVisible(False)
         self.view_host.setVisible(False)
@@ -951,9 +952,50 @@ class IrisWindow(QWidget):
 
     def _on_loading_slow(self):
         """After 10 seconds still loading: offer Try again."""
-        if self._loading_page.isVisible() and not self._port_error:
+        if self._loading_page.isVisibleTo(self) and not self._port_error and not self._load_error:
             self._loading_page._label.setText(dashboard_module.LOADING_SLOW)
             self._loading_page._retry.setVisible(True)
+
+    def _on_loading_changed(self, info):
+        """The view reported a load outcome: end the loading page on it.
+
+        A succeeded load while the loading page is up opens the
+        dashboard. A failed load while it is up names the failure
+        in plain words and offers Try again at once. Either way the
+        wait is bounded by the load itself: the shell never sits on
+        Starting Iris for a load that already ended, and never
+        relabels one that failed as merely slow. Outcomes that
+        arrive after the dashboard is up are the view's own
+        business and change nothing here.
+        """
+        page = getattr(self, "_loading_page", None)
+        if page is None or not page.isVisibleTo(self):
+            return
+        status = info.status()
+        if status == QWebViewLoadingInfo.LoadStatus.Succeeded:
+            self._load_error = ""
+            self._show_dashboard()
+        elif status == QWebViewLoadingInfo.LoadStatus.Failed:
+            try:
+                self._load_error = info.errorString() or ""
+            except Exception:
+                self._load_error = ""
+            page._label.setText(dashboard_module.LOADING_FAILED)
+            page._retry.setVisible(True)
+
+    def _on_retry_load(self):
+        """Try again: restart the load and its slow clock."""
+        self._load_error = ""
+        self._loading_page._label.setText(dashboard_module.LOADING_STARTING)
+        self._loading_page._retry.setVisible(False)
+        try:
+            from PySide6.QtCore import QTimer
+
+            QTimer.singleShot(int(LOADING_SLOW_SECONDS * 1000), self._on_loading_slow)
+        except Exception:
+            # Cosmetic: without the timer the slow note never shows.
+            pass
+        self.view.setUrl(QUrl(self._controller.panel_url("advanced" if self._advanced else "simple")))
 
     def _show_first_run(self):
         """One screen. No account. No tour. No steps."""
