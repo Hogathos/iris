@@ -3173,3 +3173,391 @@ class TestimonyResidualsTest(unittest.TestCase):
             verdict_pos, _card_pos = state.verify_read_back("r5-c1-sz-pos-tid", sub_pos)
             self.assertEqual(verdict_pos, "Incorrect")
             self.assertTrue(state.is_paused("r5-c1-sz-pos-tid"))
+
+    # ------------------------------------------------------------------
+    # Round 5 — SQLite read-back narrow repair: strict row comparison
+    # ------------------------------------------------------------------
+    def test_r5_readback_sqlite_signed_zero_and_cross_type_strict_comparison(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_readback_strict.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            # Untyped value column preserves IEEE-754 -0.0 on disk across COMMIT and reconnect.
+            econn.execute("CREATE TABLE raw_vals (id INTEGER PRIMARY KEY, v)")
+            econn.executemany(
+                "INSERT INTO raw_vals (id, v) VALUES (?, ?)",
+                [
+                    (1, -0.0),
+                    (2, 0.0),
+                    (3, 1.0),
+                    (4, 0),
+                    (5, "alpha"),
+                    (6, 1),
+                ],
+            )
+            econn.commit()
+        finally:
+            econn.close()
+
+        # Confirm on a fresh connection that on-disk storage preserved both zero signs.
+        check_conn = sqlite3.connect(effect_db)
+        try:
+            stored_neg = check_conn.execute("SELECT v FROM raw_vals WHERE id = 1").fetchone()[0]
+            stored_pos = check_conn.execute("SELECT v FROM raw_vals WHERE id = 2").fetchone()[0]
+        finally:
+            check_conn.close()
+        self.assertIs(type(stored_neg), float)
+        self.assertEqual(math.copysign(1.0, stored_neg), -1.0)
+        self.assertIs(type(stored_pos), float)
+        self.assertEqual(math.copysign(1.0, stored_pos), 1.0)
+
+        def _run_both_paths(tag: str, claim: dict, expected_verdict: str, *, forbid_order_why: bool = False) -> None:
+            raw_tid = f"r5-rb-raw-{tag}"
+            raw_claim = dict(claim, idempotency_key=f"k-raw-{tag}")
+            v_raw, c_raw = state.verify_read_back(raw_tid, raw_claim, done_clause=DONE_SQLITE)
+            self.assertEqual(v_raw, expected_verdict)
+            self.assertEqual(c_raw["verdict"], expected_verdict)
+            self.assertEqual(state.is_paused(raw_tid), expected_verdict == "Incorrect")
+            if forbid_order_why:
+                self.assertNotIn("order", c_raw["why"].lower())
+            raw_reasons = [r["reason"] for r in _rows_for(db_path, raw_tid) if r["outcome"] == "verified"]
+            self.assertEqual(raw_reasons, [f"verify call k-raw-{tag}", f"verify {expected_verdict}"])
+
+            frozen_tid = f"r5-rb-frz-{tag}"
+            frozen_claim = dict(claim, idempotency_key=f"k-frz-{tag}")
+            submission = proxy_module.freeze_verify_submission(frozen_claim, done_clause=DONE_SQLITE)
+            v_frz, c_frz = state.verify_read_back(frozen_tid, submission)
+            self.assertEqual(v_frz, expected_verdict)
+            self.assertEqual(c_frz["verdict"], expected_verdict)
+            self.assertEqual(state.is_paused(frozen_tid), expected_verdict == "Incorrect")
+            if forbid_order_why:
+                self.assertNotIn("order", c_frz["why"].lower())
+            frz_reasons = [r["reason"] for r in _rows_for(db_path, frozen_tid) if r["outcome"] == "verified"]
+            self.assertEqual(frz_reasons, [f"verify call k-frz-{tag}", f"verify {expected_verdict}"])
+
+        # 1. Stored signed zero: opposite sign in both directions must not be Correct.
+        with self.subTest(case="stored_neg_zero_vs_pos_zero"):
+            _run_both_paths(
+                "stored-neg-vs-pos",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 1", "expected_rows": [[0.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        with self.subTest(case="stored_pos_zero_vs_neg_zero"):
+            _run_both_paths(
+                "stored-pos-vs-neg",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 2", "expected_rows": [[-0.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        # 2. Projected signed zero: computed and bound projections against +0.0 must not be Correct.
+        with self.subTest(case="projected_computed_neg_zero_vs_pos_zero"):
+            _run_both_paths(
+                "proj-computed",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT -1.0 * 0.0", "expected_rows": [[0.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        with self.subTest(case="projected_bound_neg_zero_vs_pos_zero"):
+            _run_both_paths(
+                "proj-bound",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": [-0.0], "expected_rows": [[0.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        # 3. Cross-type: float 0.0 vs int 0 and bool False (and int vs float/bool) must not be Correct.
+        with self.subTest(case="cross_type_float_zero_vs_int_zero"):
+            _run_both_paths(
+                "float-vs-int-zero",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 2", "expected_rows": [[0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        with self.subTest(case="cross_type_float_zero_vs_bool_false"):
+            _run_both_paths(
+                "float-vs-bool-false",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 2", "expected_rows": [[False]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        with self.subTest(case="cross_type_int_zero_vs_float_and_bool"):
+            _run_both_paths(
+                "int-vs-float-zero",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 4", "expected_rows": [[0.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+            _run_both_paths(
+                "int-vs-bool-false",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 4", "expected_rows": [[False]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        with self.subTest(case="cross_type_int_one_vs_float_and_bool"):
+            _run_both_paths(
+                "int-vs-float-one",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 6", "expected_rows": [[1.0]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+            _run_both_paths(
+                "int-vs-bool-true",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 6", "expected_rows": [[True]]},
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+        # 4. Controls: matching stored -0.0, projections, ordinary rows, and tuple-container expected_rows.
+        with self.subTest(case="control_matching_stored_signed_zeros"):
+            _run_both_paths(
+                "ctrl-neg-zero",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 1", "expected_rows": [[-0.0]]},
+                "Correct",
+            )
+            _run_both_paths(
+                "ctrl-pos-zero",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT v FROM raw_vals WHERE id = 2", "expected_rows": [[0.0]]},
+                "Correct",
+            )
+
+        with self.subTest(case="control_matching_projections"):
+            _run_both_paths(
+                "ctrl-proj-computed",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT -1.0 * 0.0", "expected_rows": [[-0.0]]},
+                "Correct",
+            )
+            _run_both_paths(
+                "ctrl-proj-bound",
+                {"kind": "sqlite", "db": effect_db, "sql": "SELECT ?", "params": [-0.0], "expected_rows": [[-0.0]]},
+                "Correct",
+            )
+
+        with self.subTest(case="control_ordinary_matching_rows"):
+            _run_both_paths(
+                "ctrl-ordinary",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT id, v FROM raw_vals WHERE id IN (4, 5) ORDER BY id",
+                    "expected_rows": [[4, 0], [5, "alpha"]],
+                },
+                "Correct",
+            )
+
+        with self.subTest(case="control_tuple_container_expected_rows"):
+            _run_both_paths(
+                "ctrl-tuple-of-tuples",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT id, v FROM raw_vals WHERE id IN (1, 5) ORDER BY id",
+                    "expected_rows": ((1, -0.0), (5, "alpha")),
+                },
+                "Correct",
+            )
+            _run_both_paths(
+                "ctrl-list-of-tuples",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT id, v FROM raw_vals WHERE id IN (1, 5) ORDER BY id",
+                    "expected_rows": [(1, -0.0), (5, "alpha")],
+                },
+                "Correct",
+            )
+            _run_both_paths(
+                "ctrl-tuple-of-lists",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT id, v FROM raw_vals WHERE id IN (1, 5) ORDER BY id",
+                    "expected_rows": ([1, -0.0], [5, "alpha"]),
+                },
+                "Correct",
+            )
+            _run_both_paths(
+                "ctrl-empty-tuple",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM raw_vals WHERE id = 999",
+                    "expected_rows": (),
+                },
+                "Correct",
+            )
+
+        with self.subTest(case="control_bare_scalar_expected_rows_stays_incorrect"):
+            _run_both_paths(
+                "ctrl-bare-scalar",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM raw_vals WHERE id = 4",
+                    "expected_rows": [0],
+                },
+                "Incorrect",
+                forbid_order_why=True,
+            )
+
+    def test_r5_readback_sqlite_row_key_sign_aware_diagnostics(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_readback_rowkey.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE raw_vals (id INTEGER PRIMARY KEY, v)")
+            econn.executemany(
+                "INSERT INTO raw_vals (id, v) VALUES (?, ?)",
+                [(1, -0.0), (2, 0.0), (3, 1.0)],
+            )
+            econn.commit()
+        finally:
+            econn.close()
+
+        # Multi-row mismatch differing only in zero sign must report missing/extra, not order mismatch.
+        with self.subTest(case="multi_row_signed_zero_mismatch_is_not_order_mismatch"):
+            verdict, card = state.verify_read_back(
+                "r5-rk-sign-val",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT id, v FROM raw_vals WHERE id IN (1, 3) ORDER BY id",
+                    "expected_rows": [[1, 0.0], [3, 1.0]],
+                    "idempotency_key": "r5-rk-sign-val-k",
+                },
+                done_clause=DONE_SQLITE,
+            )
+            self.assertEqual(verdict, "Incorrect")
+            self.assertNotIn("order", card["why"].lower())
+            self.assertIn("missing", card["why"].lower())
+            self.assertIn("extra", card["why"].lower())
+
+        # Multi-row true reorder of -0.0 and +0.0 must report order mismatch.
+        with self.subTest(case="multi_row_signed_zero_reorder_reports_order_mismatch"):
+            for label, exp in (
+                ("list", [[0.0], [-0.0]]),
+                ("tuple", ((0.0,), (-0.0,))),
+            ):
+                verdict, card = state.verify_read_back(
+                    f"r5-rk-reorder-{label}",
+                    {
+                        "kind": "sqlite",
+                        "db": effect_db,
+                        "sql": "SELECT v FROM raw_vals WHERE id IN (1, 2) ORDER BY id",
+                        "expected_rows": exp,
+                        "idempotency_key": f"r5-rk-reorder-{label}-k",
+                    },
+                    done_clause=DONE_SQLITE,
+                )
+                self.assertEqual(verdict, "Incorrect")
+                self.assertIn("order", card["why"].lower())
+
+        # Multi-row cross-type mismatch must report missing/extra, not order mismatch.
+        with self.subTest(case="multi_row_cross_type_mismatch_is_not_order_mismatch"):
+            verdict, card = state.verify_read_back(
+                "r5-rk-crosstype",
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT v FROM raw_vals WHERE id IN (2, 3) ORDER BY id",
+                    "expected_rows": [[0], [1.0]],
+                    "idempotency_key": "r5-rk-crosstype-k",
+                },
+                done_clause=DONE_SQLITE,
+            )
+            self.assertEqual(verdict, "Incorrect")
+            self.assertNotIn("order", card["why"].lower())
+            self.assertIn("missing", card["why"].lower())
+            self.assertIn("extra", card["why"].lower())
+
+    def test_r5_readback_sqlite_property_strict_cell_and_container_oracle(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, _db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+
+        effect_db = os.path.join(tmp.name, "r5_readback_prop.db")
+        econn = sqlite3.connect(effect_db)
+        try:
+            econn.execute("CREATE TABLE probe (id INTEGER)")
+            econn.commit()
+        finally:
+            econn.close()
+
+        def _oracle_cell_equal(left, right) -> bool:
+            if type(left) is not type(right):
+                return False
+            if type(left) is float:
+                if math.isnan(left) and math.isnan(right):
+                    return True
+                if math.isnan(left) or math.isnan(right):
+                    return False
+                return struct.pack(">d", left) == struct.pack(">d", right)
+            return left == right
+
+        sqlite_value_st = st.one_of(
+            st.none(),
+            st.integers(min_value=-(2**62), max_value=2**62),
+            st.floats(allow_nan=False),
+            st.sampled_from([-0.0, 0.0, 1.0, -1.0, float("inf"), float("-inf")]),
+            st.text(max_size=8),
+            st.binary(max_size=8),
+        )
+        candidate_cell_st = st.one_of(
+            st.sampled_from([None, 0, 1, 0.0, -0.0, 1.0, False, True, "0", b"0"]),
+            sqlite_value_st,
+        )
+        container_st = st.sampled_from(["ll", "tt", "lt", "tl"])
+        counter = [0]
+
+        @settings(max_examples=60, deadline=None)
+        @given(sqlite_value_st, st.booleans(), candidate_cell_st, container_st)
+        @example(-0.0, False, 0.0, "ll")
+        @example(0.0, False, -0.0, "ll")
+        @example(0.0, False, 0, "ll")
+        @example(0.0, False, False, "ll")
+        @example(-0.0, True, -0.0, "tt")
+        @example(0, False, 0.0, "lt")
+        def _check(actual_val, use_same, alt_val, shape) -> None:
+            counter[0] += 1
+            expected_cell = actual_val if use_same else alt_val
+            if shape == "ll":
+                expected_rows = [[expected_cell]]
+            elif shape == "tt":
+                expected_rows = ((expected_cell,),)
+            elif shape == "lt":
+                expected_rows = [(expected_cell,)]
+            else:
+                expected_rows = ([expected_cell],)
+
+            tid = f"r5-rb-prop-{counter[0]}"
+            verdict, _card = state.verify_read_back(
+                tid,
+                {
+                    "kind": "sqlite",
+                    "db": effect_db,
+                    "sql": "SELECT ?",
+                    "params": [actual_val],
+                    "expected_rows": expected_rows,
+                    "idempotency_key": f"prop-k-{counter[0]}",
+                },
+                done_clause=DONE_SQLITE,
+            )
+            want = "Correct" if _oracle_cell_equal(actual_val, expected_cell) else "Incorrect"
+            self.assertEqual(verdict, want)
+
+        _check()
