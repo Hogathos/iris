@@ -64,9 +64,16 @@ pin the enum and the diagram words, so they stand.
 
 ## Read profiles (v1: local only)
 
-- Local file: read the bytes on disk after the writer closed and
-  synced. Compare the text against the claim. Missing file contradicts the
-  claim. Unreadable file is Unverified, not a contradiction.
+- Local file: read the bytes on disk in binary mode after the writer
+  closed and synced. Compare a `bytes` `expected_text` byte for byte
+  against those bytes. For a `str` `expected_text`, decode the bytes as
+  UTF-8 with no newline translation and compare strings. If the bytes
+  do not decode as UTF-8 under a `str` expectation, return Unverified.
+  If `expected_text` is `None` or a non-text scalar (`bool`, `int`,
+  `float`), return Unverified rather than Incorrect, because the claim
+  carries no comparable text or bytes expectation. Missing file
+  contradicts the claim and returns Incorrect. Unreadable file is
+  Unverified, not a contradiction.
 - Local SQLite: open a new connection on the same host, SELECT in a
   fresh transaction, after the writer committed. Normalize accepted
   list and tuple row containers to lists on both sides before comparing
@@ -250,6 +257,22 @@ Additional round-4 refusals:
   `+0.0` into false order mismatches. Why: read-back comparison must
   enforce the same strict value rules as capture and match the accepted
   `expected_rows` container contract.
+- 2026-12-26, align local file read-back comparison with the claimed
+  representation on raw on-disk bytes. Choice: open the file in binary
+  mode, compare a `bytes` `expected_text` byte for byte, decode bytes as
+  UTF-8 with no newline translation for a `str` `expected_text`
+  (returning Unverified on decode failure), return Unverified for `None`
+  or non-text scalar (`bool`, `int`, `float`) expectations, and record
+  the untranslated content in the file snapshot. Rejected: plain `==`
+  over a text-mode read, because text mode translates CRLF and CR line
+  endings to LF in the locale encoding and `str == bytes` or
+  `str == None` produces false Incorrect verdicts; and routing the
+  comparison through `_values_equal_strict`, because strict equality
+  matches plain `==` on two strings and still fails to compare a `bytes`
+  expectation against text. Why: local file read-back must check the
+  actual bytes on disk against the claimed representation without silent
+  newline or locale translation, and must return Unverified when a claim
+  carries no comparable text or bytes expectation.
 
 ## What is still open
 

@@ -1914,7 +1914,7 @@ class ProxyState:
 
     @contextlib.contextmanager
     def _capture_local_file_snapshot(self, claim):
-        """Capture the exact local-file text read by _read_back_file on this thread."""
+        """Capture the exact local-file content read by _read_back_file on this thread."""
         local = getattr(self, "_file_snapshot_local", None)
         if local is None:
             local = threading.local()
@@ -1923,15 +1923,15 @@ class ProxyState:
         if stack is None:
             stack = []
             local.captures = stack
-        bucket: list[str] = []
+        bucket: list[str | bytes] = []
         stack.append((claim, bucket))
         try:
             yield bucket
         finally:
             stack.pop()
 
-    def _record_file_snapshot(self, claim, actual: str) -> None:
-        """Record the exact text _read_back_file read for an active caller on this thread."""
+    def _record_file_snapshot(self, claim, actual: str | bytes) -> None:
+        """Record the exact content _read_back_file read for an active caller on this thread."""
         local = getattr(self, "_file_snapshot_local", None)
         if local is None:
             return
@@ -1952,12 +1952,41 @@ class ProxyState:
         path = claim.get("path", "")
         expected = claim.get("expected_text")
         what = f"local file {path}"
+        if type(expected) not in (str, bytes):
+            return (
+                "Unverified",
+                what,
+                "local filesystem",
+                "claim expected text must be str or bytes",
+                "human checks the claim, then Verify again",
+            )
         try:
-            with open(path, "r") as handle:
-                actual = handle.read()
+            with open(path, "rb") as handle:
+                raw_bytes = handle.read()
         except FileNotFoundError:
             return ("Incorrect", what, "local filesystem", "file does not exist", "Run stopped, human reviews the claim")
-        except (OSError, UnicodeDecodeError, TypeError, ValueError):
+        except (OSError, TypeError, ValueError):
+            return (
+                "Unverified",
+                what,
+                "local filesystem",
+                "file could not be read",
+                "human checks the file, then Verify again",
+            )
+        if type(expected) is bytes:
+            self._record_file_snapshot(claim, raw_bytes)
+            if raw_bytes == expected:
+                return ("Correct", what, "local filesystem", "file text matched the claim", "done, keep the journal")
+            return (
+                "Incorrect",
+                what,
+                "local filesystem",
+                "file text contradicted the claim",
+                "Run stopped, human reviews the claim",
+            )
+        try:
+            actual = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
             return (
                 "Unverified",
                 what,
