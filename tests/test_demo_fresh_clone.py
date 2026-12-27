@@ -1466,7 +1466,10 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
         if case.startswith("web"):
             window._skip_link.click()
             wait_until(
-                lambda: js(window, "Boolean(document.querySelector('form[action=\"/tools/run-demo\"] button'))") is True,
+                lambda: (
+                    js(window, "document.querySelector('form[action=\"/tools/run-demo\"] button') ? 'present' : 'absent'")
+                    == "present"
+                ),
                 timeout=12.0,
                 label="web run-demo button in DOM",
             )
