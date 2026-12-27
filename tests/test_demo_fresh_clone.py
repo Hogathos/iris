@@ -341,12 +341,83 @@ def _fetch_form_data(port: int) -> str:
     return urllib.parse.urlencode({"tier": "simple", "token": match.group(1)})
 
 
-def _wait_until(predicate, timeout: float = 15.0, interval: float = 0.01) -> None:
+def _wait_until(predicate, timeout: float = 15.0, interval: float = 0.01, on_timeout=None) -> None:
     deadline = time.monotonic() + timeout
     while not predicate():
         if time.monotonic() > deadline:
+            extra = ""
+            if on_timeout is not None:
+                try:
+                    extra = str(on_timeout() or "")
+                except Exception as exc:
+                    extra = f"(failed to collect timeout diagnostic: {exc!r})"
+            if extra:
+                raise TimeoutError(f"Timed out waiting for condition\n{extra}")
             raise TimeoutError("Timed out waiting for condition")
         time.sleep(interval)
+
+
+def _collect_child_stderr(
+    entries: list[tuple[str, subprocess.Popen, Path | None]],
+    max_chars: int = 4000,
+) -> str:
+    """Stop still-running child processes if needed and format their stderr for timeout diagnostics."""
+    sections: list[str] = []
+    for label, proc, err_path in entries:
+        rc_before = proc.poll()
+        text = ""
+        if err_path is not None:
+            if proc.poll() is None:
+                if proc.stdin and not proc.stdin.closed:
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    try:
+                        proc.wait(timeout=2.0)
+                    except subprocess.TimeoutExpired:
+                        pass
+            if err_path.exists():
+                try:
+                    text = err_path.read_text(encoding="utf-8", errors="replace")
+                except OSError as exc:
+                    text = f"(could not read {err_path}: {exc!r})"
+        else:
+            if proc.poll() is None:
+                if proc.stdin and not proc.stdin.closed:
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+                try:
+                    _out, err = proc.communicate(timeout=3.0)
+                    text = err or ""
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    try:
+                        _out, err = proc.communicate(timeout=3.0)
+                        text = err or ""
+                    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                        text = f"(failed to drain stderr pipe: {exc!r})"
+                except (OSError, ValueError) as exc:
+                    text = f"(failed to drain stderr pipe: {exc!r})"
+            elif proc.stderr and not proc.stderr.closed:
+                try:
+                    text = proc.stderr.read() or ""
+                except (OSError, ValueError) as exc:
+                    text = f"(failed to read stderr pipe: {exc!r})"
+        stripped = text.strip()
+        tail = stripped[-max_chars:] if stripped else "(empty)"
+        sections.append(f"[child-{label} rc_before={rc_before} rc_after={proc.poll()} stderr]\n{tail}")
+    return "\n".join(sections)
 
 
 def _wait_demo_threads_exit(timeout: float = 12.0) -> None:
@@ -541,8 +612,15 @@ class CrossProcessLockTest(unittest.TestCase):
                 )
                 children.append(proc)
                 line = proc.stdout.readline().strip()
-                self.assertTrue(line.isdigit(), f"Child {label} failed to start, got {line!r}")
+                if not line.isdigit():
+                    diag = _collect_child_stderr([(label, proc, root / f"child-{label}.err")])
+                    self.fail(f"Child {label} failed to start, got {line!r}\n{diag}")
                 ports.append(int(line))
+
+            child_diag_entries = [
+                ("a", children[0], root / "child-a.err"),
+                ("b", children[1], root / "child-b.err"),
+            ]
 
             pa, pb = ports
             data_a = _fetch_form_data(pa)
@@ -550,7 +628,11 @@ class CrossProcessLockTest(unittest.TestCase):
 
             status_a, _body_a = _http_call(pa, data_a)
             self.assertEqual(status_a, 303)
-            _wait_until(lambda: len(_verdicts(str(a_db))) == 1, timeout=15)
+            _wait_until(
+                lambda: len(_verdicts(str(a_db))) == 1,
+                timeout=15,
+                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+            )
 
             status_b, body_b = _http_call(pb, data_b)
             self.assertEqual(status_b, 409)
@@ -558,7 +640,11 @@ class CrossProcessLockTest(unittest.TestCase):
             self.assertIn("running", _plain_text(body_b).lower())
             self.assertEqual(len(_verdicts(str(b_db))), 0)
 
-            _wait_until(lambda: len(_verdicts(str(a_db))) == 3, timeout=15)
+            _wait_until(
+                lambda: len(_verdicts(str(a_db))) == 3,
+                timeout=15,
+                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+            )
             self.assertEqual([c["verdict"] for c in _verdicts(str(a_db))], ["Correct", "Unverified", "Incorrect"])
             self.assertEqual(json.loads(notes.read_text(encoding="utf-8")), ["groceries", "bread"])
 
@@ -571,7 +657,11 @@ class CrossProcessLockTest(unittest.TestCase):
                     break
                 time.sleep(0.05)
             self.assertEqual(retry_status, 303)
-            _wait_until(lambda: len(_verdicts(str(b_db))) == 3, timeout=15)
+            _wait_until(
+                lambda: len(_verdicts(str(b_db))) == 3,
+                timeout=15,
+                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+            )
             self.assertEqual([c["verdict"] for c in _verdicts(str(b_db))], ["Correct", "Unverified", "Incorrect"])
         finally:
             for proc in children:
@@ -2428,12 +2518,18 @@ class ClosedSpecRepairTest(unittest.TestCase):
         )
         try:
             line = proc.stdout.readline().strip()
-            self.assertTrue(line.isdigit(), f"child failed to start: {line!r}")
+            if not line.isdigit():
+                diag = _collect_child_stderr([("exit-owner", proc, None)])
+                self.fail(f"child failed to start: {line!r}\n{diag}")
             port = int(line)
             data = _fetch_form_data(port)
             status, _body = _http_call(port, data)
             self.assertEqual(status, 303)
-            _wait_until(lambda: len(_verdicts(str(a_db))) >= 1, timeout=15)
+            _wait_until(
+                lambda: len(_verdicts(str(a_db))) >= 1,
+                timeout=15,
+                on_timeout=lambda: _collect_child_stderr([("exit-owner", proc, None)]),
+            )
             tid = _trace_ids_in_db(str(a_db))[0]
 
             # Negative control: while child A holds the lock, an observer with NO local worker
