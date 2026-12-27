@@ -2795,6 +2795,272 @@ class ChildStderrDiagnosticTest(unittest.TestCase):
         self.assertIn("IRIS_P3_1_CLOSED_SPEC_MARKER", msg)
 
 
+class TimeoutDumpDiagnosticTest(unittest.TestCase):
+    """Tickets #96/#97 (pass 4): specimen timeouts emit rows, lock, stderr, and stacks in order."""
+
+    def _split_sections(self, msg: str) -> tuple[str, str, str, str]:
+        headers = ("=== ROWS ===", "=== LOCK ===", "=== STDERR ===", "=== STACKS ===")
+        positions = []
+        for header in headers:
+            idx = msg.find(header)
+            self.assertNotEqual(idx, -1, f"Missing section header {header!r} in:\n{msg}")
+            positions.append(idx)
+        self.assertEqual(positions, sorted(positions), f"Section headers out of order in:\n{msg}")
+        p_rows, p_lock, p_stderr, p_stacks = positions
+        return (
+            msg[p_rows:p_lock],
+            msg[p_lock:p_stderr],
+            msg[p_stderr:p_stacks],
+            msg[p_stacks:],
+        )
+
+    def _run_forced_timeout(
+        self,
+        case: unittest.TestCase,
+        method_name: str,
+        marker: str,
+        stack_delay: float | None = None,
+        demo_interval: float | None = None,
+        short_timeout: float = 0.2,
+    ) -> tuple[str, list[int]]:
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        orig_wait_until = module._wait_until
+        orig_popen = subprocess.Popen
+        repo_root = str(Path(__file__).resolve().parent.parent)
+        spawned_pids: list[int] = []
+        launch_t0: list[float] = []
+        use_stack_delay = stack_delay is not None and hasattr(module, "_CHILD_STACK_DUMP_DELAY")
+
+        def short_wait(predicate, timeout: float = 15.0, interval: float = 0.01, *args, **kwargs):
+            if use_stack_delay and launch_t0:
+                assert stack_delay is not None
+                remaining = max(0.3, (launch_t0[0] + stack_delay + 0.4) - time.monotonic())
+                effective = min(timeout, remaining)
+            else:
+                effective = min(timeout, short_timeout)
+            return orig_wait_until(predicate, timeout=effective, interval=interval, *args, **kwargs)
+
+        def marked_popen(cmd, *args, **kwargs):
+            patched_cmd = list(cmd)
+            if len(patched_cmd) >= 4 and patched_cmd[2] == "-c":
+                prefix = f"import sys; print({marker!r}, file=sys.stderr, flush=True)\n"
+                if demo_interval is not None:
+                    prefix += (
+                        f"sys.path.insert(0, {repo_root!r}); "
+                        "from appmode import demo as _iris_t_demo; "
+                        "_iris_t_orig = _iris_t_demo.start_demo_async; "
+                        "_iris_t_demo.start_demo_async = "
+                        f"lambda s, n, interval_seconds=2.0: _iris_t_orig(s, n, interval_seconds={demo_interval!r})\n"
+                    )
+                patched_cmd[3] = prefix + patched_cmd[3]
+            proc = orig_popen(patched_cmd, *args, **kwargs)
+            spawned_pids.append(proc.pid)
+            if not launch_t0:
+                launch_t0.append(time.monotonic())
+            return proc
+
+        try:
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(module, "_verdicts", lambda *a, **kw: []))
+                stack.enter_context(mock.patch.object(module, "_wait_until", short_wait))
+                stack.enter_context(mock.patch.object(subprocess, "Popen", marked_popen))
+                if use_stack_delay:
+                    stack.enter_context(mock.patch.object(module, "_CHILD_STACK_DUMP_DELAY", stack_delay))
+                with self.assertRaises(TimeoutError) as ctx:
+                    getattr(case, method_name)()
+        finally:
+            case.doCleanups()
+        return str(ctx.exception), spawned_pids
+
+    def test_cross_process_lock_timeout_dump_has_all_four_sections(self):
+        case = CrossProcessLockTest("test_cross_process_notebook_lock_refuses_second_process")
+        msg, pids = self._run_forced_timeout(
+            case,
+            "test_cross_process_notebook_lock_refuses_second_process",
+            "IRIS_P4_CROSS_LOCK_MARKER",
+            stack_delay=7.0,
+            demo_interval=7.0,
+        )
+        rows_sec, lock_sec, stderr_sec, stacks_sec = self._split_sections(msg)
+        self.assertIn("a.db", rows_sec)
+        self.assertIn("b.db", rows_sec)
+        self.assertIn("wal_size=", rows_sec)
+        self.assertIn("attempts", rows_sec)
+        self.assertIn("claims", rows_sec)
+        self.assertIn("(0 rows)", rows_sec)
+        self.assertIn("groceries", rows_sec)
+        self.assertIn("demo-notebook.json.lock", lock_sec)
+        self.assertIn("exists=True", lock_sec)
+        self.assertIn(f"holder_pid={pids[0]}", lock_sec)
+        self.assertIn("holder_pid_alive=True", lock_sec)
+        self.assertIn("demo_running=True", lock_sec)
+        self.assertIn("[child-a rc_before=", stderr_sec)
+        self.assertIn("IRIS_P4_CROSS_LOCK_MARKER", stderr_sec)
+        self.assertIn("[child-a stacks", stacks_sec)
+        self.assertTrue(
+            "_run_demo_thread" in stacks_sec or "_run_demo_locked" in stacks_sec,
+            f"Expected iris-demo thread frame in stacks section:\n{stacks_sec}",
+        )
+
+    def test_closed_spec_repair_timeout_dump_has_all_four_sections(self):
+        case = ClosedSpecRepairTest("test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running")
+        msg, pids = self._run_forced_timeout(
+            case,
+            "test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running",
+            "IRIS_P4_CLOSED_SPEC_MARKER",
+            stack_delay=5.0,
+            demo_interval=7.0,
+        )
+        rows_sec, lock_sec, stderr_sec, stacks_sec = self._split_sections(msg)
+        self.assertIn("a.db", rows_sec)
+        self.assertIn("wal_size=", rows_sec)
+        self.assertIn("attempts", rows_sec)
+        self.assertIn("claims", rows_sec)
+        self.assertIn("demo-notebook.json.lock", lock_sec)
+        self.assertIn("exists=True", lock_sec)
+        self.assertIn(f"holder_pid={pids[0]}", lock_sec)
+        self.assertIn("holder_pid_alive=True", lock_sec)
+        self.assertIn("demo_running=True", lock_sec)
+        self.assertIn("[child-exit-owner rc_before=", stderr_sec)
+        self.assertIn("IRIS_P4_CLOSED_SPEC_MARKER", stderr_sec)
+        self.assertIn("[child-exit-owner stacks", stacks_sec)
+        self.assertTrue(
+            "_run_demo_thread" in stacks_sec or "_run_demo_locked" in stacks_sec,
+            f"Expected iris-demo thread frame in stacks section:\n{stacks_sec}",
+        )
+
+    def test_timeout_dump_reports_no_stack_dump_captured_when_file_never_lands(self):
+        case = ClosedSpecRepairTest("test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running")
+        msg, _pids = self._run_forced_timeout(
+            case,
+            "test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running",
+            "IRIS_P4_NO_STACK_MARKER",
+            stack_delay=None,
+            short_timeout=0.2,
+        )
+        _rows_sec, _lock_sec, _stderr_sec, stacks_sec = self._split_sections(msg)
+        self.assertIn("(no stack dump captured)", stacks_sec)
+
+    def test_in_process_specimen_timeout_dump_captures_all_four_sections(self):
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        orig_wait_until = module._wait_until
+        case = ClosedSpecRepairTest(
+            "test_query_only_mid_run_reaches_terminal_stopped_discloses_persistence_failure_and_reconciles"
+        )
+
+        def short_wait(predicate, timeout: float = 15.0, interval: float = 0.01, *args, **kwargs):
+            return orig_wait_until(predicate, timeout=min(timeout, 0.3), interval=interval, *args, **kwargs)
+
+        try:
+            with (
+                mock.patch.object(module, "_verdicts", lambda *a, **kw: []),
+                mock.patch.object(module, "_wait_until", short_wait),
+                self.assertRaises(TimeoutError) as ctx,
+            ):
+                case.test_query_only_mid_run_reaches_terminal_stopped_discloses_persistence_failure_and_reconciles()
+        finally:
+            case.doCleanups()
+
+        rows_sec, lock_sec, stderr_sec, stacks_sec = self._split_sections(str(ctx.exception))
+        self.assertIn("attempts.db", rows_sec)
+        self.assertIn("attempts", rows_sec)
+        self.assertIn("claims", rows_sec)
+        self.assertIn("demo-notebook.json.lock", lock_sec)
+        self.assertIn("holder_pid=", lock_sec)
+        self.assertIn("holder_pid_alive=", lock_sec)
+        self.assertIn("demo_running=", lock_sec)
+        self.assertIn("(in-process; no child processes)", stderr_sec)
+        self.assertIn("[in-process stacks]", stacks_sec)
+        self.assertIn("Thread", stacks_sec)
+
+    def test_stack_arming_wrapper_control_transparent_on_passing_child(self):
+        module = sys.modules[__name__]
+        wrapper = getattr(module, "_wrap_child_code_with_stack_dump", None)
+        env_key = getattr(module, "_CHILD_STACK_DUMP_ENV", None)
+        self.assertTrue(callable(wrapper), "missing _wrap_child_code_with_stack_dump helper")
+        self.assertIsInstance(env_key, str)
+        assert callable(wrapper) and isinstance(env_key, str)
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        db_path = root / "control.db"
+        stack_file = root / "control.stacks"
+        repo_root = str(Path(__file__).resolve().parent.parent)
+
+        child_code = (
+            "import sys; "
+            f"sys.path.insert(0, {repo_root!r}); "
+            "from appmode import shell; "
+            "c = shell.AppController(db_path=sys.argv[1], panel_port=int(sys.argv[2]), "
+            "proxy_port=int(sys.argv[3]), instance_name='iris-stack-control'); "
+            "assert c.start(), c.start_error; "
+            "print(c.panel_port, flush=True); "
+            "\ntry:\n    sys.stdin.readline()\nfinally:\n    c.stop()\n"
+        )
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        env[env_key] = str(stack_file)
+        for key in ("NO_PROXY", "no_proxy"):
+            seen = [p.strip() for p in env.get(key, "").split(",") if p.strip()]
+            for host in ("127.0.0.1", "localhost"):
+                if host not in seen:
+                    seen.append(host)
+            env[key] = ",".join(seen)
+
+        panel_port = _free_port()
+        proxy_port = _free_port()
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", wrapper(child_code), str(db_path), str(panel_port), str(proxy_port)],
+            cwd=repo_root,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line.isdigit(), f"control child failed to start: {line!r}")
+            port = int(line)
+            data = _fetch_form_data(port)
+            status, _body = _http_call(port, data)
+            self.assertEqual(status, 303)
+
+            def read_verdicts_ro() -> list[str]:
+                if not db_path.exists() or db_path.stat().st_size == 0:
+                    return []
+                uri = f"file:{urllib.parse.quote(db_path.resolve().as_posix(), safe='/:')}?mode=ro"
+                try:
+                    with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+                        return [r[0] for r in conn.execute("SELECT verdict FROM claims ORDER BY id").fetchall()]
+                except sqlite3.Error:
+                    return []
+
+            _wait_until(lambda: len(read_verdicts_ro()) == 3, timeout=15)
+            self.assertEqual(read_verdicts_ro(), ["Correct", "Unverified", "Incorrect"])
+            proc.stdin.close()
+            proc.wait(timeout=12)
+            self.assertEqual(proc.returncode, 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream and not stream.closed:
+                    stream.close()
+
+        self.assertTrue(
+            (not stack_file.exists()) or stack_file.stat().st_size == 0,
+            f"Expected empty or absent stack dump on clean exit, got {stack_file.stat().st_size} bytes",
+        )
+
+
 # ---------------------------------------------------------------------------
 # Probe teardown: the WebView2 tree and the temp dir it lives in.
 #
