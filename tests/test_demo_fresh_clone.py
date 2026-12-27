@@ -3025,6 +3025,43 @@ class LiveProbeClaimIntervalTest(unittest.TestCase):
         finally:
             shutil.rmtree(td, ignore_errors=True)
 
+    def test_live_probe_timeout_accounts_for_added_claim_interval_sleep(self):
+        from unittest import mock
+
+        captured_timeouts: list[float] = []
+
+        class _FakeProc:
+            pid = 99999
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                captured_timeouts.append(timeout)
+                return 'PROBE_JSON:{"claim_interval_seconds": 0}\n', ""
+
+        with mock.patch.object(subprocess, "Popen", lambda *a, **kw: _FakeProc()):
+            with mock.patch.object(sys, "platform", "win32"):
+                _run_live_probe("fresh")
+                _run_live_probe("retrycrash")
+            with mock.patch.object(sys, "platform", "linux"):
+                _run_live_probe("fresh")
+                _run_live_probe("retrycrash")
+            with mock.patch.object(sys, "platform", "darwin"):
+                _run_live_probe("fresh")
+                _run_live_probe("retrycrash")
+
+        darwin_interval = _live_probe_claim_interval_seconds("darwin")
+        self.assertEqual(
+            captured_timeouts,
+            [
+                65.0,
+                65.0,
+                65.0,
+                65.0,
+                65.0 + 2 * (darwin_interval - 2.0),
+                65.0 + 4 * (darwin_interval - 2.0),
+            ],
+        )
+
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--live-probe":
