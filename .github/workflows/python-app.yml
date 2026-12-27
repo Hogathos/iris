@@ -14,7 +14,7 @@ name: Python application
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "website-fixes-20261215" ]
   pull_request:
   workflow_dispatch:
 
