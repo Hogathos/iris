@@ -3093,10 +3093,9 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         use_stack_delay = stack_delay is not None and hasattr(module, "_CHILD_STACK_DUMP_DELAY")
 
         def short_wait(predicate, timeout: float = 15.0, interval: float = 0.01, *args, **kwargs):
-            if use_stack_delay and launch_t0:
+            if use_stack_delay:
                 assert stack_delay is not None
-                remaining = max(0.3, (launch_t0[0] + stack_delay + 0.4) - time.monotonic())
-                effective = min(timeout, remaining)
+                effective = min(timeout, stack_delay + 0.5)
             else:
                 effective = min(timeout, short_timeout)
             return orig_wait_until(predicate, timeout=effective, interval=interval, *args, **kwargs)
@@ -3139,8 +3138,8 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
             case,
             "test_cross_process_notebook_lock_refuses_second_process",
             "IRIS_P4_CROSS_LOCK_MARKER",
-            stack_delay=7.0,
-            demo_interval=7.0,
+            stack_delay=6.0,
+            demo_interval=10.0,
         )
         rows_sec, lock_sec, stderr_sec, stacks_sec = self._split_sections(msg)
         self.assertIn("a.db", rows_sec)
@@ -3173,8 +3172,8 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
             case,
             "test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running",
             "IRIS_P4_CLOSED_SPEC_MARKER",
-            stack_delay=5.0,
-            demo_interval=7.0,
+            stack_delay=2.5,
+            demo_interval=6.0,
         )
         rows_sec, lock_sec, stderr_sec, stacks_sec = self._split_sections(msg)
         self.assertIn("a.db", rows_sec)
@@ -3325,6 +3324,41 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         self.assertTrue(
             (not stack_file.exists()) or stack_file.stat().st_size == 0,
             f"Expected empty or absent stack dump on clean exit, got {stack_file.stat().st_size} bytes",
+        )
+
+    def test_stack_arming_wrapper_ignores_slow_startup_before_readiness(self):
+        module = sys.modules[__name__]
+        wrapper = getattr(module, "_wrap_child_code_with_stack_dump", None)
+        env_key = getattr(module, "_CHILD_STACK_DUMP_ENV", None)
+        self.assertTrue(callable(wrapper), "missing _wrap_child_code_with_stack_dump helper")
+        self.assertIsInstance(env_key, str)
+        assert callable(wrapper) and isinstance(env_key, str)
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        stack_file = Path(tmp.name) / "slow-startup.stacks"
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env[env_key] = str(stack_file)
+        child_code = "import time; time.sleep(0.8); print('ready', flush=True); time.sleep(0.1)\n"
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", wrapper(child_code, delay=0.5)],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            out, err = proc.communicate(timeout=10)
+            self.assertEqual(proc.returncode, 0, f"stdout={out!r} stderr={err!r}")
+            self.assertEqual(out.strip(), "ready")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+        self.assertTrue(
+            (not stack_file.exists()) or stack_file.stat().st_size == 0,
+            f"Expected empty or absent stack dump after slow startup before readiness, got {stack_file.stat().st_size} bytes",
         )
 
 
