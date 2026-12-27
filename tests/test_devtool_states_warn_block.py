@@ -40,7 +40,6 @@ os.environ.pop("NO_PROXY", None)
 os.environ.pop("no_proxy", None)
 
 import api as api_module
-import api as api_module
 import db as db_module
 import proxy as proxy_module
 from devpanel import states as states_module
