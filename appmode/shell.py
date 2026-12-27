@@ -1044,10 +1044,7 @@ class IrisWindow(QWidget):
                     self._show_dashboard()
                 return
             self._loading_finished_seen = 0
-        if (
-            self._loading_since is not None
-            and time.monotonic() - self._loading_since >= LOADING_DEADLINE_SECONDS
-        ):
+        if self._loading_since is not None and time.monotonic() - self._loading_since >= LOADING_DEADLINE_SECONDS:
             self._load_error = "The panel page did not finish loading in time."
             page._label.setText(dashboard_module.LOADING_FAILED)
             page._retry.setVisible(True)
