@@ -1103,7 +1103,7 @@ class TestimonyResidualsTest(unittest.TestCase):
                 return array.array("u", "a")
 
         def _buffer_factories():
-            return [
+            factories = [
                 ("mv_signed_1", lambda: memoryview(bytearray(b"\xff")).cast("b")),
                 ("mv_signed_2", lambda: memoryview(bytearray(b"\xff\x01")).cast("b")),
                 ("bytes_ff", lambda: b"\xff"),
@@ -1112,7 +1112,6 @@ class TestimonyResidualsTest(unittest.TestCase):
                 ("array_b_neg1", lambda: array.array("b", [-1])),
                 ("array_i_2", lambda: array.array("i", [-1, 2])),
                 ("mv_char_a", lambda: memoryview(bytearray(b"a")).cast("c")),
-                ("array_w_a", _make_wide_char_array),
                 ("ctypes_char_a", lambda: (ctypes.c_char * 1)(b"a")),
                 ("ctypes_wchar_a", lambda: (ctypes.c_wchar * 1)("a")),
                 ("mv_bool_true", lambda: memoryview(bytearray([1])).cast("?")),
@@ -1122,6 +1121,10 @@ class TestimonyResidualsTest(unittest.TestCase):
                 ("ctypes_double_1_5", lambda: (ctypes.c_double * 1)(1.5)),
                 ("ctypes_int8_neg1", lambda: (ctypes.c_int8 * 1)(-1)),
             ]
+            # array typecode 'w' was added in Python 3.13; omit this form on 3.10-3.12.
+            if "w" in array.typecodes:
+                factories.insert(8, ("array_w_a", _make_wide_char_array))
+            return factories
 
         for label, factory in _buffer_factories():
             with self.subTest(role="whole_sequence", form=label):
