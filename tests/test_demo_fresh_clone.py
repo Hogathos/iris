@@ -633,11 +633,11 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
             elif case == "different1" and idx == 1:
                 notes.write_text("[]", encoding="utf-8")
             elif case == "match3" and idx == 3:
-                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8")
+                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8", newline="\n")
             elif case == "change3" and idx == 3:
                 notes.write_text("[]", encoding="utf-8")
             elif case == "three_other" and idx == 3:
-                notes.write_text(json.dumps(["groceries", "bread", "eggs"], indent=2), encoding="utf-8")
+                notes.write_text(json.dumps(["groceries", "bread", "eggs"], indent=2), encoding="utf-8", newline="\n")
             elif case == "bad_json" and idx == 3:
                 notes.write_text("[invalid", encoding="utf-8")
             try:
@@ -647,7 +647,7 @@ class VerdictWordingAndImmediateStopTest(unittest.TestCase):
                     notes.rmdir()
             if case == "restore_after_verify" and idx == 3:
                 # Overwrite with the exact 3 expected notes AFTER Verify returns Incorrect.
-                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8")
+                notes.write_text(json.dumps(["groceries", "bread", "milk"], indent=2), encoding="utf-8", newline="\n")
             seen.append((verdict, card))
             return verdict, card
 
