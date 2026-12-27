@@ -1686,17 +1686,13 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
         raise AssertionError(f"live probe {case!r} timed out after {timeout:.0f}s; its whole process tree was killed")
     if proc.returncode != 0:
         raise AssertionError(
-            f"live probe {case!r} exited {proc.returncode}\n"
-            f"--- STDERR ---\n{stderr[-2500:]}\n"
-            f"--- STDOUT ---\n{stdout[-2500:]}"
+            f"live probe {case!r} exited {proc.returncode}\n--- STDERR ---\n{stderr[-2500:]}\n--- STDOUT ---\n{stdout[-2500:]}"
         )
     for line in reversed(stdout.splitlines()):
         if line.startswith("PROBE_JSON:"):
             return json.loads(line[len("PROBE_JSON:") :])
     raise AssertionError(
-        f"live probe {case!r} produced no PROBE_JSON line\n"
-        f"--- STDERR ---\n{stderr[-2500:]}\n"
-        f"--- STDOUT ---\n{stdout[-2500:]}"
+        f"live probe {case!r} produced no PROBE_JSON line\n--- STDERR ---\n{stderr[-2500:]}\n--- STDOUT ---\n{stdout[-2500:]}"
     )
 
 
@@ -2531,8 +2527,6 @@ class ClosedSpecRepairTest(unittest.TestCase):
         self.assertEqual(json.loads(notes_b.read_text(encoding="utf-8")), ["existing"])
 
 
-
-
 # ---------------------------------------------------------------------------
 # Probe teardown: the WebView2 tree and the temp dir it lives in.
 #
@@ -2635,9 +2629,11 @@ class ProbeCleanupTest(unittest.TestCase):
             return False
 
         try:
-            with mock.patch.object(module, "_run_live_probe_case", lambda case, td: {"case": case}), mock.patch.object(
-                module, "_reap_probe_webviews", lambda: []
-            ), mock.patch.object(module, "_cleanup_probe_dir", fake_cleanup):
+            with (
+                mock.patch.object(module, "_run_live_probe_case", lambda case, td: {"case": case}),
+                mock.patch.object(module, "_reap_probe_webviews", lambda: []),
+                mock.patch.object(module, "_cleanup_probe_dir", fake_cleanup),
+            ):
                 err = io.StringIO()
                 with redirect_stdout(io.StringIO()), redirect_stderr(err):
                     code = _live_probe_main(["fresh"])
@@ -2646,6 +2642,7 @@ class ProbeCleanupTest(unittest.TestCase):
         finally:
             for td in leftovers:
                 shutil.rmtree(td, ignore_errors=True)
+
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--live-probe":
