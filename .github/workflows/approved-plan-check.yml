@@ -2,7 +2,7 @@
 # which installs the hook in a temporary git repo and checks that the
 # hook exits 0 without blocking and reports each staged path, governing
 # plan source and state, worktree divergence, and file coverage accurately.
-# Triggers: pushes to main, pull requests, and manual dispatch.
+# Triggers: pushes to main and website-fixes-20261215, pull requests, and manual dispatch.
 
 name: Approved-plan check
 
