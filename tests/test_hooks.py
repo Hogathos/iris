@@ -22,10 +22,14 @@ The hook scripts will live at:
 An installer (hooks/install.py or a Makefile target) copies them into
 .git/hooks/ of the working tree.
 
-Plan file convention: the unplanned-files hook reads the approved plan
-from a file at the repo root called ``approved-plan.txt``. Each line
-names one approved file path (relative to repo root). The hook blocks
-any staged file not on that list, unless the plan file itself is staged.
+Plan file convention: the unplanned-files hook reads the governing plan
+from git (``:approved-plan.txt`` when staged and not deleted, else
+``HEAD:approved-plan.txt``), never from the working tree. Each line
+names one approved file path (relative to repo root). Under the
+Dec 27, 2026 04:17 EST report-after ruling (applying Charles's Dec 11,
+2026 unlock decision for lock 2), hook 3 never blocks a commit (exit 0
+on every path); it reports coverage, governing plan source/state, and
+worktree divergence to stderr and ``iris-plan-reports.log``.
 
 Non-goals for this test file:
 - Full pytest suite correctness (that stays in CI).
@@ -34,10 +38,13 @@ Non-goals for this test file:
 
 Verification points pinned here (see report for how they were sourced):
 - Hook scripts are called with no arguments; they query git themselves.
-- Exit code != 0 means block; stderr carries the reason.
-- The plan-file escape hatch: staging the plan file suppresses the block.
+- For hooks 1 and 2, exit code != 0 means block; stderr carries the reason.
+- For hook 3, exit code is always 0; stderr and
+  ``$(git rev-parse --git-dir)/iris-plan-reports.log`` report coverage,
+  governing plan source and state, and working-tree divergence.
 """
 
+import json
 import os
 import runpy
 import shlex
@@ -424,11 +431,14 @@ class TestLintHook(unittest.TestCase):
 class TestUnplannedFilesHook(unittest.TestCase):
     """Hook 3: iris-check-plan.py
 
-    The hook reads approved-plan.txt (repo root). Each line is an approved
-    file path. A staged file not on the list is blocked, unless the plan
-    file itself is staged (updating the plan covers the new files).
-
-    The hook must name the unplanned file in the block message.
+    Under the Dec 27, 2026 04:17 EST report-after ruling (applying Charles's
+    Dec 11, 2026 unlock decision for lock 2), the hook never blocks a commit
+    (exit 0 on every path). It reads the governing ``approved-plan.txt`` from
+    git (staged blob or ``HEAD``), never from the working tree. Each line is
+    an approved file path. On every invocation it reports each staged path's
+    coverage, the governing plan source and state, and any working-tree
+    divergence to stderr and appends a structured JSON line to
+    ``$(git rev-parse --git-dir)/iris-plan-reports.log``.
     """
 
     def setUp(self):
@@ -444,16 +454,35 @@ class TestUnplannedFilesHook(unittest.TestCase):
         # Commit the plan so it exists in the repo (not just the index).
         _git(["commit", "-m", "init plan", "--allow-empty"], cwd=self.repo, check=False, capture=True)
 
-    def test_blocks_unplanned_file(self):
-        """A staged file not in the approved plan is blocked.
+    def _read_plan_reports(self):
+        """Read JSONL entries from $(git rev-parse --git-dir)/iris-plan-reports.log."""
+        git_dir_raw = _git(["rev-parse", "--git-dir"], cwd=self.repo).stdout.strip()
+        git_dir = Path(git_dir_raw) if Path(git_dir_raw).is_absolute() else (Path(self.repo) / git_dir_raw)
+        log_path = git_dir / "iris-plan-reports.log"
+        self.assertTrue(log_path.is_file(), f"Expected report log at {log_path}")
+        lines = [line for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertTrue(lines, f"Report log at {log_path} is empty")
+        return [json.loads(line) for line in lines]
 
-        The block message names the unplanned file.
-        """
+    def test_reports_unplanned_file_without_blocking(self):
+        """A staged file not in the approved plan exits 0 and is reported."""
         self._write_plan(["iris/proxy.py", "README.md"])
         _stage_file(self.repo, "iris/surprise.py", "# not planned\n")
         rc, _out, err = _run_hook(HOOK_PLAN, self.repo)
-        self.assertNotEqual(rc, 0, "Hook should block an unplanned staged file")
-        self.assertIn("iris/surprise.py", err, "Block message must name the unplanned file. stderr: " + err)
+        self.assertEqual(rc, 0, f"Hook must never block; got {rc}. stderr: {err}")
+        self.assertIn("path=head_plan_uncovered", err)
+        self.assertIn("plan_source=head", err)
+        self.assertIn("plan_state=active", err)
+        self.assertIn("worktree_divergence=none", err)
+        self.assertIn("iris/surprise.py", err, "Report must name the unplanned file. stderr: " + err)
+        entry = self._read_plan_reports()[-1]
+        self.assertEqual(entry["path"], "head_plan_uncovered")
+        self.assertEqual(entry["plan_source"], "head")
+        self.assertEqual(entry["plan_state"], "active")
+        self.assertEqual(entry["worktree_divergence"], "none")
+        self.assertEqual(entry["listed"], [])
+        self.assertEqual(entry["not_listed"], ["iris/surprise.py"])
+        self.assertEqual(entry["coverage"], {"iris/surprise.py": "not_listed"})
 
     def test_passes_planned_file(self):
         """A staged file that is in the approved plan passes."""
@@ -484,15 +513,39 @@ class TestUnplannedFilesHook(unittest.TestCase):
         self._write_plan(["README.md"])
         _git(["rm", "src/unplanned.py"], self.repo)
         rc, _, err = _run_hook(HOOK_PLAN, self.repo)
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 0, f"Hook must never block; got {rc}. stderr: {err}")
+        self.assertIn("path=head_plan_uncovered", err)
+        self.assertIn("plan_source=head", err)
+        self.assertIn("plan_state=active", err)
+        self.assertIn("worktree_divergence=none", err)
         self.assertIn("src/unplanned.py", err)
+        entry = self._read_plan_reports()[-1]
+        self.assertEqual(entry["path"], "head_plan_uncovered")
+        self.assertEqual(entry["plan_source"], "head")
+        self.assertEqual(entry["plan_state"], "active")
+        self.assertEqual(entry["worktree_divergence"], "none")
+        self.assertEqual(entry["listed"], [])
+        self.assertEqual(entry["not_listed"], ["src/unplanned.py"])
+        self.assertEqual(entry["coverage"], {"src/unplanned.py": "not_listed"})
 
-    def test_blocks_staged_plan_deletion(self):
+    def test_reports_staged_plan_deletion_without_blocking(self):
         self._write_plan(["README.md"])
         _git(["rm", PLAN_FILE], self.repo)
         rc, _, err = _run_hook(HOOK_PLAN, self.repo)
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 0, f"Hook must never block; got {rc}. stderr: {err}")
+        self.assertIn("path=staged_plan_deletion", err)
+        self.assertIn("plan_source=none", err)
+        self.assertIn("plan_state=staged_deletion", err)
+        self.assertIn("worktree_divergence=none", err)
         self.assertIn(PLAN_FILE, err)
+        entry = self._read_plan_reports()[-1]
+        self.assertEqual(entry["path"], "staged_plan_deletion")
+        self.assertEqual(entry["plan_source"], "none")
+        self.assertEqual(entry["plan_state"], "staged_deletion")
+        self.assertEqual(entry["worktree_divergence"], "none")
+        self.assertEqual(entry["listed"], [])
+        self.assertEqual(entry["not_listed"], [PLAN_FILE])
+        self.assertEqual(entry["coverage"], {PLAN_FILE: "not_listed"})
 
 
 class TestHookInstaller(unittest.TestCase):
