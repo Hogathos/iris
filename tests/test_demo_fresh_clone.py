@@ -2845,7 +2845,7 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         def marked_popen(cmd, *args, **kwargs):
             patched_cmd = list(cmd)
             if len(patched_cmd) >= 4 and patched_cmd[2] == "-c":
-                prefix = f"import sys; print({marker!r}, file=sys.stderr, flush=True)\n"
+                prefix = f"import os, sys; print(f'{marker} pid={{os.getpid()}}', file=sys.stderr, flush=True)\n"
                 if demo_interval is not None:
                     prefix += (
                         f"sys.path.insert(0, {repo_root!r}); "
@@ -2876,7 +2876,7 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
 
     def test_cross_process_lock_timeout_dump_has_all_four_sections(self):
         case = CrossProcessLockTest("test_cross_process_notebook_lock_refuses_second_process")
-        msg, pids = self._run_forced_timeout(
+        msg, _pids = self._run_forced_timeout(
             case,
             "test_cross_process_notebook_lock_refuses_second_process",
             "IRIS_P4_CROSS_LOCK_MARKER",
@@ -2893,7 +2893,11 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         self.assertIn("groceries", rows_sec)
         self.assertIn("demo-notebook.json.lock", lock_sec)
         self.assertIn("exists=True", lock_sec)
-        self.assertIn(f"holder_pid={pids[0]}", lock_sec)
+        # Match child os.getpid() rather than Popen.pid: Windows venv redirectors spawn a separate python.exe.
+        pid_match = re.search(r"IRIS_P4_CROSS_LOCK_MARKER pid=(\d+)", stderr_sec)
+        self.assertIsNotNone(pid_match, f"Expected child PID in stderr section:\n{stderr_sec}")
+        assert pid_match is not None
+        self.assertIn(f"holder_pid={pid_match.group(1)}", lock_sec)
         self.assertIn("holder_pid_alive=True", lock_sec)
         self.assertIn("demo_running=True", lock_sec)
         self.assertIn("[child-a rc_before=", stderr_sec)
@@ -2906,7 +2910,7 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
 
     def test_closed_spec_repair_timeout_dump_has_all_four_sections(self):
         case = ClosedSpecRepairTest("test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running")
-        msg, pids = self._run_forced_timeout(
+        msg, _pids = self._run_forced_timeout(
             case,
             "test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running",
             "IRIS_P4_CLOSED_SPEC_MARKER",
@@ -2920,7 +2924,11 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         self.assertIn("claims", rows_sec)
         self.assertIn("demo-notebook.json.lock", lock_sec)
         self.assertIn("exists=True", lock_sec)
-        self.assertIn(f"holder_pid={pids[0]}", lock_sec)
+        # Match child os.getpid() rather than Popen.pid: Windows venv redirectors spawn a separate python.exe.
+        pid_match = re.search(r"IRIS_P4_CLOSED_SPEC_MARKER pid=(\d+)", stderr_sec)
+        self.assertIsNotNone(pid_match, f"Expected child PID in stderr section:\n{stderr_sec}")
+        assert pid_match is not None
+        self.assertIn(f"holder_pid={pid_match.group(1)}", lock_sec)
         self.assertIn("holder_pid_alive=True", lock_sec)
         self.assertIn("demo_running=True", lock_sec)
         self.assertIn("[child-exit-owner rc_before=", stderr_sec)
