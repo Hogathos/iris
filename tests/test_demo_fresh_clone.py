@@ -64,8 +64,14 @@ def _fresh_state(tmp):
 
 
 def _verdicts(db_path, trace_id=None):
-    """Demo claim verdicts, oldest first, from a fresh read connection."""
-    conn = sqlite3.connect(db_path)
+    """Demo claim verdicts, oldest first, from a fresh read-only connection."""
+    p = Path(db_path)
+    try:
+        if not p.exists() or p.stat().st_size == 0:
+            return []
+    except OSError:
+        return []
+    conn = sqlite3.connect(_sqlite_ro_uri(db_path), uri=True, timeout=1.0)
     try:
         conn.row_factory = sqlite3.Row
         if trace_id:
@@ -737,7 +743,13 @@ def _plain_text(html_body: str) -> str:
 
 
 def _run_state_for(db_path: str, trace_id: str) -> str:
-    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+    p = Path(db_path)
+    try:
+        if not p.exists() or p.stat().st_size == 0:
+            return run_states_module.run_state([])
+    except OSError:
+        return run_states_module.run_state([])
+    with contextlib.closing(sqlite3.connect(_sqlite_ro_uri(db_path), uri=True, timeout=1.0)) as conn:
         conn.row_factory = sqlite3.Row
         rows = [dict(r) for r in conn.execute("SELECT * FROM attempts WHERE trace_id = ? ORDER BY id", (trace_id,)).fetchall()]
     return run_states_module.run_state(rows)
@@ -2167,7 +2179,13 @@ def _run_live_probe(case: str, timeout: float = 65.0, claim_interval_seconds: fl
 
 
 def _trace_ids_in_db(db_path: str) -> list[str]:
-    with contextlib.closing(sqlite3.connect(db_path)) as conn:
+    p = Path(db_path)
+    try:
+        if not p.exists() or p.stat().st_size == 0:
+            return []
+    except OSError:
+        return []
+    with contextlib.closing(sqlite3.connect(_sqlite_ro_uri(db_path), uri=True, timeout=1.0)) as conn:
         return [r[0] for r in conn.execute("SELECT DISTINCT trace_id FROM claims ORDER BY rowid").fetchall()]
 
 
