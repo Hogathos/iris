@@ -255,6 +255,107 @@ class TestimonyLayerRepairsTest(unittest.TestCase):
             any("demo interrupted:" in (r.get("reason") or "") for r in _rows_for(db_path, tid_crash)),
         )
 
+    def test_tla_008_reconcile_matches_symlinked_expected_db_path(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        state, db_path = _fresh_state(tmp)
+        self.addCleanup(state.conn.close)
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+        # Part 1: cross-platform alias simulation (mirrors macOS /var -> /private/var
+        # where PRAGMA database_list returns the realpath-resolved DB path).
+        tid_alias = "tla008alias00001"
+        lock_alias = os.path.join(tmp.name, "nb_alias.json.lock")
+        with open(lock_alias, "wb") as handle:
+            handle.write(b"\x00")
+        db_module.log_attempt(
+            state.conn,
+            trace_id=tid_alias,
+            task_number=1,
+            attempt=1,
+            status="success",
+            outcome="verified",
+            reason="verify call demo claim 1",
+            method="VERIFY",
+        )
+        db_module.save_claim(
+            state.conn, tid_alias, demo_module.CLAIM_ONE_SAID, "Correct", demo_module.LOOKED_AT, "ok", 1.0, now
+        )
+        db_module.set_setting(state.conn, f"demo_lease:{tid_alias}", lock_alias)
+
+        alias_db = os.path.join(tmp.name, "symlink_alias", os.path.basename(db_path))
+        norm_alias_abs = os.path.normcase(os.path.abspath(alias_db))
+        real_db_target = os.path.realpath(os.path.abspath(db_path))
+        orig_realpath = os.path.realpath
+
+        def fake_realpath(path):
+            if os.path.normcase(os.path.abspath(path)) == norm_alias_abs:
+                return real_db_target
+            return orig_realpath(path)
+
+        with mock.patch("os.path.realpath", side_effect=fake_realpath):
+            self.assertTrue(demo_module.reconcile_interrupted_demo(state, tid_alias, expected_db_path=alias_db))
+        self.assertTrue(
+            any("demo interrupted:" in (r.get("reason") or "") for r in _rows_for(db_path, tid_alias)),
+        )
+
+        # Also verify reconcile_demo_failures canonicalizes expected_db_path with realpath.
+        tid_fail = "tla008fail000001"
+        db_module.log_attempt(
+            state.conn,
+            trace_id=tid_fail,
+            task_number=1,
+            attempt=1,
+            status="success",
+            outcome="verified",
+            reason="verify call demo claim 1",
+            method="VERIFY",
+        )
+        with demo_module._STATE_MUTEX:
+            demo_module._TRACE_FAILURES[tid_fail] = {
+                "error": "simulated failure",
+                "stop_reason": "demo failed: simulated failure",
+                "db_path": demo_module._db_path_for(state),
+                "reconciled": False,
+                "stop_persisted": False,
+                "stop_error": "simulated",
+            }
+        try:
+            with mock.patch("os.path.realpath", side_effect=fake_realpath):
+                self.assertEqual(demo_module.reconcile_demo_failures(state, expected_db_path=alias_db), 1)
+        finally:
+            with demo_module._STATE_MUTEX:
+                demo_module._TRACE_FAILURES.pop(tid_fail, None)
+
+        # Part 2: real directory symlink wherever the OS permits creating symlinks.
+        real_dir = os.path.join(tmp.name, "real_dir")
+        link_dir = os.path.join(tmp.name, "link_dir")
+        os.mkdir(real_dir)
+        try:
+            os.symlink(real_dir, link_dir, target_is_directory=True)
+        except OSError:
+            return
+        sym_db = os.path.join(link_dir, "attempts.db")
+        s2 = proxy_module.ProxyState(sym_db)
+        self.addCleanup(s2.conn.close)
+        tid_sym = "tla008sym0000001"
+        lock_sym = os.path.join(real_dir, "nb_sym.json.lock")
+        with open(lock_sym, "wb") as handle:
+            handle.write(b"\x00")
+        db_module.log_attempt(
+            s2.conn,
+            trace_id=tid_sym,
+            task_number=1,
+            attempt=1,
+            status="success",
+            outcome="verified",
+            reason="verify call demo claim 1",
+            method="VERIFY",
+        )
+        db_module.save_claim(s2.conn, tid_sym, demo_module.CLAIM_ONE_SAID, "Correct", demo_module.LOOKED_AT, "ok", 1.0, now)
+        db_module.set_setting(s2.conn, f"demo_lease:{tid_sym}", lock_sym)
+        self.assertTrue(demo_module.reconcile_interrupted_demo(s2, tid_sym, expected_db_path=sym_db))
+
     # ------------------------------------------------------------------
     # TLA-002: SQLite false "missing" explanation
     # ------------------------------------------------------------------
