@@ -134,6 +134,7 @@ class ConsumerButtonTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         state, db_path = _fresh_state(tmp)
         self.addCleanup(state.conn.close)
+        self.addCleanup(_wait_demo_threads_exit)
         old_db = api_module.DB_PATH
         api_module.DB_PATH = db_path
         self.addCleanup(setattr, api_module, "DB_PATH", old_db)
@@ -170,6 +171,7 @@ class ConsumerButtonTest(unittest.TestCase):
             if len(verdicts) == 3:
                 break
             time.sleep(0.1)
+        _wait_demo_threads_exit()
         self.assertEqual(verdicts, ["Correct", "Unverified", "Incorrect"])
         notebook = os.path.join(tmp.name, "demo-notebook.json")
         with open(notebook, encoding="utf-8") as handle:
