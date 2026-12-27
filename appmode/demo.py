@@ -285,7 +285,7 @@ def _db_path_for(state) -> str | None:
             rows = state.conn.execute("PRAGMA database_list").fetchall()
         for row in rows:
             if len(row) >= 3 and row[0] == 0 and row[2]:
-                return os.path.normcase(os.path.abspath(row[2]))
+                return os.path.normcase(os.path.realpath(os.path.abspath(row[2])))
     except Exception:
         return None
     return None
@@ -297,7 +297,7 @@ def reconcile_demo_failures(state, expected_db_path: str | None = None) -> int:
         return 0
     state_db = _db_path_for(state)
     if expected_db_path is not None:
-        norm_expected = os.path.normcase(os.path.abspath(expected_db_path))
+        norm_expected = os.path.normcase(os.path.realpath(os.path.abspath(expected_db_path)))
         if state_db != norm_expected:
             return 0
     with _STATE_MUTEX:
@@ -347,7 +347,7 @@ def reconcile_interrupted_demo(state, trace_id: str, expected_db_path: str | Non
         return False
     state_db = _db_path_for(state)
     if expected_db_path is not None:
-        norm_expected = os.path.normcase(os.path.abspath(expected_db_path))
+        norm_expected = os.path.normcase(os.path.realpath(os.path.abspath(expected_db_path)))
         if state_db != norm_expected:
             return False
 
