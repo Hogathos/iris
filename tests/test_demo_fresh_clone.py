@@ -1848,9 +1848,17 @@ def _live_probe_main(argv: list[str]) -> int:
     return 0
 
 
+def _live_probe_timeout_seconds(case: str, base_timeout: float, claim_interval_seconds: float) -> float:
+    """Account strictly for deliberate claim-interval sleep added above the 2.0s baseline."""
+    sleep_count = 4 if case == "retrycrash" else 2
+    extra_sleep = sleep_count * max(0.0, claim_interval_seconds - _DEFAULT_LIVE_PROBE_CLAIM_INTERVAL_SECONDS)
+    return base_timeout + extra_sleep
+
+
 def _run_live_probe(case: str, timeout: float = 65.0, claim_interval_seconds: float | None = None) -> dict:
     """Run one off-desktop live QWebView/WebView2 probe in a clean child process."""
     interval = _live_probe_claim_interval_seconds() if claim_interval_seconds is None else float(claim_interval_seconds)
+    effective_timeout = _live_probe_timeout_seconds(case, timeout, interval)
     env = os.environ.copy()
     env.pop("QT_QPA_PLATFORM", None)
     env["PYTHONIOENCODING"] = "utf-8"
@@ -1881,11 +1889,13 @@ def _run_live_probe(case: str, timeout: float = 65.0, claim_interval_seconds: fl
         errors="replace",
     )
     try:
-        stdout, stderr = proc.communicate(timeout=timeout)
+        stdout, stderr = proc.communicate(timeout=effective_timeout)
     except subprocess.TimeoutExpired:
         _kill_process_tree(proc.pid)
         proc.communicate()
-        raise AssertionError(f"live probe {case!r} timed out after {timeout:.0f}s; its whole process tree was killed")
+        raise AssertionError(
+            f"live probe {case!r} timed out after {effective_timeout:.0f}s; its whole process tree was killed"
+        )
     if proc.returncode != 0:
         raise AssertionError(
             f"live probe {case!r} exited {proc.returncode}\n--- STDERR ---\n{stderr[-2500:]}\n--- STDOUT ---\n{stdout[-2500:]}"
