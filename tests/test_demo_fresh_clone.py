@@ -1368,12 +1368,25 @@ def _cleanup_probe_dir(path: str, retries: int = 8, find_holders=None) -> bool:
     return not os.path.exists(path)
 
 
-def _run_live_probe_case(case: str, temp_dir: str) -> dict:
+_DEFAULT_LIVE_PROBE_CLAIM_INTERVAL_SECONDS = 2.0
+_MACOS_LIVE_PROBE_CLAIM_INTERVAL_SECONDS = 5.0
+
+
+def _live_probe_claim_interval_seconds(platform: str | None = None) -> float:
+    """Return the claim interval for live probes on the target platform."""
+    target = sys.platform if platform is None else platform
+    if target == "darwin":
+        return _MACOS_LIVE_PROBE_CLAIM_INTERVAL_SECONDS
+    return _DEFAULT_LIVE_PROBE_CLAIM_INTERVAL_SECONDS
+
+
+def _run_live_probe_case(case: str, temp_dir: str, claim_interval_seconds: float | None = None) -> dict:
     """Execute one off-desktop QWebView/WebView2 live probe case."""
     from PySide6.QtWidgets import QApplication
 
     import db as storage
 
+    interval = _live_probe_claim_interval_seconds() if claim_interval_seconds is None else float(claim_interval_seconds)
     start = time.monotonic()
     db_path = Path(temp_dir) / "attempts.db"
     notes = db_path.with_name("demo-notebook.json")
@@ -1574,10 +1587,23 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
     result: dict = {
         "case": case,
         "qt_qpa_platform": os.environ.get("QT_QPA_PLATFORM"),
+        "claim_interval_seconds": interval,
         "panel_port": panel_port,
         "http_events": http_events,
         "timeline": timeline,
     }
+
+    orig_run_demo = demo_module.run_demo
+    orig_start_demo_async = demo_module.start_demo_async
+
+    def _run_demo_with_interval(state, notebook_path: str, interval_seconds: float = interval) -> str:
+        return orig_run_demo(state, notebook_path, interval_seconds=interval)
+
+    def _start_demo_async_with_interval(state, notebook_path: str, interval_seconds: float = interval):
+        return orig_start_demo_async(state, notebook_path, interval_seconds=interval)
+
+    demo_module.run_demo = _run_demo_with_interval
+    demo_module.start_demo_async = _start_demo_async_with_interval
 
     try:
         wait_until(lambda: window._demo_button.isVisible(), timeout=12.0, label="demo button visible")
@@ -1749,6 +1775,8 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
 
         return result
     finally:
+        demo_module.run_demo = orig_run_demo
+        demo_module.start_demo_async = orig_start_demo_async
         _restore_writable(notes)
         _restore_writable(db_path)
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -1767,19 +1795,38 @@ def _run_live_probe_case(case: str, temp_dir: str) -> dict:
 
 
 def _live_probe_main(argv: list[str]) -> int:
-    if len(argv) < 1 or argv[0] not in _LIVE_PROBE_CASES:
+    claim_interval: float | None = None
+    positional: list[str] = []
+    idx = 0
+    while idx < len(argv):
+        if argv[idx] == "--claim-interval":
+            if idx + 1 >= len(argv):
+                print("Missing value for --claim-interval", file=sys.stderr)
+                return 2
+            claim_interval = float(argv[idx + 1])
+            idx += 2
+            continue
+        positional.append(argv[idx])
+        idx += 1
+    if len(positional) < 1 or positional[0] not in _LIVE_PROBE_CASES:
         print(f"Usage: {__file__} --live-probe <{'|'.join(_LIVE_PROBE_CASES)}> [temp_dir]", file=sys.stderr)
         return 2
-    case = argv[0]
-    if len(argv) >= 2:
-        payload = _run_live_probe_case(case, argv[1])
+    case = positional[0]
+    if len(positional) >= 2:
+        if claim_interval is None:
+            payload = _run_live_probe_case(case, positional[1])
+        else:
+            payload = _run_live_probe_case(case, positional[1], claim_interval_seconds=claim_interval)
         gc.collect()
         print("PROBE_JSON:" + json.dumps(payload, ensure_ascii=False), flush=True)
         return 0
     td = tempfile.mkdtemp(prefix=f"iris-live-{case}-")
     removed = True
     try:
-        payload = _run_live_probe_case(case, td)
+        if claim_interval is None:
+            payload = _run_live_probe_case(case, td)
+        else:
+            payload = _run_live_probe_case(case, td, claim_interval_seconds=claim_interval)
         gc.collect()
     finally:
         _reap_probe_webviews()
@@ -1791,8 +1838,9 @@ def _live_probe_main(argv: list[str]) -> int:
     return 0
 
 
-def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
+def _run_live_probe(case: str, timeout: float = 65.0, claim_interval_seconds: float | None = None) -> dict:
     """Run one off-desktop live QWebView/WebView2 probe in a clean child process."""
+    interval = _live_probe_claim_interval_seconds() if claim_interval_seconds is None else float(claim_interval_seconds)
     env = os.environ.copy()
     env.pop("QT_QPA_PLATFORM", None)
     env["PYTHONIOENCODING"] = "utf-8"
@@ -1805,7 +1853,15 @@ def _run_live_probe(case: str, timeout: float = 65.0) -> dict:
         env[key] = ",".join(seen)
     repo_root = str(Path(__file__).resolve().parent.parent)
     proc = subprocess.Popen(
-        [sys.executable, "-u", str(Path(__file__).resolve()), "--live-probe", case],
+        [
+            sys.executable,
+            "-u",
+            str(Path(__file__).resolve()),
+            "--live-probe",
+            case,
+            "--claim-interval",
+            str(interval),
+        ],
         cwd=repo_root,
         env=env,
         stdout=subprocess.PIPE,
