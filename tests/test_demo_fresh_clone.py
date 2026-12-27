@@ -484,19 +484,29 @@ _CHILD_STACK_DUMP_GRACE_SECONDS = 2.0
 
 
 def _wrap_child_code_with_stack_dump(child_code: str, delay: float | None = None) -> str:
-    """Prefix child -c code with a faulthandler watchdog that cancels on clean exit."""
+    """Prefix child -c code with a faulthandler watchdog armed on readiness print."""
     effective_delay = _CHILD_STACK_DUMP_DELAY if delay is None else float(delay)
     body = child_code if child_code.endswith("\n") else child_code + "\n"
     indented = textwrap.indent(body, "    ")
     return (
-        "import faulthandler as _iris_fh, os as _iris_fh_os\n"
+        "import builtins as _iris_fh_b, faulthandler as _iris_fh, os as _iris_fh_os\n"
         f"_iris_fh_path = _iris_fh_os.environ.get({_CHILD_STACK_DUMP_ENV!r})\n"
         "_iris_fh_file = open(_iris_fh_path, 'w', encoding='utf-8') if _iris_fh_path else None\n"
+        "_iris_fh_orig_print = _iris_fh_b.print\n"
+        "_iris_fh_armed = False\n"
+        "def _iris_fh_print(*args, **kwargs):\n"
+        "    global _iris_fh_armed\n"
+        "    _iris_fh_b.print = _iris_fh_orig_print\n"
+        "    if _iris_fh_file is not None and not _iris_fh_armed:\n"
+        "        _iris_fh_armed = True\n"
+        f"        _iris_fh.dump_traceback_later({effective_delay!r}, file=_iris_fh_file)\n"
+        "    return _iris_fh_orig_print(*args, **kwargs)\n"
         "if _iris_fh_file is not None:\n"
-        f"    _iris_fh.dump_traceback_later({effective_delay!r}, file=_iris_fh_file)\n"
+        "    _iris_fh_b.print = _iris_fh_print\n"
         "try:\n"
         f"{indented}"
         "finally:\n"
+        "    _iris_fh_b.print = _iris_fh_orig_print\n"
         "    if _iris_fh_file is not None:\n"
         "        _iris_fh.cancel_dump_traceback_later()\n"
         "        _iris_fh_file.close()\n"
@@ -882,6 +892,7 @@ class CrossProcessLockTest(unittest.TestCase):
         stack_entries: list[tuple[str, Path]] = []
         try:
             ports = []
+            launched: list[tuple[str, subprocess.Popen]] = []
             for label, db_path in (("a", a_db), ("b", b_db)):
                 err_file = open(root / f"child-{label}.err", "w", encoding="utf-8")
                 err_handles.append(err_file)
@@ -901,6 +912,8 @@ class CrossProcessLockTest(unittest.TestCase):
                     text=True,
                 )
                 children.append(proc)
+                launched.append((label, proc))
+            for label, proc in launched:
                 line = proc.stdout.readline().strip()
                 if not line.isdigit():
                     diag = _collect_child_stderr([(label, proc, root / f"child-{label}.err")])
