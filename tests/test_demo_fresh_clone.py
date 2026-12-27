@@ -2876,6 +2876,90 @@ class ProbeCleanupTest(unittest.TestCase):
                 shutil.rmtree(td, ignore_errors=True)
 
 
+class LiveProbeClaimIntervalTest(unittest.TestCase):
+    """Ticket #97: live probes must parameterize claim interval for macOS."""
+
+    def test_claim_interval_resolver_uses_macos_value_on_darwin_and_2s_elsewhere(self):
+        module = sys.modules[__name__]
+        resolver = getattr(module, "_live_probe_claim_interval_seconds", None)
+        self.assertTrue(callable(resolver), "missing _live_probe_claim_interval_seconds helper")
+        assert callable(resolver)
+        self.assertGreater(resolver("darwin"), 2.0)
+        self.assertEqual(resolver("win32"), 2.0)
+        self.assertEqual(resolver("linux"), 2.0)
+
+    def test_live_probe_functions_expose_claim_interval_seconds_parameter(self):
+        import inspect
+
+        self.assertIn("claim_interval_seconds", inspect.signature(_run_live_probe).parameters)
+        self.assertIn("claim_interval_seconds", inspect.signature(_run_live_probe_case).parameters)
+
+    def test_run_live_probe_forwards_configured_claim_interval_to_child(self):
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        resolver = getattr(module, "_live_probe_claim_interval_seconds", None)
+        self.assertTrue(callable(resolver), "missing _live_probe_claim_interval_seconds helper")
+        assert callable(resolver)
+
+        captured_cmds: list[list[str]] = []
+
+        class _FakeProc:
+            pid = 99999
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return 'PROBE_JSON:{"claim_interval_seconds": 0}\n', ""
+
+        def fake_popen(cmd, *args, **kwargs):
+            captured_cmds.append(list(cmd))
+            return _FakeProc()
+
+        with mock.patch.object(subprocess, "Popen", fake_popen):
+            _run_live_probe("fresh", claim_interval_seconds=3.5)  # type: ignore[call-arg]
+            with mock.patch.object(sys, "platform", "darwin"):
+                _run_live_probe("fresh")
+            with mock.patch.object(sys, "platform", "win32"):
+                _run_live_probe("fresh")
+            with mock.patch.object(sys, "platform", "linux"):
+                _run_live_probe("fresh")
+
+        self.assertEqual(len(captured_cmds), 4)
+        expected_tail = [
+            ["--claim-interval", "3.5"],
+            ["--claim-interval", str(resolver("darwin"))],
+            ["--claim-interval", "2.0"],
+            ["--claim-interval", "2.0"],
+        ]
+        for cmd, tail in zip(captured_cmds, expected_tail, strict=True):
+            self.assertEqual(cmd[-2:], tail)
+
+    def test_live_probe_main_passes_claim_interval_to_probe_case(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        seen_kwargs: list[dict] = []
+
+        def fake_case(case, td, **kwargs):
+            seen_kwargs.append({"case": case, "td": td, **kwargs})
+            return {"case": case}
+
+        td = tempfile.mkdtemp(prefix="iris-interval-test-")
+        try:
+            with (
+                mock.patch.object(module, "_run_live_probe_case", fake_case),
+                redirect_stdout(io.StringIO()),
+            ):
+                code = _live_probe_main(["fresh", td, "--claim-interval", "4.25"])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(seen_kwargs), 1)
+            self.assertEqual(seen_kwargs[0].get("claim_interval_seconds"), 4.25)
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--live-probe":
         raise SystemExit(_live_probe_main(sys.argv[2:]))
