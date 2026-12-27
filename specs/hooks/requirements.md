@@ -11,11 +11,21 @@ into hooks that run whether the agent agrees or not. Four hooks:
    and `pyright` on the staged Python files and uses the staged file contents.
    Ruff honors the staged exclude configuration. A failed check blocks the commit.
 3. Unplanned files (pre-commit). Compares staged files against the
-   approved plan's file list. The approved plan is a file named
-   `approved-plan.txt` at the repo root, one approved file path per line,
-   relative to repo root. Blocks the commit if a staged file is not
-   in the plan. Deletions count as staged changes. A human can stage an
-   updated plan with newly approved files. A staged plan deletion blocks the commit.
+   governing `approved-plan.txt` read from git (`:approved-plan.txt`
+   when staged and not deleted, else `HEAD:approved-plan.txt`), one
+   approved file path per line, relative to repo root, never from the
+   working tree. Does not block commits (exits 0 on every path,
+   including unlisted files and staged plan deletion). Deletions count
+   as staged changes. A human can stage an updated plan with newly
+   approved files; the staged plan blob governs that commit. Reports
+   each staged path's coverage (`listed` or `not_listed`), the
+   governing plan's source (`staged`, `head`, `none`) and state
+   (`active`, `comment_only`, `empty`, `staged_deletion`, `absent`),
+   and any working-tree divergence (`unstaged_edit`,
+   `unstaged_deletion`, `untracked_worktree_plan`,
+   `worktree_file_present`, `none`) to stderr and appends one
+   structured JSON line to
+   `$(git rev-parse --git-dir)/iris-plan-reports.log`.
 4. Muse Code PreToolUse hook. Runs before every tool call in Muse Code
    sessions. A script (`.muse/hooks/iris-pre-tool-use.py`, stdlib-only
    Python) wired to the PreToolUse event in `.muse/hooks.json` reads the
@@ -35,8 +45,10 @@ pre-commit hook before replacing it.
 - A commit staging only clean files passes.
 - A commit with a lint, format, or type failure is blocked, and the block
   names the failure.
-- A commit staging a file not in the approved plan is blocked, unless the
-  plan file itself is staged.
+- A commit staging an unlisted file, a deleted unlisted file, or a
+  staged plan deletion exits 0 and accurately reports coverage,
+  governing plan source and state, and any working-tree divergence to
+  stderr and `$(git rev-parse --git-dir)/iris-plan-reports.log`.
 - A Muse Code tool call matching a ban pattern is denied before it runs.
 - A Muse Code write to a banned file is denied before it runs.
 - A Muse Code write to a file not in the approved plan is denied before
@@ -72,6 +84,15 @@ file.
 - Unplanned-files hook: block, not warn-only. A warning is prose the agent
   can ignore; a block is a check that can fail. The escape hatch is staging
   the plan file. (Charles, Nov 25)
+- Unplanned-files hook (superseding the Nov 25 blocking gate): report-after
+  stands. The hook exits 0 on every path and never blocks a commit. It reads
+  the governing `approved-plan.txt` from the staged blob or `HEAD`, never
+  from the working tree. It reports coverage, governing plan source and
+  state, and any working-tree divergence to stderr and
+  `$(git rev-parse --git-dir)/iris-plan-reports.log`. (Charles, Dec 11
+  unlock decision for lock 2; applied Dec 27, 2026 04:17 EST ruling
+  "Report-after stands - loosen the gate"; re-aim of `tests/test_hooks.py`
+  and this spec approved Dec 27, 2026 05:13 EST.)
 - `ruff format --check` stays in the fast hook. It makes the hook a local
   preview of CI (the queued tooling change adds the same check to CI), so a
   commit that passes the hook will not fail CI on formatting. The fix for a
