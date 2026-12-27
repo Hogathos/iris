@@ -1,8 +1,7 @@
 # This workflow verifies the approved-plan hook. It runs the hook test,
-# which installs the hook in a temporary git repo and checks that an
-# unlisted file is blocked, a listed file passes, the plan-staged path
-# passes when the staged plan lists the staged files, and a repo without
-# a plan file passes.
+# which installs the hook in a temporary git repo and checks that the
+# hook exits 0 without blocking and reports each staged path, governing
+# plan source and state, worktree divergence, and file coverage accurately.
 # Triggers: pushes to main, pull requests, and manual dispatch.
 
 name: Approved-plan check
