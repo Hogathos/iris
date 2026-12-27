@@ -3375,6 +3375,85 @@ class TimeoutDumpDiagnosticTest(unittest.TestCase):
         )
 
 
+class ReadOnlyDbHelpersTest(unittest.TestCase):
+    """Tickets #96/#97 (pass 4, Item 4): DB polling helpers must open read-only URI connections."""
+
+    def test_db_read_helpers_open_read_only_connections(self):
+        from unittest import mock
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = Path(tmp.name) / "attempts.db"
+        trace_id = "ro-helper-trace-1"
+        conn = db_module.init_db(str(db_path))
+        try:
+            conn.execute(
+                "INSERT INTO attempts (trace_id, task_number, attempt, status, created_at, outcome, reason) "
+                "VALUES (?, 1, 1, 'stopped', '2026-12-27T00:00:00+00:00', 'stopped', 'red button')",
+                (trace_id,),
+            )
+            db_module.save_claim(
+                conn,
+                trace_id,
+                'I saved a note called "groceries".',
+                "Correct",
+                "the demo notebook",
+                'Iris looked in the demo notebook. The note "groceries" is there.',
+                1.0,
+                "2026-12-27T00:00:00+00:00",
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        orig_connect = sqlite3.connect
+        calls: list[tuple[str, bool, bool, str]] = []
+
+        def spy_connect(database, *args, **kwargs):
+            opened = orig_connect(database, *args, **kwargs)
+            uri_flag = bool(kwargs.get("uri", False))
+            write_blocked = False
+            write_err = ""
+            try:
+                opened.execute("DELETE FROM settings WHERE 0")
+                if opened.in_transaction:
+                    opened.rollback()
+            except sqlite3.OperationalError as exc:
+                write_err = str(exc)
+                if "readonly" in write_err.lower():
+                    write_blocked = True
+            calls.append((str(database), uri_flag, write_blocked, write_err))
+            return opened
+
+        with mock.patch.object(sqlite3, "connect", spy_connect):
+            verdicts = _verdicts(str(db_path))
+            state_value = _run_state_for(str(db_path), trace_id)
+            trace_ids = _trace_ids_in_db(str(db_path))
+
+        self.assertEqual([v["verdict"] for v in verdicts], ["Correct"])
+        self.assertEqual(state_value, "STOPPED")
+        self.assertEqual(trace_ids, [trace_id])
+        self.assertEqual(len(calls), 3, f"Expected 3 sqlite3.connect calls, got {calls!r}")
+        for helper_name, (database, uri_flag, write_blocked, write_err) in zip(
+            ("_verdicts", "_run_state_for", "_trace_ids_in_db"), calls, strict=True
+        ):
+            self.assertTrue(uri_flag, f"{helper_name} must pass uri=True (got {database!r})")
+            self.assertIn("mode=ro", database, f"{helper_name} must use mode=ro URI (got {database!r})")
+            self.assertTrue(
+                write_blocked,
+                f"{helper_name} opened a writable connection (err={write_err!r}, database={database!r})",
+            )
+
+    def test_db_read_helpers_return_empty_on_missing_database_without_creating_it(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        missing = Path(tmp.name) / "does-not-exist.db"
+        self.assertEqual(_verdicts(str(missing)), [])
+        self.assertEqual(_run_state_for(str(missing), "tid"), "FLOWING")
+        self.assertEqual(_trace_ids_in_db(str(missing)), [])
+        self.assertFalse(missing.exists(), "read helpers must not create a missing database file")
+
+
 # ---------------------------------------------------------------------------
 # Probe teardown: the WebView2 tree and the temp dir it lives in.
 #
