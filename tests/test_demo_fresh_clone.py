@@ -175,6 +175,47 @@ class ConsumerButtonTest(unittest.TestCase):
         with open(notebook, encoding="utf-8") as handle:
             self.assertEqual(json.load(handle), ["groceries", "bread"])
 
+    def test_consumer_demo_button_joins_demo_threads_before_closing_connection(self):
+        """Ticket #100 (P3-2): demo threads must exit before cleanup closes state.conn."""
+        orig_clear_setting = db_module.clear_setting
+        self.addCleanup(setattr, db_module, "clear_setting", orig_clear_setting)
+
+        def slow_clear_lease(conn, key: str) -> None:
+            if key.startswith("demo_lease:"):
+                time.sleep(0.35)
+            orig_clear_setting(conn, key)
+
+        db_module.clear_setting = slow_clear_lease
+        alive_at_close: list[bool] = []
+
+        class _TrackedConsumerButtonTest(ConsumerButtonTest):
+            def addCleanup(self, function, /, *args, **kwargs):
+                if getattr(function, "__name__", None) == "close" and isinstance(
+                    getattr(function, "__self__", None), sqlite3.Connection
+                ):
+
+                    def tracked_close():
+                        alive_at_close.append(any(t.name == "iris-demo" and t.is_alive() for t in threading.enumerate()))
+                        _wait_demo_threads_exit()
+                        return function(*args, **kwargs)
+
+                    return super().addCleanup(tracked_close)
+                return super().addCleanup(function, *args, **kwargs)
+
+        inner = _TrackedConsumerButtonTest("test_consumer_demo_button_runs_the_real_demo")
+        try:
+            inner.test_consumer_demo_button_runs_the_real_demo()
+        finally:
+            try:
+                inner.doCleanups()
+            finally:
+                _wait_demo_threads_exit()
+        self.assertEqual(
+            alive_at_close,
+            [False],
+            "iris-demo thread was still alive when cleanup closed state.conn",
+        )
+
 
 class FreshJournalTest(unittest.TestCase):
     """First-run state: nothing exists until the demo makes it."""
