@@ -2552,20 +2552,60 @@ class ProbeCleanupTest(unittest.TestCase):
 
     def test_cleanup_probe_dir_reports_false_while_a_file_is_held_open(self):
         """A dir that cannot go is reported, never silently left."""
-        td = tempfile.mkdtemp(prefix="iris-cleanup-test-")
-        held = open(os.path.join(td, "held.txt"), "w", encoding="utf-8")
-        held.write("x")
-        held.flush()
+        if sys.platform == "win32":
+            td = tempfile.mkdtemp(prefix="iris-cleanup-test-")
+            held = open(os.path.join(td, "held.txt"), "w", encoding="utf-8")
+            held.write("x")
+            held.flush()
+            try:
+                # No holders to end: this test pins the reporting contract
+                # only, and must never reach for the process table of the
+                # shared test process it runs inside.
+                self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: []), False)
+                self.assertTrue(os.path.exists(td))
+            finally:
+                held.close()
+            self.assertEqual(_cleanup_probe_dir(td), True)
+            self.assertFalse(os.path.exists(td))
+            return
+
+        # On POSIX, open file handles do not block unlink/rmtree. Use a
+        # read-only directory (or a no-op rmtree when running as root) to
+        # verify the same non-removable reporting contract.
+        outer = tempfile.mkdtemp(prefix="iris-cleanup-outer-")
+        td = os.path.join(outer, "probe")
+        os.mkdir(td)
+        Path(td, "held.txt").write_text("x", encoding="utf-8")
         try:
-            # No holders to end: this test pins the reporting contract
-            # only, and must never reach for the process table of the
-            # shared test process it runs inside.
-            self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: []), False)
-            self.assertTrue(os.path.exists(td))
+            if hasattr(os, "geteuid") and os.geteuid() == 0:
+                from unittest import mock
+
+                with mock.patch.object(shutil, "rmtree", lambda *_a, **_kw: None):
+                    self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: []), False)
+                    self.assertTrue(os.path.exists(td))
+            else:
+                os.chmod(td, 0o500)
+                os.chmod(outer, 0o500)
+                try:
+                    self.assertEqual(_cleanup_probe_dir(td, retries=2, find_holders=lambda _p: []), False)
+                    self.assertTrue(os.path.exists(td))
+                finally:
+                    os.chmod(outer, 0o700)
+                    os.chmod(td, 0o700)
+            self.assertEqual(_cleanup_probe_dir(td), True)
+            self.assertFalse(os.path.exists(td))
         finally:
-            held.close()
-        self.assertEqual(_cleanup_probe_dir(td), True)
-        self.assertFalse(os.path.exists(td))
+            if os.path.exists(outer):
+                try:
+                    os.chmod(outer, 0o700)
+                except OSError:
+                    pass
+                if os.path.exists(td):
+                    try:
+                        os.chmod(td, 0o700)
+                    except OSError:
+                        pass
+                shutil.rmtree(outer, ignore_errors=True)
 
     def test_webview_descendants_finds_only_the_probes_own_webview_tree(self):
         """Descendant picking: the probe's WebView2 tree, no one else's."""
