@@ -2530,6 +2530,56 @@ class ClosedSpecRepairTest(unittest.TestCase):
         self.assertEqual(json.loads(notes_b.read_text(encoding="utf-8")), ["existing"])
 
 
+class ChildStderrDiagnosticTest(unittest.TestCase):
+    """Ticket #99 (P3-1): _wait_until timeouts must surface child stderr before cleanup."""
+
+    def _run_forced_timeout(self, case: unittest.TestCase, method_name: str, marker: str) -> str:
+        from unittest import mock
+
+        module = sys.modules[__name__]
+        orig_wait_until = module._wait_until
+        orig_popen = subprocess.Popen
+
+        def short_wait(predicate, timeout: float = 15.0, interval: float = 0.01, *args, **kwargs):
+            return orig_wait_until(predicate, timeout=min(timeout, 0.2), interval=interval, *args, **kwargs)
+
+        def marked_popen(cmd, *args, **kwargs):
+            patched_cmd = list(cmd)
+            if len(patched_cmd) >= 4 and patched_cmd[2] == "-c":
+                patched_cmd[3] = f"import sys; print({marker!r}, file=sys.stderr, flush=True)\n" + patched_cmd[3]
+            return orig_popen(patched_cmd, *args, **kwargs)
+
+        try:
+            with (
+                mock.patch.object(module, "_verdicts", lambda *a, **kw: []),
+                mock.patch.object(module, "_wait_until", short_wait),
+                mock.patch.object(subprocess, "Popen", marked_popen),
+                self.assertRaises(TimeoutError) as ctx,
+            ):
+                getattr(case, method_name)()
+        finally:
+            case.doCleanups()
+        return str(ctx.exception)
+
+    def test_cross_process_lock_timeout_surfaces_child_stderr(self):
+        case = CrossProcessLockTest("test_cross_process_notebook_lock_refuses_second_process")
+        msg = self._run_forced_timeout(
+            case,
+            "test_cross_process_notebook_lock_refuses_second_process",
+            "IRIS_P3_1_CROSS_LOCK_MARKER",
+        )
+        self.assertIn("IRIS_P3_1_CROSS_LOCK_MARKER", msg)
+
+    def test_closed_spec_repair_timeout_surfaces_child_stderr(self):
+        case = ClosedSpecRepairTest("test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running")
+        msg = self._run_forced_timeout(
+            case,
+            "test_abrupt_owner_exit_shows_interrupted_on_reopen_and_live_foreign_owner_stays_running",
+            "IRIS_P3_1_CLOSED_SPEC_MARKER",
+        )
+        self.assertIn("IRIS_P3_1_CLOSED_SPEC_MARKER", msg)
+
+
 # ---------------------------------------------------------------------------
 # Probe teardown: the WebView2 tree and the temp dir it lives in.
 #
