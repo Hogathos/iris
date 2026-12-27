@@ -15,11 +15,13 @@ Qt notes, as in test_appmode_prescriptive: QT_QPA_PLATFORM=offscreen
 before any Qt import, one QApplication per process, reused.
 """
 
+import faulthandler
 import json
 import os
 import sqlite3
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 import types
@@ -473,6 +475,235 @@ def _collect_child_stderr(
     return "\n".join(sections)
 
 
+_CHILD_STACK_DUMP_ENV = "IRIS_TEST_STACK_DUMP_PATH"
+# Parent _wait_until timeout is 15.0s; arm faulthandler 0.2s past that (15.0 + 0.2 = 15.2s)
+# so a real 15s stall fires the dump right past the measured window (and before Step 3
+# terminates or closes the child) while passing runs finish earlier and cancel the timer cleanly.
+_CHILD_STACK_DUMP_DELAY = 15.2
+_CHILD_STACK_DUMP_GRACE_SECONDS = 2.0
+
+
+def _wrap_child_code_with_stack_dump(child_code: str, delay: float | None = None) -> str:
+    """Prefix child -c code with a faulthandler watchdog that cancels on clean exit."""
+    effective_delay = _CHILD_STACK_DUMP_DELAY if delay is None else float(delay)
+    body = child_code if child_code.endswith("\n") else child_code + "\n"
+    indented = textwrap.indent(body, "    ")
+    return (
+        "import faulthandler as _iris_fh, os as _iris_fh_os\n"
+        f"_iris_fh_path = _iris_fh_os.environ.get({_CHILD_STACK_DUMP_ENV!r})\n"
+        "_iris_fh_file = open(_iris_fh_path, 'w', encoding='utf-8') if _iris_fh_path else None\n"
+        "if _iris_fh_file is not None:\n"
+        f"    _iris_fh.dump_traceback_later({effective_delay!r}, file=_iris_fh_file)\n"
+        "try:\n"
+        f"{indented}"
+        "finally:\n"
+        "    if _iris_fh_file is not None:\n"
+        "        _iris_fh.cancel_dump_traceback_later()\n"
+        "        _iris_fh_file.close()\n"
+    )
+
+
+def _sqlite_ro_uri(db_path: str | Path) -> str:
+    """Build a read-only SQLite URI for db_path without altering the file or WAL."""
+    posix = Path(os.path.abspath(str(db_path))).as_posix()
+    return f"file:{urllib.parse.quote(posix, safe='/:')}?mode=ro"
+
+
+def _pid_is_alive(pid: int | None) -> bool | None:
+    """Dependency-free liveness probe for a holder PID read from notebook lock metadata."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        process_query_limited_information = 0x1000
+        error_access_denied = 5
+        still_active = 259
+        handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+        if not handle:
+            return True if ctypes.get_last_error() == error_access_denied else False
+        try:
+            exit_code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return None
+            return exit_code.value == still_active
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _collect_timeout_dump(
+    db_paths: list[str | Path],
+    notebook_path: str | Path,
+    child_entries: list[tuple[str, subprocess.Popen, Path | None]] | None = None,
+    stack_entries: list[tuple[str, Path]] | None = None,
+) -> str:
+    """Collect rows, lock metadata, stderr, and thread stacks on specimen timeout.
+
+    Capture order is load-bearing: rows first (read-only), lock state while children
+    still run, stderr third (closes stdin and lets children exit), stacks last.
+    """
+    out: list[str] = []
+
+    # FIRST: rows (fresh read-only connection, exact parent-computed paths).
+    out.append("=== ROWS ===")
+    for db_path in db_paths:
+        raw_path = str(db_path)
+        if os.path.exists(raw_path):
+            try:
+                db_size = f"{os.path.getsize(raw_path)} bytes"
+            except OSError as exc:
+                db_size = f"error({exc!r})"
+        else:
+            db_size = "absent"
+        wal_path = f"{raw_path}-wal"
+        if os.path.exists(wal_path):
+            try:
+                wal_size = f"{os.path.getsize(wal_path)} bytes"
+            except OSError as exc:
+                wal_size = f"error({exc!r})"
+        else:
+            wal_size = "absent"
+        out.append(f"[db] path={raw_path} size={db_size} wal_size={wal_size}")
+        if not os.path.exists(raw_path):
+            out.append("attempts (0 rows):\n  (0 rows)")
+            out.append("claims (0 rows):\n  (0 rows)")
+            continue
+        try:
+            file_bytes = os.path.getsize(raw_path)
+        except OSError:
+            file_bytes = -1
+        if file_bytes == 0:
+            out.append("attempts (0 rows):\n  (0 rows)")
+            out.append("claims (0 rows):\n  (0 rows)")
+            continue
+        try:
+            with contextlib.closing(sqlite3.connect(_sqlite_ro_uri(raw_path), uri=True, timeout=1.0)) as conn:
+                conn.row_factory = sqlite3.Row
+                for table in ("attempts", "claims"):
+                    try:
+                        rows = conn.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+                    except sqlite3.Error as exc:
+                        out.append(f"{table} (error: {exc!r})")
+                        continue
+                    out.append(f"{table} ({len(rows)} rows):")
+                    if not rows:
+                        out.append("  (0 rows)")
+                    else:
+                        for row in rows:
+                            out.append(f"  {json.dumps(dict(row), ensure_ascii=False, default=str)}")
+        except sqlite3.Error as exc:
+            out.append(f"attempts (error opening read-only: {exc!r})")
+            out.append(f"claims (error opening read-only: {exc!r})")
+
+    # SECOND: lock facts while children still hold whatever they hold.
+    out.append("=== LOCK ===")
+    nb_str = str(notebook_path)
+    lock_path = f"{os.path.abspath(nb_str)}.lock"
+    lock_exists = os.path.exists(lock_path)
+    metadata_text = "(absent)"
+    holder_trace_id = None
+    holder_pid = None
+    if lock_exists:
+        fd = None
+        try:
+            fd = os.open(lock_path, os.O_RDONLY)
+            os.lseek(fd, 1, os.SEEK_SET)
+            raw_meta = os.read(fd, 4096)
+        except OSError as exc:
+            metadata_text = f"(error reading lock metadata: {exc!r})"
+        else:
+            decoded = raw_meta.decode("utf-8", errors="replace").strip("\x00").strip()
+            if not decoded:
+                metadata_text = "(empty)"
+            else:
+                metadata_text = decoded
+                try:
+                    parsed = json.loads(decoded)
+                except ValueError as exc:
+                    metadata_text = f"{decoded} (json error: {exc!r})"
+                else:
+                    if isinstance(parsed, dict):
+                        holder_trace_id = parsed.get("trace_id")
+                        holder_pid = parsed.get("pid")
+        finally:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+    holder_alive = _pid_is_alive(holder_pid)
+    try:
+        running = demo_module.demo_running(nb_str)
+    except Exception as exc:
+        running = f"error({exc!r})"
+    out.append(f"notebook_path={nb_str}")
+    out.append(f"lock_path={lock_path}")
+    out.append(f"exists={lock_exists}")
+    out.append(f"metadata={metadata_text}")
+    out.append(f"holder_trace_id={holder_trace_id!r}")
+    out.append(f"holder_pid={holder_pid!r}")
+    out.append(f"holder_pid_alive={holder_alive!r}")
+    out.append(f"demo_running={running!r}")
+
+    # THIRD: stderr and liveness via the existing seam, unchanged.
+    out.append("=== STDERR ===")
+    if child_entries:
+        out.append(_collect_child_stderr(child_entries))
+    else:
+        out.append("(in-process; no child processes)")
+
+    # FOURTH: stacks, after stderr closes stdin and lets children exit.
+    out.append("=== STACKS ===")
+    if stack_entries:
+        deadline = time.monotonic() + _CHILD_STACK_DUMP_GRACE_SECONDS
+        prev_sizes: dict[str, int] = {}
+        while time.monotonic() < deadline:
+            all_stable = True
+            for label, stack_path in stack_entries:
+                try:
+                    size = stack_path.stat().st_size if stack_path.exists() else 0
+                except OSError:
+                    size = 0
+                if size <= 0 or prev_sizes.get(label) != size:
+                    all_stable = False
+                prev_sizes[label] = size
+            if all_stable:
+                break
+            time.sleep(0.05)
+        for label, stack_path in stack_entries:
+            text = ""
+            if stack_path.exists():
+                try:
+                    text = stack_path.read_text(encoding="utf-8", errors="replace").strip()
+                except OSError as exc:
+                    text = f"(could not read {stack_path}: {exc!r})"
+            out.append(f"[child-{label} stacks path={stack_path}]")
+            out.append(text if text else "(no stack dump captured)")
+    elif not child_entries:
+        out.append("[in-process stacks]")
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as tmp_f:
+            faulthandler.dump_traceback(file=tmp_f, all_threads=True)
+            tmp_f.flush()
+            tmp_f.seek(0)
+            text = tmp_f.read().strip()
+        out.append(text if text else "(no stack dump captured)")
+    else:
+        out.append("(no stack dump captured)")
+
+    return "\n".join(out)
+
+
 def _wait_demo_threads_exit(timeout: float = 12.0) -> None:
     deadline = time.monotonic() + timeout
     while any(t.name == "iris-demo" and t.is_alive() for t in threading.enumerate()):
@@ -645,19 +876,25 @@ class CrossProcessLockTest(unittest.TestCase):
                     seen.append(host)
             env[key] = ",".join(seen)
 
+        wrapped_child_code = _wrap_child_code_with_stack_dump(child_code)
         children = []
         err_handles = []
+        stack_entries: list[tuple[str, Path]] = []
         try:
             ports = []
             for label, db_path in (("a", a_db), ("b", b_db)):
                 err_file = open(root / f"child-{label}.err", "w", encoding="utf-8")
                 err_handles.append(err_file)
+                stack_path = root / f"child-{label}.stacks"
+                stack_entries.append((label, stack_path))
+                child_env = env.copy()
+                child_env[_CHILD_STACK_DUMP_ENV] = str(stack_path)
                 panel_port = _free_port()
                 proxy_port = _free_port()
                 proc = subprocess.Popen(
-                    [sys.executable, "-u", "-c", child_code, str(db_path), str(panel_port), str(proxy_port)],
+                    [sys.executable, "-u", "-c", wrapped_child_code, str(db_path), str(panel_port), str(proxy_port)],
                     cwd=repo_root,
-                    env=env,
+                    env=child_env,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=err_file,
@@ -675,6 +912,14 @@ class CrossProcessLockTest(unittest.TestCase):
                 ("b", children[1], root / "child-b.err"),
             ]
 
+            def timeout_dump() -> str:
+                return _collect_timeout_dump(
+                    db_paths=[a_db, b_db],
+                    notebook_path=notes,
+                    child_entries=child_diag_entries,
+                    stack_entries=stack_entries,
+                )
+
             pa, pb = ports
             data_a = _fetch_form_data(pa)
             data_b = _fetch_form_data(pb)
@@ -684,7 +929,7 @@ class CrossProcessLockTest(unittest.TestCase):
             _wait_until(
                 lambda: len(_verdicts(str(a_db))) == 1,
                 timeout=15,
-                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+                on_timeout=timeout_dump,
             )
 
             status_b, body_b = _http_call(pb, data_b)
@@ -696,7 +941,7 @@ class CrossProcessLockTest(unittest.TestCase):
             _wait_until(
                 lambda: len(_verdicts(str(a_db))) == 3,
                 timeout=15,
-                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+                on_timeout=timeout_dump,
             )
             self.assertEqual([c["verdict"] for c in _verdicts(str(a_db))], ["Correct", "Unverified", "Incorrect"])
             self.assertEqual(json.loads(notes.read_text(encoding="utf-8")), ["groceries", "bread"])
@@ -713,7 +958,7 @@ class CrossProcessLockTest(unittest.TestCase):
             _wait_until(
                 lambda: len(_verdicts(str(b_db))) == 3,
                 timeout=15,
-                on_timeout=lambda: _collect_child_stderr(child_diag_entries),
+                on_timeout=timeout_dump,
             )
             self.assertEqual([c["verdict"] for c in _verdicts(str(b_db))], ["Correct", "Unverified", "Incorrect"])
         finally:
@@ -2530,7 +2775,11 @@ class ClosedSpecRepairTest(unittest.TestCase):
         self.addCleanup(window.close)
 
         demo_module.start_demo_async(state, notebook, interval_seconds=0.3)
-        _wait_until(lambda: len(_verdicts(db_path)) == 1, timeout=15)
+        _wait_until(
+            lambda: len(_verdicts(db_path)) == 1,
+            timeout=15,
+            on_timeout=lambda: _collect_timeout_dump(db_paths=[db_path], notebook_path=notebook),
+        )
         with db_module._write_lock:
             state.conn.execute("PRAGMA query_only=ON")
         _wait_demo_threads_exit()
@@ -2585,6 +2834,7 @@ class ClosedSpecRepairTest(unittest.TestCase):
             _wait_until(
                 lambda: len([c for c in _verdicts(db_path) if c["trace_id"] != tid]) == 3,
                 timeout=15,
+                on_timeout=lambda: _collect_timeout_dump(db_paths=[db_path], notebook_path=notebook),
             )
             _wait_demo_threads_exit()
             after_idx = client.get("/?tier=simple")
@@ -2624,12 +2874,16 @@ class ClosedSpecRepairTest(unittest.TestCase):
                     seen.append(host)
             env[key] = ",".join(seen)
 
+        wrapped_child_code = _wrap_child_code_with_stack_dump(child_code)
+        stack_path = root / "child-exit-owner.stacks"
+        child_env = env.copy()
+        child_env[_CHILD_STACK_DUMP_ENV] = str(stack_path)
         panel_port = _free_port()
         proxy_port = _free_port()
         proc = subprocess.Popen(
-            [sys.executable, "-u", "-c", child_code, str(a_db), str(panel_port), str(proxy_port)],
+            [sys.executable, "-u", "-c", wrapped_child_code, str(a_db), str(panel_port), str(proxy_port)],
             cwd=repo_root,
-            env=env,
+            env=child_env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2647,7 +2901,12 @@ class ClosedSpecRepairTest(unittest.TestCase):
             _wait_until(
                 lambda: len(_verdicts(str(a_db))) >= 1,
                 timeout=15,
-                on_timeout=lambda: _collect_child_stderr([("exit-owner", proc, None)]),
+                on_timeout=lambda: _collect_timeout_dump(
+                    db_paths=[a_db],
+                    notebook_path=notes,
+                    child_entries=[("exit-owner", proc, None)],
+                    stack_entries=[("exit-owner", stack_path)],
+                ),
             )
             tid = _trace_ids_in_db(str(a_db))[0]
 
