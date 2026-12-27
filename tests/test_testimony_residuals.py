@@ -2827,7 +2827,7 @@ class TestimonyResidualsTest(unittest.TestCase):
         @settings(max_examples=200, deadline=None)
         @given(dict_strategy, dict_strategy)
         @example({float("nan"): -0.0, float("nan"): 1.0}, {float("nan"): 0.0, float("nan"): 1.0})
-        @example({(float("nan"), 0.0): -0.0, (float("nan"), 0.0): 1.0}, {(float("nan"), 0.0): 0.0, (float("nan"), 0.0): 1.0})
+        @example({(float("nan"), 0.0): -0.0, (float("nan"), 0.0): 1.0}, {(float("nan"), 0.0): 0.0, (float("nan"), 0.0): 1.0})  # noqa: F601 deliberate NaN-key construction; both entries coexist; see #88
         def _check_multi_key_dicts(left: dict, right: dict) -> None:
             expected = _oracle_dict_equal(left, right)
             self.assertEqual(proxy_module._values_equal_strict(left, right), expected)
