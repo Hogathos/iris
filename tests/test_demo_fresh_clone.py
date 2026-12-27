@@ -431,27 +431,37 @@ def _collect_child_stderr(
                     text = f"(could not read {err_path}: {exc!r})"
         else:
             if proc.poll() is None:
-                if proc.stdin and not proc.stdin.closed:
-                    try:
-                        proc.stdin.close()
-                    except OSError:
-                        pass
                 try:
                     proc.terminate()
                 except OSError:
                     pass
-                try:
-                    _out, err = proc.communicate(timeout=3.0)
-                    text = err or ""
-                except subprocess.TimeoutExpired:
-                    proc.kill()
+                if proc.stdin is not None and proc.stdin.closed:
+                    try:
+                        proc.wait(timeout=3.0)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        try:
+                            proc.wait(timeout=3.0)
+                        except subprocess.TimeoutExpired:
+                            pass
+                    if proc.stderr and not proc.stderr.closed:
+                        try:
+                            text = proc.stderr.read() or ""
+                        except (OSError, ValueError) as exc:
+                            text = f"(failed to read stderr pipe: {exc!r})"
+                else:
                     try:
                         _out, err = proc.communicate(timeout=3.0)
                         text = err or ""
-                    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        try:
+                            _out, err = proc.communicate(timeout=3.0)
+                            text = err or ""
+                        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                            text = f"(failed to drain stderr pipe: {exc!r})"
+                    except (OSError, ValueError) as exc:
                         text = f"(failed to drain stderr pipe: {exc!r})"
-                except (OSError, ValueError) as exc:
-                    text = f"(failed to drain stderr pipe: {exc!r})"
             elif proc.stderr and not proc.stderr.closed:
                 try:
                     text = proc.stderr.read() or ""
